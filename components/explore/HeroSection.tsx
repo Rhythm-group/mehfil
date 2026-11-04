@@ -186,12 +186,13 @@ export default function HeroSection({
         </div>
       </div>
 
-      {/* Mobile/Tablet Horizontal Editorial Strip */}
-      <div className="hero-mobile-strip" aria-label="Featured gathering previews">
+      {/* Mobile/Tablet Responsive Mosaic */}
+      <div className="hero-mobile-mosaic hero-mobile-strip" aria-label="Featured gathering previews">
         <div className="hero-mobile-track">
           {scatterCards.map((card) => (
             <button
               key={`mob-${card.id}`}
+              type="button"
               className="hero-mobile-card"
               onClick={() => onSelectCategory && onSelectCategory(card.category)}
             >
