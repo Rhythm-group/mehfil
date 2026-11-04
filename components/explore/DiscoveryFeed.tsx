@@ -34,6 +34,98 @@ export interface DiscoveryFeedProps {
   onGo: (view: string, eventId?: string) => void;
 }
 
+const PALETTE_GRADIENTS = [
+  // User-supplied Brand Colors:
+  "linear-gradient(100deg, rgba(255, 231, 174, 0.95) 0%, rgba(255, 231, 174, 0.75) 100%)", // #FFE7AE (peach)
+  "linear-gradient(100deg, rgba(164, 235, 255, 0.95) 0%, rgba(164, 235, 255, 0.75) 100%)", // #A4EBFF (sky blue)
+  "linear-gradient(100deg, rgba(255, 173, 222, 0.95) 0%, rgba(255, 173, 222, 0.75) 100%)", // #FFADDE (pink)
+  "linear-gradient(100deg, rgba(248, 253, 178, 0.95) 0%, rgba(248, 253, 178, 0.75) 100%)", // #F8FDB2 (cream / pale yellow)
+  "linear-gradient(100deg, rgba(237, 255, 32, 0.95) 0%, rgba(237, 255, 32, 0.75) 100%)",  // #EDFF20 (bright yellow)
+  "linear-gradient(100deg, rgba(254, 90, 8, 0.88) 0%, rgba(254, 90, 8, 0.65) 100%)",    // #FE5A08 (vibrant orange)
+  // Accents from user palette:
+  "linear-gradient(100deg, rgba(134, 239, 172, 0.95) 0%, rgba(134, 239, 172, 0.72) 100%)", // #86EFAC (soft emerald from #27AE60)
+  "linear-gradient(100deg, rgba(254, 202, 202, 0.95) 0%, rgba(254, 202, 202, 0.72) 100%)", // #FECACA (soft coral from #EB5757)
+];
+
+function getEventDetailColors(eventId: string, index: number = 0) {
+  let hash = (index + 1) * 37;
+  for (let i = 0; i < eventId.length; i++) {
+    hash = (hash << 5) - hash + eventId.charCodeAt(i);
+    hash |= 0;
+  }
+  hash = Math.abs(hash);
+
+  const pool = [...PALETTE_GRADIENTS];
+  const selected: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const idx = (hash + i * 3) % pool.length;
+    selected.push(pool.splice(idx, 1)[0]);
+  }
+
+  return {
+    date: selected[0],
+    time: selected[1],
+    location: selected[2],
+    hostedBy: selected[3],
+  };
+}
+
+function formatCaption(event: Event): string {
+  const category = (event.category || "outdoors").toLowerCase();
+  const dateObj = new Date(
+    event.date + "T" + (event.time || "12:00") + ":00+05:30",
+  );
+  const weekday = dateObj
+    .toLocaleDateString("en-IN", {
+      weekday: "long",
+      timeZone: "Asia/Kolkata",
+    })
+    .toLowerCase();
+  const hour = parseInt(event.time?.split(":")[0] || "12", 10);
+  const timeOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  return `${category}, ${weekday} ${timeOfDay}`;
+}
+
+function formatEditorialTitle(title: string): React.ReactNode {
+  const words = title.split(" ");
+  const accentWords = [
+    "nowhere",
+    "more",
+    "song",
+    "bug",
+    "carrom",
+    "walk",
+    "table",
+    "chess",
+    "coding",
+    "music",
+    "chai",
+    "badminton",
+  ];
+  let targetIdx = words.findIndex((w) => {
+    const clean = w.toLowerCase().replace(/[^a-z]/g, "");
+    return accentWords.includes(clean);
+  });
+  if (targetIdx === -1) {
+    targetIdx = words.findIndex((w) => w.length >= 4);
+    if (targetIdx === -1 && words.length > 1) {
+      targetIdx = 1;
+    }
+  }
+  if (targetIdx === -1) return title;
+  return words.map((w, idx) => {
+    if (idx === targetIdx) {
+      return (
+        <React.Fragment key={idx}>
+          <em>{w}</em>
+          {idx < words.length - 1 ? " " : ""}
+        </React.Fragment>
+      );
+    }
+    return w + (idx < words.length - 1 ? " " : "");
+  });
+}
+
 export default function DiscoveryFeed({
   state,
   user,
@@ -321,86 +413,133 @@ export default function DiscoveryFeed({
           {visible.length} {visible.length === 1 ? "gathering" : "gatherings"} found.
         </p>
         <div className="section-top">
-          <h2>Upcoming gatherings</h2>
+          <h2 className="section-heading-events">
+            <span className="sr">Upcoming gatherings</span>
+            <img
+              src="/images/events-heading.png"
+              alt="Events"
+              className="events-heading-img"
+              width={168}
+              height={56}
+            />
+          </h2>
           <span className="count-badge">{visible.length} plans · Free and paid</span>
         </div>
 
         {/* GATHERING CARDS GRID */}
         <div className="event-grid">
-          {visible.map((e) => {
-            const spotsRemaining = e.capacity - approvedCount(state, e.id);
-            const userReq = state.requests.find(
+          {visible.map((e, index) => {
+            const spotsLeft = e.capacity - approvedCount(state, e.id);
+            const hostProfile = auth.profiles.find((p) => p.id === e.host);
+            const hostName = hostProfile?.name || e.host || "Host";
+            const userRequest = state.requests.find(
               (r) => r.eventId === e.id && r.user === user,
             );
+            const detailColors = getEventDetailColors(e.id, index);
 
             return (
-              <article className="event-preview" key={e.id}>
-                <button
-                  className="art-link"
-                  onClick={() => onGo("event", e.id)}
-                  aria-label={`View ${e.title}`}
-                >
-                  <Art kind={e.symbol} event={e} />
-                  <span className="price-tag-floating">
-                    {priceLabel(e)}
-                  </span>
-                </button>
-
+              <article className="event-preview event-card" key={e.id}>
                 {e.adultsOnly && (
-                  <span className="age-badge">
+                  <span className="age-badge event-card__age-stamp">
                     {e.conditions?.minAge || 18}+ only
                   </span>
                 )}
 
-                <div className="event-meta">
-                  <span>{dateLabel(e.date)} · {timeLabel(e.time)}</span>
-                  <span className="meta-category-badge">{e.category}</span>
-                </div>
-
                 <button
-                  className="title-link"
+                  className="title-link event-card__title-btn"
                   onClick={() => onGo("event", e.id)}
                 >
-                  <h3>{e.title}</h3>
+                  <h3 className="event-card__title">
+                    {formatEditorialTitle(e.title)}
+                  </h3>
                 </button>
 
-                <p className="event-location-text">
-                  📍 {e.area}{e.city ? `, ${e.city}` : ""}
-                  <span className="host-byline">
-                    {" · "}Hosted by {auth.profiles.find((p) => p.id === e.host)?.name || "Host"}
+                <figure className="event-card__print">
+                  <span className="event-card__tape" aria-hidden="true" />
+                  <button
+                    className="art-link"
+                    onClick={() => onGo("event", e.id)}
+                    aria-label={`View ${e.title}`}
+                  >
+                    <Art kind={e.symbol} event={e} />
+                  </button>
+                  <span className="event-card__free">
+                    {e.priceInr ? `Rs ${e.priceInr}` : "FREE"}
                   </span>
-                </p>
+                  <figcaption className="event-card__caption">
+                    {formatCaption(e)}
+                  </figcaption>
+                </figure>
 
-                {userReq && (
-                  <p className="feed-status">
-                    Your request:{" "}
-                    <strong className={`status-${userReq.status}`}>
-                      {userReq.status}
-                    </strong>
+                <dl className="event-card__details">
+                  <div className="event-card__detail">
+                    <dt>Date</dt>
+                    <span className="leader" aria-hidden="true" />
+                    <dd style={{ background: detailColors.date }}>
+                      {dateLabel(e.date)}
+                    </dd>
+                  </div>
+                  <div className="event-card__detail">
+                    <dt>Time</dt>
+                    <span className="leader" aria-hidden="true" />
+                    <dd style={{ background: detailColors.time }}>
+                      {timeLabel(e.time)}
+                    </dd>
+                  </div>
+                  <div className="event-card__detail">
+                    <dt>Location</dt>
+                    <span className="leader" aria-hidden="true" />
+                    <dd style={{ background: detailColors.location }}>
+                      {e.area}
+                      {e.city ? `, ${e.city}` : ""}
+                    </dd>
+                  </div>
+                  <div className="event-card__detail">
+                    <dt>Hosted by</dt>
+                    <span className="leader" aria-hidden="true" />
+                    <dd style={{ background: detailColors.hostedBy }}>
+                      {hostName}
+                    </dd>
+                  </div>
+                </dl>
+
+                {userRequest && (
+                  <p className="feed-status event-card__status">
+                    Your request: {userRequest.status}
                   </p>
                 )}
 
                 {position && (
-                  <p className="distance">
-                    ~{Math.round(gatheringDistance(position, e) || 0)} km away
+                  <p className="distance event-card__distance">
+                    About {Math.round(gatheringDistance(position, e) || 0)} km to{" "}
+                    {e.publicPoint ? "area centre" : "city centre"}
                   </p>
                 )}
 
-                <div className="event-bottom">
-                  <span className={`spots-pill ${spotsRemaining <= 2 ? "urgent" : ""}`}>
-                    {spotsRemaining > 0
-                      ? `${spotsRemaining} spots left`
-                      : "Full circle"}
+                <footer className="event-card__footer event-bottom">
+                  <span className="event-card__spots">
+                    {spotsLeft} spots left
                   </span>
                   <button
-                    className="view-btn-tactile"
-                    aria-label={`Open details for ${e.title}`}
+                    className="event-card__open-btn"
+                    aria-label={`Open ${e.title}`}
                     onClick={() => onGo("event", e.id)}
                   >
-                    <span>View</span>
-                    <span aria-hidden="true">↗</span>
+                    <svg
+                      width="30"
+                      height="20"
+                      viewBox="0 0 30 20"
+                      fill="none"
+                      stroke="#2A241C"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      opacity="0.6"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 15 C 8 4, 14 18, 20 8 C 23 3.5, 26 5, 28 3" />
+                    </svg>
                   </button>
-                </div>
+                </footer>
               </article>
             );
           })}
