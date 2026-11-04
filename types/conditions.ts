@@ -1,3 +1,5 @@
+export type Gender = "male" | "female" | "non_binary" | "prefer_not_to_say";
+
 export type JoinConditions = {
   minAge?: 0 | 18 | 21;
   studentsOnly?: boolean;
@@ -8,6 +10,7 @@ export type JoinConditions = {
 };
 
 export type JoinAnswers = {
+  gender?: Gender;
   age?: number;
   student?: string;
   woman?: string;

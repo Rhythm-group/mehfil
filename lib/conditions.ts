@@ -1,4 +1,4 @@
-export type { JoinConditions, JoinAnswers } from "@/types/conditions";
+export type { JoinConditions, JoinAnswers, Gender } from "@/types/conditions";
 import type { JoinConditions, JoinAnswers } from "@/types/conditions";
 export function conditionLabels(event: {
   adultsOnly?: boolean;

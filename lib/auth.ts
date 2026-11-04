@@ -1,4 +1,4 @@
-export type { DemoProfile, DemoAuth } from "@/types/auth";
+export type { DemoProfile, DemoAuth, UserRole, KycDocumentType, KycStatus } from "@/types/auth";
 import type { DemoProfile, DemoAuth } from "@/types/auth";
 export const MAX_LOCAL_PROFILES = 100;
 export const AUTH_KEY = "mehfil-demo-auth-v1";

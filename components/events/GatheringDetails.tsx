@@ -1,5 +1,6 @@
 import React from "react";
 import type { Event, Request, State, DemoAuth, DemoProfile } from "@/types";
+import type { Gender, JoinAnswers } from "@/types/conditions";
 import Art from "@/components/layout/Art";
 import { dateLabel, timeLabel, priceLabel, joinLabel } from "@/components/layout/formatters";
 import { conditionLabels, checkConditions } from "@/lib/conditions";
@@ -17,13 +18,7 @@ export interface GatheringDetailsProps {
   onCancelRequest: (requestId: string) => void;
   onApplyRequest: (
     note: string,
-    answers: {
-      age?: number;
-      student?: string;
-      woman?: string;
-      profileComplete?: boolean;
-      response?: string;
-    },
+    answers: JoinAnswers,
   ) => void;
   onNeedSignIn: () => void;
 }
@@ -269,7 +264,8 @@ export default function GatheringDetails({
                   return;
                 }
                 const f = new FormData(e.currentTarget);
-                const answers = {
+                const answers: JoinAnswers = {
+                  gender: (f.get("joinGender") as Gender) || undefined,
                   age: Number(f.get("joinAge")) || undefined,
                   student: String(f.get("joinStudent") || ""),
                   woman: String(f.get("joinWoman") || ""),
@@ -284,6 +280,18 @@ export default function GatheringDetails({
                   Your previous request was cancelled. You can request again below.
                 </p>
               )}
+              <label>
+                Gender <small>(for ratio balance)</small>
+                <select name="joinGender" required defaultValue="">
+                  <option value="" disabled>
+                    Select your gender
+                  </option>
+                  <option value="female">Woman / Female</option>
+                  <option value="male">Man / Male</option>
+                  <option value="non_binary">Non-binary</option>
+                  <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+              </label>
               <label htmlFor="note">
                 Tell the host about yourself <small>(optional)</small>
               </label>

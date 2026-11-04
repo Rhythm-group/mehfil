@@ -406,6 +406,35 @@ export default function DiscoveryFeed({
           })}
         </div>
 
+        {/* HOST CONVERSION BANNER (UNSTOP PARADIGM) */}
+        <div
+          className="host-cta-banner"
+          style={{
+            marginTop: "2.5rem",
+            padding: "2rem",
+            borderRadius: "16px",
+            background: "linear-gradient(135deg, #fef3c7 0%, #ffedd5 100%)",
+            border: "2px dashed #f97316",
+            textAlign: "center",
+          }}
+        >
+          <span style={{ fontSize: "2rem" }}>🏡</span>
+          <h2 style={{ margin: "0.5rem 0 0.25rem", color: "#9a3412" }}>
+            Have a space? Host a gathering.
+          </h2>
+          <p style={{ margin: "0 0 1.25rem", color: "#7c2d12", maxWidth: "480px", marginLeft: "auto", marginRight: "auto" }}>
+            Open your living room, terrace, cafe, or rooftop for board games, chai, music, or co-working. Complete quick Aadhaar or PAN verification to get started safely.
+          </p>
+          <button
+            type="button"
+            className="primary"
+            style={{ background: "#ea580c", borderColor: "#c2410c", color: "#fff", fontWeight: 700 }}
+            onClick={() => onGo("create")}
+          >
+            Post a gathering +
+          </button>
+        </div>
+
         {!visible.length && (
           <div className="empty">
             <h3>No gatherings match just yet.</h3>
