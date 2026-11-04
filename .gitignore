@@ -14,3 +14,4 @@ playwright-report/
 .wrangler/
 .dev.vars
 .dev.vars.*
+.hermes_memory/
