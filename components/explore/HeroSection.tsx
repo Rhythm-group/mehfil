@@ -161,9 +161,9 @@ export default function HeroSection({
 
       {/* Central Typographic Lockup */}
       <div className="hero-center-lockup">
-        <h1 className="hero-editorial-title">
+        <h2 className="hero-editorial-title">
           Find Gatherings<br />Wherever You Are
-        </h1>
+        </h2>
 
         <p className="hero-editorial-sub">
           &amp; GATHER IN GOOD COMPANY

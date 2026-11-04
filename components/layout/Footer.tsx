@@ -71,9 +71,7 @@ export default function Footer({ onGo, onReset }: FooterProps) {
           </p>
           <div className="footer-links-list">
             <details className="photo-credits-modal">
-              <summary className="credits-trigger">
-                Photo credits &amp; archives ▾
-              </summary>
+              <summary className="credits-trigger">Photo credits</summary>
               <div className="credits-body">
                 <p>
                   Candid reference images from India, licensed under Creative
@@ -96,6 +94,14 @@ export default function Footer({ onGo, onReset }: FooterProps) {
                       rel="noopener noreferrer"
                     >
                       Chai, Agra: Amit Sharma (Pexels)
+                    </a>
+                    {' '}·{' '}
+                    <a
+                      href="https://www.pexels.com/license/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Pexels licence
                     </a>
                   </li>
                   <li>
@@ -146,7 +152,7 @@ export default function Footer({ onGo, onReset }: FooterProps) {
               onClick={onReset}
               title="Reset all demo passes, requests and drafts"
             >
-              Reset demo activity ↺
+              Reset activity ↺
             </button>
             <small className="footer-subnote">
               Fictional phone auth &amp; QR verification prototype

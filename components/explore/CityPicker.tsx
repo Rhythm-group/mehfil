@@ -245,6 +245,7 @@ export default function CityPicker({
                   tabIndex={-1}
                   id={`${id}-${index}`}
                   key={city.id}
+                  aria-label={`${city.name} ${city.state}`}
                   aria-selected={index === active}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(city)}
