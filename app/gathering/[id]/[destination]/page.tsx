@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { punePhotos } from "../../../../lib/reference-photos";
-import { findCity } from "../../../../lib/cities";
-import { seed } from "../../../../lib/domain";
-import OpenGathering from "./OpenGathering";
+import { punePhotos } from "@/lib/reference-photos";
+import { findCity } from "@/lib/cities";
+import { seed } from "@/lib/domain";
+import OpenGathering from "@/components/events/OpenGathering";
 type Params = { id: string; destination: string };
 const base = "https://events-district-olive.vercel.app";
 export const dynamicParams = false;

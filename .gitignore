@@ -7,6 +7,7 @@ out/
 *.log
 test-results/
 playwright-report/
+*.tsbuildinfo
 .vault/
 *.sqlite*
 

@@ -7,7 +7,7 @@ import {
   validateProfile,
   parseAuth,
   verifyOtp,
-} from "../lib/auth";
+} from "@/lib/auth";
 const phones = Array.from({ length: 8 }, (_, i) => "900000000" + (i + 1));
 export default function DemoAccount({
   auth,

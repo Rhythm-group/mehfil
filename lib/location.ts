@@ -1,4 +1,5 @@
-export type Point = { latitude: number; longitude: number };
+export type { Point } from "@/types/location";
+import type { Point } from "@/types/location";
 import { findCity } from "./cities";
 export function distanceKm(a: Point, b: Point) {
   const radians = (n: number) => (n * Math.PI) / 180;

@@ -1,13 +1,5 @@
-export type DemoProfile = {
-  id: string;
-  name: string;
-  phone: string;
-  dob?: string;
-  email: string;
-  verified: boolean;
-  hostVerified: boolean;
-};
-export type DemoAuth = { profiles: DemoProfile[]; activeId: string | null };
+export type { DemoProfile, DemoAuth } from "@/types/auth";
+import type { DemoProfile, DemoAuth } from "@/types/auth";
 export const MAX_LOCAL_PROFILES = 100;
 export const AUTH_KEY = "mehfil-demo-auth-v1";
 export const demoProfiles: DemoProfile[] = [

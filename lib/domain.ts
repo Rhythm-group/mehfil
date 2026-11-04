@@ -1,60 +1,8 @@
 import { JoinConditions, JoinAnswers, checkConditions } from "./conditions";
 import { puneGatherings } from "./pune-gatherings";
 import { findCity } from "./cities";
-export type Event = {
-  id: string;
-  title: string;
-  category: string;
-  area: string;
-  city?: string;
-  publicPoint?: { latitude: number; longitude: number };
-  photo?: string;
-  date: string;
-  time: string;
-  end: string;
-  capacity: number;
-  host: string;
-  description: string;
-  rules: string;
-  address: string;
-  color: string;
-  symbol: string;
-  adultsOnly?: boolean;
-  conditions?: JoinConditions;
-  joinMode?: "open" | "approval";
-  priceInr?: number;
-  includes?: string;
-};
-export type Request = {
-  id: string;
-  eventId: string;
-  user: string;
-  note: string;
-  status: "pending" | "approved" | "declined" | "removed" | "cancelled";
-  token: string;
-  checkedIn: boolean;
-  paymentStatus?: "pay-at-venue";
-};
-export type Message = {
-  id: string;
-  eventId: string;
-  user: string;
-  text: string;
-};
-export type Review = {
-  eventId: string;
-  from: string;
-  to: string;
-  rating: number;
-  tags: string[];
-};
-export type State = {
-  events: Event[];
-  requests: Request[];
-  messages: Message[];
-  reviews: Review[];
-  reports: { eventId: string; user: string; reason: string }[];
-};
+export type { Event, Request, Message, Review, Report, State } from "@/types/domain";
+import type { Event, Request, Review, State } from "@/types/domain";
 const MAX_EVENTS = 200;
 const MAX_REQUESTS = 2000;
 const MAX_MESSAGES = 5000;

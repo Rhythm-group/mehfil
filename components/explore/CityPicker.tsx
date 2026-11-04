@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { findCity, searchCities, cityValue } from "../lib/cities";
+import { findCity, searchCities, cityValue } from "@/lib/cities";
 function Pin() {
   return (
     <svg
