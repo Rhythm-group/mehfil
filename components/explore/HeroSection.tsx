@@ -21,7 +21,6 @@ interface PolaroidCard {
     width: string;
   };
   rotation: number;
-  depth: number;
   pinSide: "left" | "right";
   pinPercentY: number;
 }
@@ -36,7 +35,6 @@ const polaroidCards: PolaroidCard[] = [
     image: "/images/pune-chai.webp",
     coords: { top: "6%", left: "12%", width: "162px" },
     rotation: -3.5,
-    depth: 1.15,
     pinSide: "right",
     pinPercentY: 0.44,
   },
@@ -49,7 +47,6 @@ const polaroidCards: PolaroidCard[] = [
     image: "/images/pune-music.webp",
     coords: { top: "10%", left: "71%", width: "168px" },
     rotation: 3.2,
-    depth: 0.9,
     pinSide: "left",
     pinPercentY: 0.42,
   },
@@ -62,7 +59,6 @@ const polaroidCards: PolaroidCard[] = [
     image: "/images/pune-carrom.webp",
     coords: { top: "42%", left: "7%", width: "172px" },
     rotation: -4.8,
-    depth: 1.3,
     pinSide: "right",
     pinPercentY: 0.46,
   },
@@ -75,7 +71,6 @@ const polaroidCards: PolaroidCard[] = [
     image: "/images/board-games.webp",
     coords: { top: "56%", left: "42%", width: "166px" },
     rotation: 3.6,
-    depth: 1.05,
     pinSide: "left",
     pinPercentY: 0.48,
   },
@@ -88,14 +83,12 @@ const polaroidCards: PolaroidCard[] = [
     image: "/images/pune-chess.webp",
     coords: { top: "58%", left: "74%", width: "170px" },
     rotation: 2.8,
-    depth: 1.25,
     pinSide: "left",
     pinPercentY: 0.45,
   },
 ];
 
 // Single intentional string journey matching the reference:
-// Card 1 (top-left) -> Card 2 (top-right) -> Card 3 (mid-left) -> Card 4 (center-bottom) -> Anchor Pin -> Card 5 (bottom-right)
 const stringConnections: [string, string][] = [
   ["card-chai", "card-music"],
   ["card-music", "card-carrom"],
@@ -186,7 +179,6 @@ function WashiTape() {
             <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#2a241c" floodOpacity="0.14" />
           </filter>
         </defs>
-        {/* Jagged torn edges left and right */}
         <path
           d="M 6 4 
              L 118 2 
@@ -197,7 +189,6 @@ function WashiTape() {
           fillOpacity="0.82"
           filter="url(#tapeShadow)"
         />
-        {/* Fiber texture lines */}
         <path
           d="M 12 11 L 110 9 M 15 25 L 108 23 M 10 39 L 110 37"
           stroke="#9db996"
@@ -219,12 +210,6 @@ export default function HeroSection({
   const containerRef = useRef<HTMLElement | null>(null);
   const [stageSize, setStageSize] = useState({ width: 1440, height: 850 });
 
-  // Smooth cursor tracking with lerp interpolation
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const targetPos = useRef({ x: 0, y: 0 });
-  const currentPos = useRef({ x: 0, y: 0 });
-  const rafId = useRef<number | null>(null);
-
   useEffect(() => {
     const updateSize = () => {
       if (containerRef.current) {
@@ -239,44 +224,7 @@ export default function HeroSection({
     return () => window.removeEventListener("resize", updateSize);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const animate = () => {
-      const dx = targetPos.current.x - currentPos.current.x;
-      const dy = targetPos.current.y - currentPos.current.y;
-      if (Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005) {
-        currentPos.current.x += dx * 0.075;
-        currentPos.current.y += dy * 0.075;
-        setMousePos({
-          x: Math.round(currentPos.current.x * 1000) / 1000,
-          y: Math.round(currentPos.current.y * 1000) / 1000,
-        });
-      }
-      if (active) rafId.current = requestAnimationFrame(animate);
-    };
-    rafId.current = requestAnimationFrame(animate);
-    return () => {
-      active = false;
-      if (rafId.current) cancelAnimationFrame(rafId.current);
-    };
-  }, []);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const normX = (e.clientX - rect.left) / rect.width - 0.5;
-    const normY = (e.clientY - rect.top) / rect.height - 0.5;
-    targetPos.current = {
-      x: Math.max(-0.5, Math.min(0.5, normX)),
-      y: Math.max(-0.5, Math.min(0.5, normY)),
-    };
-  };
-
-  const handleMouseLeave = () => {
-    targetPos.current = { x: 0, y: 0 };
-  };
-
-  // Helper to compute pin coordinates for each polaroid and the anchor pin
+  // Compute exact static pin coordinates for each polaroid and the anchor pin
   const pinPositions = useMemo(() => {
     const parseCoord = (val: string, total: number) => {
       if (val.endsWith("%")) return (parseFloat(val) / 100) * total;
@@ -288,9 +236,7 @@ export default function HeroSection({
       const baseX = parseCoord(card.coords.left, stageSize.width);
       const baseY = parseCoord(card.coords.top, stageSize.height);
       const cardW = parseCoord(card.coords.width, stageSize.width);
-      const cardH = cardW * 1.34; // standard polaroid proportion
-      const shiftX = mousePos.x * card.depth * 30;
-      const shiftY = mousePos.y * card.depth * 30;
+      const cardH = cardW * 1.34;
 
       let pinLocalX = cardW / 2;
       let pinLocalY = cardH * card.pinPercentY;
@@ -310,67 +256,40 @@ export default function HeroSection({
       const rotY = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
 
       map[card.id] = {
-        x: baseX + rotX + shiftX,
-        y: baseY + rotY + shiftY,
+        x: baseX + rotX,
+        y: baseY + rotY,
       };
     });
 
     // Anchor pin positioned at bottom left near brand stamp
     map["anchor-pin"] = {
-      x: stageSize.width * 0.33 + mousePos.x * 12,
-      y: stageSize.height * 0.84 + mousePos.y * 12,
+      x: stageSize.width * 0.33,
+      y: stageSize.height * 0.84,
     };
 
     return map;
-  }, [stageSize, mousePos]);
+  }, [stageSize]);
 
   return (
     <section
       ref={containerRef}
       className="hero-scatter-container hero-moodboard-board"
       aria-label="Mehfil Hero"
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
     >
       {/* Subtle Paper Texture & Unfolded Creases */}
       <div className="hero-paper-creases" aria-hidden="true" />
 
-      {/* Interactive Cursor Parallax Background Layers */}
-      <div
-        className="hero-interactive-ambient-glow"
-        style={{
-          transform: `translate3d(${mousePos.x * -35}px, ${mousePos.y * -35}px, 0)`,
-        }}
-        aria-hidden="true"
-      />
-      <div
-        className="hero-interactive-grid"
-        style={{
-          transform: `translate3d(${mousePos.x * 16}px, ${mousePos.y * 16}px, 0)`,
-        }}
-        aria-hidden="true"
-      />
+      {/* Subtle Ambient Grid Layer */}
+      <div className="hero-interactive-grid" aria-hidden="true" />
 
       {/* Top Right Corner Washi Masking Tape */}
-      <div
-        className="hero-washi-wrap"
-        style={{
-          transform: `translate3d(${mousePos.x * 10}px, ${mousePos.y * 10}px, 0) rotate(32deg)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-washi-wrap" aria-hidden="true">
         <WashiTape />
       </div>
 
       {/* Hand-Drawn Ink Doodles */}
       {/* 1. Spiral cord above Card 1 */}
-      <div
-        className="hero-doodle doodle-spiral-wrap"
-        style={{
-          transform: `translate3d(${mousePos.x * 20}px, ${mousePos.y * 20}px, 0)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-doodle doodle-spiral-wrap" aria-hidden="true">
         <svg width="86" height="80" viewBox="0 0 86 80" fill="none">
           <path
             d="M 12 55 C 18 22, 34 18, 36 36 C 38 52, 24 58, 20 48 C 14 34, 28 16, 48 22 C 64 28, 56 52, 44 54 C 32 56, 40 32, 60 24 C 74 16, 82 36, 72 52 C 62 66, 48 66, 56 48 C 64 30, 80 32, 84 46"
@@ -382,13 +301,7 @@ export default function HeroSection({
       </div>
 
       {/* 2. Floating hearts above Card 2 */}
-      <div
-        className="hero-doodle doodle-hearts-wrap"
-        style={{
-          transform: `translate3d(${mousePos.x * -18}px, ${mousePos.y * -18}px, 0)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-doodle doodle-hearts-wrap" aria-hidden="true">
         <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
           <path
             d="M 16 22 C 16 22 8 15 8 9 C 8 5 11 2 15 2 C 18 2 20 5 21 7 C 22 5 24 2 27 2 C 31 2 34 5 34 9 C 34 15 26 22 26 22 L 21 27 Z"
@@ -404,13 +317,7 @@ export default function HeroSection({
       </div>
 
       {/* 3. Sketched orbit rings behind Card 3 */}
-      <div
-        className="hero-doodle doodle-orbits-wrap"
-        style={{
-          transform: `translate3d(${mousePos.x * 24}px, ${mousePos.y * 24}px, 0)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-doodle doodle-orbits-wrap" aria-hidden="true">
         <svg width="210" height="130" viewBox="0 0 210 130" fill="none">
           <ellipse
             cx="105"
@@ -437,13 +344,7 @@ export default function HeroSection({
       </div>
 
       {/* 4. Candy cane / festive doodle near Card 4 */}
-      <div
-        className="hero-doodle doodle-cane-wrap"
-        style={{
-          transform: `translate3d(${mousePos.x * 12}px, ${mousePos.y * 12}px, 0) rotate(22deg)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-doodle doodle-cane-wrap" aria-hidden="true">
         <svg width="42" height="52" viewBox="0 0 42 52" fill="none">
           <path
             d="M 14 46 L 14 20 C 14 10 24 8 28 15 C 30 19 28 23 24 23"
@@ -461,13 +362,7 @@ export default function HeroSection({
       </div>
 
       {/* 5. Rugby / sports play doodle near Card 5 */}
-      <div
-        className="hero-doodle doodle-ball-wrap"
-        style={{
-          transform: `translate3d(${mousePos.x * -16}px, ${mousePos.y * -16}px, 0) rotate(-12deg)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-doodle doodle-ball-wrap" aria-hidden="true">
         <svg width="84" height="64" viewBox="0 0 84 64" fill="none">
           <path
             d="M 12 32 C 24 10, 62 10, 72 32 C 62 54, 24 54, 12 32 Z"
@@ -485,36 +380,18 @@ export default function HeroSection({
       </div>
 
       {/* Handwritten Casual Notes */}
-      <div
-        className="hero-handwritten-note note-left"
-        style={{
-          transform: `translate3d(${mousePos.x * 24}px, ${mousePos.y * 24}px, 0) rotate(-2deg)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-handwritten-note note-left" aria-hidden="true">
         call 911,<br />
         but not for me.
       </div>
 
-      <div
-        className="hero-handwritten-note note-bottom"
-        style={{
-          transform: `translate3d(${mousePos.x * 15}px, ${mousePos.y * 15}px, 0) rotate(1.5deg)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-handwritten-note note-bottom" aria-hidden="true">
         already smells like<br />
         chai &amp; conversations
       </div>
 
       {/* Editorial Graphic Brand Stamp (Bottom Left, matching BOOKS & MOODS) */}
-      <div
-        className="hero-board-brand-stamp"
-        style={{
-          transform: `translate3d(${mousePos.x * 12}px, ${mousePos.y * 12}px, 0)`,
-        }}
-        aria-hidden="true"
-      >
+      <div className="hero-board-brand-stamp" aria-hidden="true">
         <div className="board-brand-title">
           <span>MEHFIL</span>
           <span className="brand-star">✳</span>
@@ -530,7 +407,7 @@ export default function HeroSection({
       >
         <defs>
           <filter id="purpleStringShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#1a1612" floodOpacity="0.28" />
+            <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#1a1612" floodOpacity="0.25" />
           </filter>
         </defs>
         {stringConnections.map(([fromId, toId], idx) => {
@@ -572,13 +449,10 @@ export default function HeroSection({
         <VioletPushPin />
       </div>
 
-      {/* Desktop Floating Polaroid Scatter Cards */}
+      {/* Desktop Polaroid Scatter Cards */}
       <div className="hero-scatter-stage" aria-hidden="true">
         {polaroidCards.map((card) => {
           const isFocused = activeCard === card.id;
-          const shiftX = mousePos.x * card.depth * 30;
-          const shiftY = mousePos.y * card.depth * 30;
-          const rot = card.rotation + mousePos.x * 2.8;
 
           return (
             <div
@@ -588,9 +462,7 @@ export default function HeroSection({
                 top: card.coords.top,
                 left: card.coords.left,
                 width: card.coords.width,
-                transform: `translate3d(${shiftX}px, ${shiftY}px, 0) rotate(${rot}deg)${
-                  isFocused ? " translateY(-10px) scale(1.06)" : ""
-                }`,
+                transform: `rotate(${card.rotation}deg)${isFocused ? " translateY(-8px) scale(1.05)" : ""}`,
               }}
               onMouseEnter={() => setActiveCard(card.id)}
               onMouseLeave={() => setActiveCard(null)}
