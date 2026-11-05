@@ -15,6 +15,66 @@ import { approvedCount } from "@/lib/domain";
 import { gatheringDistance } from "@/lib/location";
 import { findCity, sameCity } from "@/lib/cities";
 
+interface CategoryMeta {
+  name: string;
+  tagline: string;
+  description: string;
+  image: string;
+  badge: string;
+}
+
+const CATEGORY_METADATA: CategoryMeta[] = [
+  {
+    name: "Board games",
+    tagline: "Dice, tokens & shared tables",
+    description: "Catan, Ticket to Ride, bluffing & cozy analog strategy sessions.",
+    image: "/images/board-games.webp",
+    badge: "Tabletop",
+  },
+  {
+    name: "Music",
+    tagline: "Acoustic strums & terrace notes",
+    description: "Living room jams, terrace vinyl listening, and unplugged circles.",
+    image: "/images/pune-music.webp",
+    badge: "Acoustic",
+  },
+  {
+    name: "Outdoors",
+    tagline: "Trails, parks & morning walks",
+    description: "Heritage walks, botanical park strolls, and morning conversations.",
+    image: "/images/park.webp",
+    badge: "Nature",
+  },
+  {
+    name: "Study & coding",
+    tagline: "Silent focus & co-working",
+    description: "Quiet work sprints, side-project hack hours, and reading circles.",
+    image: "/images/pune-coding.webp",
+    badge: "Focus",
+  },
+  {
+    name: "Sports",
+    tagline: "Rallies, matches & movement",
+    description: "Casual badminton doubles, terrace turf games, and morning runs.",
+    image: "/images/pune-badminton.webp",
+    badge: "Active",
+  },
+  {
+    name: "Chess",
+    tagline: "Openings, endgames & clocks",
+    description: "Rapid matches, tactical puzzles, and friendly post-game chai.",
+    image: "/images/pune-chess.webp",
+    badge: "Strategy",
+  },
+  {
+    name: "All gatherings",
+    tagline: "Every circle across India",
+    description: "Browse every verified intimate gathering and friendly local community.",
+    image: "/images/pune-chai.webp",
+    badge: "Explore All",
+  },
+];
+
 export interface DiscoveryFeedProps {
   state: State;
   user: string;
@@ -479,36 +539,67 @@ export default function DiscoveryFeed({
       )}
 
       <div className="discovery-content-wrap">
-        {/* 2. EVENTS NEAR YOUR LOCATION SECTION */}
+        {/* 2. PROMINENT GATHERINGS SECTION */}
         <section
-          className="nearby-section"
+          className="nearby-section prominent-events-section"
           id="events-near-location"
           aria-label="Events near your location"
         >
           <div className="nearby-section-header browse-heading">
             <div className="heading-sparkle-row">
               <span className="floral-star">✳</span>
-              <span className="sub-tag">EXPLORE NEARBY</span>
+              <span className="sub-tag">PROMINENT GATHERINGS</span>
             </div>
             <div className="heading-top-flex">
               <div>
                 <h2 className="nearby-section-heading">Events near your location</h2>
                 <p className="nearby-section-subtitle">
                   {city
-                    ? `Small gatherings happening in and around ${city} · Intimate groups & alcohol-free`
-                    : "Small gatherings happening around your area · Intimate groups & alcohol-free"}
+                    ? `Curated circles & prominent tables in and around ${city} · Intimate groups & alcohol-free`
+                    : "Curated circles & prominent tables in your area · Intimate groups & alcohol-free"}
                 </p>
               </div>
-              <button
-                type="button"
-                className="guest-post-event-btn"
-                onClick={handlePostGathering}
-                aria-label="Host a gathering"
-              >
-                <span className="btn-icon">＋</span> Host a Gathering
-              </button>
             </div>
           </div>
+
+          {/* Featured Spotlight Card */}
+          {!position && state.events.length > 0 && (
+            <div className="prominent-spotlight-wrapper">
+              <section className="hero feed-intro feature-hero">
+                <div className="feature-copy">
+                  <span className="window-pill-badge">FEATURED CIRCLE</span>
+                  <h2>{state.events[0].title}</h2>
+                  <p>
+                    {state.events[0].category} · {state.events[0].area}
+                  </p>
+                  <button
+                    className="feature-cta"
+                    onClick={() => onGo("event", state.events[0].id)}
+                  >
+                    View gathering <span aria-hidden="true">↗</span>
+                  </button>
+                  <small>Small groups · Alcohol-free</small>
+                </div>
+                <button
+                  className="feature-visual"
+                  aria-label={`Featured gathering: ${state.events[0].title}`}
+                  onClick={() => onGo("event", state.events[0].id)}
+                >
+                  <Art kind={state.events[0].symbol} event={state.events[0]} />
+                  <span className="feature-caption">
+                    <span>
+                      {dateLabel(state.events[0].date)} · {state.events[0].area}
+                    </span>
+                    <strong>{state.events[0].title}</strong>
+                    <span>
+                      {priceLabel(state.events[0])} entry{" "}
+                      <span aria-hidden="true">↗</span>
+                    </span>
+                  </span>
+                </button>
+              </section>
+            </div>
+          )}
 
           <div className="nearby-events-grid">
             {nearbyEvents.map((e, index) => renderEventCard(e, index, true))}
@@ -517,8 +608,16 @@ export default function DiscoveryFeed({
 
         <hr className="nearby-section-divider" aria-hidden="true" />
 
-        {/* 3. DISCOVERY FEED & SEARCH SECTION */}
+        {/* 3. UPCOMING EVENTS DISCOVERY FEED */}
         <section className="discovery" id="gatherings-feed">
+          <div className="discovery-header-wrap">
+            <div className="heading-sparkle-row">
+              <span className="floral-star">✳</span>
+              <span className="sub-tag">UPCOMING GATHERINGS</span>
+            </div>
+            <h2 className="upcoming-section-heading">Browse All Upcoming Circles</h2>
+          </div>
+
           <div className="discovery-panel">
             {/* LEFT COLUMN: Editorial search & filter panel */}
             <div className="panel">
@@ -708,7 +807,7 @@ export default function DiscoveryFeed({
                   >
                     <span>
                       {dateFilter &&
-                      !PROTOTYPE_DAYS.some((d) => d.iso === dateFilter)
+                        !PROTOTYPE_DAYS.some((d) => d.iso === dateFilter)
                         ? `${dateLabel(dateFilter)} ▾`
                         : "Pick a date ▾"}
                     </span>
@@ -729,194 +828,230 @@ export default function DiscoveryFeed({
             </div>
           </div>
 
-        {(filter !== "All gatherings" ||
-          area !== "Every neighbourhood" ||
-          dateFilter ||
-          query.trim()) && (
-          <div
-            className="active-filters"
-            role="group"
-            aria-label="Active filters"
-          >
-            <span>Showing</span>
-            {filter !== "All gatherings" && (
-              <button
-                onClick={() => onSetFilter("All gatherings")}
-                aria-label={`Remove category filter: ${filter}`}
+          {(filter !== "All gatherings" ||
+            area !== "Every neighbourhood" ||
+            dateFilter ||
+            query.trim()) && (
+              <div
+                className="active-filters"
+                role="group"
+                aria-label="Active filters"
               >
-                {filter} <span aria-hidden="true">×</span>
-              </button>
+                <span>Showing</span>
+                {filter !== "All gatherings" && (
+                  <button
+                    onClick={() => onSetFilter("All gatherings")}
+                    aria-label={`Remove category filter: ${filter}`}
+                  >
+                    {filter} <span aria-hidden="true">×</span>
+                  </button>
+                )}
+                {area !== "Every neighbourhood" && (
+                  <button
+                    onClick={() => onSetArea("Every neighbourhood")}
+                    aria-label={`Remove neighbourhood filter: ${area}`}
+                  >
+                    {area} <span aria-hidden="true">×</span>
+                  </button>
+                )}
+                {dateFilter && (
+                  <button
+                    onClick={() => onSetDateFilter("")}
+                    aria-label="Remove date filter"
+                  >
+                    {dateLabel(dateFilter)} <span aria-hidden="true">×</span>
+                  </button>
+                )}
+                {query.trim() && (
+                  <button
+                    onClick={() => onSetQuery("")}
+                    aria-label="Remove search filter"
+                  >
+                    &ldquo;{query.trim()}&rdquo; <span aria-hidden="true">×</span>
+                  </button>
+                )}
+                <button className="reset-filters" onClick={onClearFilters}>
+                  Reset all
+                </button>
+              </div>
             )}
-            {area !== "Every neighbourhood" && (
-              <button
-                onClick={() => onSetArea("Every neighbourhood")}
-                aria-label={`Remove neighbourhood filter: ${area}`}
-              >
-                {area} <span aria-hidden="true">×</span>
-              </button>
-            )}
-            {dateFilter && (
-              <button
-                onClick={() => onSetDateFilter("")}
-                aria-label="Remove date filter"
-              >
-                {dateLabel(dateFilter)} <span aria-hidden="true">×</span>
-              </button>
-            )}
-            {query.trim() && (
-              <button
-                onClick={() => onSetQuery("")}
-                aria-label="Remove search filter"
-              >
-                &ldquo;{query.trim()}&rdquo; <span aria-hidden="true">×</span>
-              </button>
-            )}
-            <button className="reset-filters" onClick={onClearFilters}>
-              Reset all
-            </button>
-          </div>
-        )}
 
-        <p className="sr" role="status" aria-atomic="true">
-          {visible.length} {visible.length === 1 ? "gathering" : "gatherings"} found.
-        </p>
-        <div className="section-top">
-          <h2 className="section-heading-events">
-            <span className="sr">Upcoming gatherings</span>
-            <img
-              src="/images/events-heading.png"
-              alt="Events"
-              className="events-heading-img"
-              width={140}
-              height={46}
-            />
-          </h2>
-          <span className="count-badge">{visible.length} plans · Free and paid</span>
-        </div>
-
-        {/* GATHERING CARDS GRID */}
-        <div className="event-grid">
-          {visible.map((e, index) => renderEventCard(e, index, false))}
-        </div>
-
-        {!visible.length && (
-          <div className="empty">
-            <h3>No gatherings match just yet.</h3>
-            <p>
-              {position
-                ? "Increase the distance or change your filters."
-                : "Try another city, neighbourhood or search."}
-            </p>
-            {position && radius !== "anywhere" && (
-              <button
-                className="secondary"
-                onClick={() => onSetRadius("anywhere")}
-              >
-                Search anywhere
-              </button>
-            )}
-            <button onClick={onClearFilters}>Clear filters</button>
-          </div>
-        )}
-
-        {/* HOST CONVERSION BANNER (SCRAPBOOK THEME) */}
-        <div className="host-cta-banner paper-card">
-          <span className="host-cta-icon" aria-hidden="true">🏡</span>
-          <h2>Have a space? Host a gathering.</h2>
-          <p>
-            Open your living room, terrace, cafe, or rooftop for board games, chai, music, or co-working. Complete quick Aadhaar or PAN verification to get started safely.
+          <p className="sr" role="status" aria-atomic="true">
+            {visible.length} {visible.length === 1 ? "gathering" : "gatherings"} found.
           </p>
-          <button
-            type="button"
-            className="primary host-cta-btn"
-            onClick={handlePostGathering}
-          >
-            Post a gathering +
-          </button>
-        </div>
-      </section>
+          <div className="section-top">
+            <h2 className="section-heading-events">
+              <span className="sr">Upcoming gatherings</span>
+              <img
+                src="/images/events-heading.png"
+                alt="Events"
+                className="events-heading-img"
+                width={140}
+                height={46}
+              />
+            </h2>
+            <span className="count-badge">{visible.length} plans · Free and paid</span>
+          </div>
 
-      {/* 2. PINNED MEHFIL NOTE: Editorial Host Note from design.md Section 7.5 & 15.4 */}
-      {noteOpen && (
-        <aside className="paper-note retro-window feed-welcome-note" aria-label="Host message">
-          <div className="paper-note__header retro-window-header">
-            <span className="paper-note__eyebrow window-pill-badge">
-              <span className="paper-note__star dot-blink" aria-hidden="true">✳</span> HOST NOTE
-            </span>
-            <div className="paper-note__controls retro-window-controls">
-              <button
-                className="paper-note__close-btn retro-win-btn"
-                onClick={() => setNoteOpen(false)}
-                aria-label="Close host note"
-                title="Dismiss note"
-              >
-                ×
-              </button>
+          {/* GATHERING CARDS GRID */}
+          <div className="event-grid">
+            {visible.map((e, index) => renderEventCard(e, index, false))}
+          </div>
+
+          {!visible.length && (
+            <div className="empty">
+              <h3>No gatherings match just yet.</h3>
+              <p>
+                {position
+                  ? "Increase the distance or change your filters."
+                  : "Try another city, neighbourhood or search."}
+              </p>
+              {position && radius !== "anywhere" && (
+                <button
+                  className="secondary"
+                  onClick={() => onSetRadius("anywhere")}
+                >
+                  Search anywhere
+                </button>
+              )}
+              <button onClick={onClearFilters}>Clear filters</button>
             </div>
-          </div>
-          <div className="paper-note__body retro-window-body">
-            <p className="paper-note__quote retro-window-quote">
-              &ldquo;Gatherings should feel like finding a warm room full of
-              friends you haven&apos;t met yet. Leave your ego at the door, grab
-              a chai, and roll the dice.&rdquo;
-            </p>
-            <span className="paper-note__author retro-window-author">
-              — Mira, Host in Kothrud, Pune
-            </span>
-          </div>
-        </aside>
-      )}
-      </div>
+          )}
 
-      {!position && state.events.length > 0 && (
-        <section className="hero feed-intro feature-hero">
-          <div className="feature-copy">
-            <span className="window-pill-badge">FEATURED CIRCLE</span>
-            <h2>{state.events[0].title}</h2>
+          {/* HOST CONVERSION BANNER (SCRAPBOOK THEME) */}
+          <div className="host-cta-banner paper-card">
+            <span className="host-cta-icon" aria-hidden="true">🏡</span>
+            <h2>Have a space? Host a gathering.</h2>
             <p>
-              {state.events[0].category} · {state.events[0].area}
+              Open your living room, terrace, cafe, or rooftop for board games, chai, music, or co-working. Complete quick Aadhaar or PAN verification to get started safely.
             </p>
             <button
-              className="feature-cta"
-              onClick={() => onGo("event", state.events[0].id)}
+              type="button"
+              className="primary host-cta-btn"
+              onClick={handlePostGathering}
             >
-              View gathering <span aria-hidden="true">↗</span>
+              Post a gathering +
             </button>
-            <small>Small groups · Alcohol-free</small>
           </div>
-          <button
-            className="feature-visual"
-            aria-label={`Featured gathering: ${state.events[0].title}`}
-            onClick={() => onGo("event", state.events[0].id)}
-          >
-            <Art kind={state.events[0].symbol} event={state.events[0]} />
-            <span className="feature-caption">
-              <span>
-                {dateLabel(state.events[0].date)} · {state.events[0].area}
-              </span>
-              <strong>{state.events[0].title}</strong>
-              <span>
-                {priceLabel(state.events[0])} entry{" "}
-                <span aria-hidden="true">↗</span>
-              </span>
-            </span>
-          </button>
-        </section>
-      )}
 
-      {/* 4. BEFORE YOU GO CALLOUT */}
-      <section className="local-note">
-        <div className="note-inner">
-          <span className="note-star">✳</span>
-          <div>
-            <h2>Before you go</h2>
-            <p>
-              Join an open gathering instantly, or request a place for the host to
-              review. All gatherings are 100% alcohol-free with verified hosts.
+          {/* PINNED MEHFIL NOTE */}
+          {noteOpen && (
+            <aside className="paper-note retro-window feed-welcome-note" aria-label="Host message">
+              <div className="paper-note__header retro-window-header">
+                <span className="paper-note__eyebrow window-pill-badge">
+                  <span className="paper-note__star dot-blink" aria-hidden="true">✳</span> HOST NOTE
+                </span>
+                <div className="paper-note__controls retro-window-controls">
+                  <button
+                    className="paper-note__close-btn retro-win-btn"
+                    onClick={() => setNoteOpen(false)}
+                    aria-label="Close host note"
+                    title="Dismiss note"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+              <div className="paper-note__body retro-window-body">
+                <p className="paper-note__quote retro-window-quote">
+                  &ldquo;Gatherings should feel like finding a warm room full of
+                  friends you haven&apos;t met yet. Leave your ego at the door, grab
+                  a chai, and roll the dice.&rdquo;
+                </p>
+                <span className="paper-note__author retro-window-author">
+                  — Mira, Host in Kothrud, Pune
+                </span>
+              </div>
+            </aside>
+          )}
+        </section>
+
+        {/* 4. CATEGORIES SECTION */}
+        <section
+          className="categories-section"
+          id="categories-section"
+          aria-label="Explore by category"
+        >
+          <div className="categories-header">
+            <div className="heading-sparkle-row">
+              <span className="floral-star">✳</span>
+              <span className="sub-tag">EXPLORE BY INTEREST</span>
+            </div>
+            <h2 className="categories-heading">Gather Around What You Love</h2>
+            <p className="categories-subtitle">
+              From quiet chess duels to rooftop acoustic jams — choose an interest to find your next circle.
             </p>
           </div>
-        </div>
-      </section>
+
+          <div className="categories-cards-grid">
+            {CATEGORY_METADATA.map((cat) => {
+              const planCount =
+                cat.name === "All gatherings"
+                  ? state.events.length
+                  : state.events.filter((e) => e.category === cat.name).length;
+
+              const isSelected = filter === cat.name;
+
+              return (
+                <div
+                  key={cat.name}
+                  className={`category-feature-card ${isSelected ? "is-selected" : ""}`}
+                  onClick={() => {
+                    onSetFilter(cat.name);
+                    const feed = document.getElementById("gatherings-feed");
+                    feed?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Explore ${cat.name} gatherings, ${planCount} plans available`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSetFilter(cat.name);
+                      document.getElementById("gatherings-feed")?.scrollIntoView({ behavior: "smooth" });
+                    }
+                  }}
+                >
+                  <div className="category-card-media">
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      loading="lazy"
+                      className="category-card-img"
+                    />
+                    <span className="category-card-badge">{cat.badge}</span>
+                    <span className="category-plan-count">
+                      {planCount} {planCount === 1 ? "plan" : "plans"}
+                    </span>
+                  </div>
+                  <div className="category-card-content">
+                    <h3 className="category-card-title">{cat.name}</h3>
+                    <p className="category-card-tagline">{cat.tagline}</p>
+                    <p className="category-card-desc">{cat.description}</p>
+                    <span className="category-card-link">
+                      Browse circles <span aria-hidden="true">&rarr;</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* BEFORE YOU GO CALLOUT */}
+          <div className="local-note categories-local-note">
+            <div className="note-inner">
+              <span className="note-star">✳</span>
+              <div>
+                <h2>Before you go</h2>
+                <p>
+                  Join an open gathering instantly, or request a place for the host to
+                  review. All gatherings are 100% alcohol-free with verified hosts.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
 
       {/* 5. HOST KYC VERIFICATION MODAL */}
       <HostKycModal
