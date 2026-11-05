@@ -1,8 +1,11 @@
 import type { Viewport, Metadata } from "next";
 import "./globals.css";
+
 export const metadata: Metadata = {
-  description: "Find small gatherings in your city.",
+  title: "Mehfil — Small gatherings across India",
+  description: "Find intimate, alcohol-free gatherings in your neighbourhood.",
 };
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -14,7 +17,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Space+Mono:wght@400;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
           rel="stylesheet"
         />
       </head>
@@ -27,5 +30,5 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#5934be",
+  themeColor: "#111111",
 };
