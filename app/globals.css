@@ -1208,6 +1208,10 @@ main {
   order: 8;
 }
 
+.discovery > .host-cta-banner {
+  order: 9;
+}
+
 .browse-heading {
   margin-bottom: 32px;
 }
@@ -4032,46 +4036,6 @@ body {
 
 .host-cta-banner .host-cta-btn:hover {
   background: var(--accent-purple-deep);
-}
-
-.event-card__details {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-  margin: 12px 0 16px;
-  padding: 0;
-}
-
-.event-card__detail {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 13px;
-}
-
-.event-card__detail dt {
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.event-card__detail .leader {
-  flex: 1;
-  border-bottom: 1px dotted var(--line);
-  margin: 0 8px;
-  opacity: 0.6;
-}
-
-.event-card__detail dd {
-  margin: 0;
-  font-weight: 600;
-  color: var(--ink);
-  font-size: 13px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--surface-muted);
 }
 
 nextjs-portal {

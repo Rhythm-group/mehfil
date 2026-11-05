@@ -524,22 +524,6 @@ export default function DiscoveryFeed({
           })}
         </div>
 
-        {/* HOST CONVERSION BANNER (SCRAPBOOK THEME) */}
-        <div className="host-cta-banner paper-card">
-          <span className="host-cta-icon" aria-hidden="true">🏡</span>
-          <h2>Have a space? Host a gathering.</h2>
-          <p>
-            Open your living room, terrace, cafe, or rooftop for board games, chai, music, or co-working. Complete quick Aadhaar or PAN verification to get started safely.
-          </p>
-          <button
-            type="button"
-            className="primary host-cta-btn"
-            onClick={() => onGo("create")}
-          >
-            Post a gathering +
-          </button>
-        </div>
-
         {!visible.length && (
           <div className="empty">
             <h3>No gatherings match just yet.</h3>
@@ -559,6 +543,22 @@ export default function DiscoveryFeed({
             <button onClick={onClearFilters}>Clear filters</button>
           </div>
         )}
+
+        {/* HOST CONVERSION BANNER (SCRAPBOOK THEME) */}
+        <div className="host-cta-banner paper-card">
+          <span className="host-cta-icon" aria-hidden="true">🏡</span>
+          <h2>Have a space? Host a gathering.</h2>
+          <p>
+            Open your living room, terrace, cafe, or rooftop for board games, chai, music, or co-working. Complete quick Aadhaar or PAN verification to get started safely.
+          </p>
+          <button
+            type="button"
+            className="primary host-cta-btn"
+            onClick={() => onGo("create")}
+          >
+            Post a gathering +
+          </button>
+        </div>
       </section>
 
       {/* 2. PINNED MEHFIL NOTE: Editorial Host Note from design.md Section 7.5 & 15.4 */}
