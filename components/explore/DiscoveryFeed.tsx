@@ -169,7 +169,7 @@ export default function DiscoveryFeed({
         onExploreClick={scrollToGatherings}
       />
 
-
+<div className="discovery-content-wrap">
 
       {/* 3. DISCOVERY FEED & SEARCH SECTION */}
       <section className="discovery" id="gatherings-feed">
@@ -573,7 +573,7 @@ export default function DiscoveryFeed({
         )}
       </section>
 
-            {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
+      {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
       {noteOpen && (
         <aside className="retro-window feed-welcome-note" aria-label="Host message">
           <div className="retro-window-header">
@@ -603,6 +603,7 @@ export default function DiscoveryFeed({
           </div>
         </aside>
       )}
+      </div>
 
       {!position && state.events.length > 0 && (
         <section className="hero feed-intro feature-hero">
@@ -656,3 +657,4 @@ export default function DiscoveryFeed({
     </>
   );
 }
+
