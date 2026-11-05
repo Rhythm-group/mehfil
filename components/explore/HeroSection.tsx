@@ -33,7 +33,7 @@ const polaroidCards: PolaroidCard[] = [
     caption: "Kullad Chai",
     category: "All gatherings",
     image: "/images/pune-chai.webp",
-    coords: { top: "6%", left: "12%", width: "164px" },
+    coords: { top: "6%", left: "10%", width: "164px" },
     rotation: -3.5,
     pinSide: "right",
     pinPercentY: 0.44,
@@ -45,7 +45,7 @@ const polaroidCards: PolaroidCard[] = [
     caption: "Rooftop Strums",
     category: "Music",
     image: "/images/pune-music.webp",
-    coords: { top: "10%", left: "71%", width: "168px" },
+    coords: { top: "8%", left: "73%", width: "168px" },
     rotation: 3.2,
     pinSide: "left",
     pinPercentY: 0.42,
@@ -57,7 +57,7 @@ const polaroidCards: PolaroidCard[] = [
     caption: "Board & Striker",
     category: "Board games",
     image: "/images/pune-carrom.webp",
-    coords: { top: "42%", left: "7%", width: "172px" },
+    coords: { top: "36%", left: "6%", width: "170px" },
     rotation: -4.8,
     pinSide: "right",
     pinPercentY: 0.46,
@@ -69,9 +69,9 @@ const polaroidCards: PolaroidCard[] = [
     caption: "Catan & Chai",
     category: "Board games",
     image: "/images/board-games.webp",
-    coords: { top: "56%", left: "42%", width: "166px" },
-    rotation: 3.6,
-    pinSide: "left",
+    coords: { top: "66%", left: "16%", width: "166px" },
+    rotation: 3.2,
+    pinSide: "right",
     pinPercentY: 0.48,
   },
   {
@@ -81,21 +81,21 @@ const polaroidCards: PolaroidCard[] = [
     caption: "Endgame Tactics",
     category: "Chess",
     image: "/images/pune-chess.webp",
-    coords: { top: "58%", left: "74%", width: "170px" },
+    coords: { top: "54%", left: "75%", width: "170px" },
     rotation: 2.8,
     pinSide: "left",
     pinPercentY: 0.45,
   },
 ];
 
-// Single intentional string journey matching the reference:
-// Card 1 (top-left) -> Card 2 (top-right) -> Card 3 (mid-left) -> Card 4 (center-bottom) -> Anchor Pin -> Card 5 (bottom-right)
+// Intentional perimeter moodboard string journey framing the central headline:
+// Card 3 (mid-left) -> Card 1 (top-left) -> Card 2 (top-right) -> Card 5 (bottom-right) -> Anchor Pin -> Card 4 (lower-left)
 const stringConnections: [string, string][] = [
+  ["card-carrom", "card-chai"],
   ["card-chai", "card-music"],
-  ["card-music", "card-carrom"],
-  ["card-carrom", "card-board"],
-  ["card-board", "anchor-pin"],
-  ["anchor-pin", "card-chess"],
+  ["card-music", "card-chess"],
+  ["card-chess", "anchor-pin"],
+  ["anchor-pin", "card-board"],
 ];
 
 function VioletPushPin() {
@@ -264,10 +264,10 @@ export default function HeroSection({
       };
     });
 
-    // Anchor pin positioned at bottom left near brand stamp
+    // Standalone anchor pin positioned at bottom center-left
     map["anchor-pin"] = {
-      x: stageSize.width * 0.33,
-      y: stageSize.height * 0.84,
+      x: stageSize.width * 0.48,
+      y: stageSize.height * 0.86,
     };
 
     return map;
@@ -429,17 +429,6 @@ export default function HeroSection({
         chai &amp; conversations
       </div>
 
-      {/* Editorial Graphic Brand Stamp (Bottom Left, matching BOOKS & MOODS reference) */}
-      <div
-        className="hero-board-brand-stamp"
-        aria-hidden="true"
-      >
-        <div className="board-brand-title">
-          <span>MEHFIL</span>
-          <span className="brand-star">✳</span>
-        </div>
-        <div className="board-brand-sub">DESIGNING STORIES</div>
-      </div>
 
       {/* Moodboard Connecting Threads (Violet String Map Overlay) */}
       <svg
@@ -481,8 +470,8 @@ export default function HeroSection({
         className="hero-anchor-pin-node"
         style={{
           position: "absolute",
-          left: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].x - 13}px` : "33%",
-          top: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].y - 12}px` : "84%",
+          left: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].x - 13}px` : "48%",
+          top: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].y - 12}px` : "86%",
           zIndex: 15,
           pointerEvents: "none",
         }}
@@ -543,6 +532,11 @@ export default function HeroSection({
 
       {/* Central Typographic Lockup */}
       <div className="hero-center-lockup">
+        <h1 className="hero-editorial-brand">
+          <span className="hero-brand-text">mehfil</span>
+          <span className="hero-brand-star">✳</span>
+        </h1>
+
         <h2 className="hero-editorial-title">
           Find Gatherings<br />Wherever You Are
         </h2>

@@ -85,14 +85,6 @@ export default function Header({
       >
         <div className="masthead-inner">
           <div className="masthead-brand">
-            <button
-              className="wordmark"
-              onClick={() => onGo("discover")}
-              aria-label="Mehfil Home"
-            >
-              mehfil<span className="wordmark-star">✳</span>
-            </button>
-
             <div className="city-label">
               <CityPicker
                 label="City"
