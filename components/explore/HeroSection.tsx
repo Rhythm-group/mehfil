@@ -309,7 +309,6 @@ export default function HeroSection({
   const targetOffset = useRef({ x: 0, y: 0 });
   const currentOffset = useRef({ x: 0, y: 0 });
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
-  const [cursorPos, setCursorPos] = useState({ x: 50, y: 50 });
   const animFrameId = useRef<number | null>(null);
 
   useEffect(() => {
@@ -351,15 +350,10 @@ export default function HeroSection({
       x: rawX - 0.5,
       y: rawY - 0.5,
     };
-    setCursorPos({
-      x: Math.round(rawX * 100),
-      y: Math.round(rawY * 100),
-    });
   };
 
   const handleMouseLeave = () => {
     targetOffset.current = { x: 0, y: 0 };
-    setCursorPos({ x: 50, y: 50 });
   };
 
   return (
@@ -370,14 +364,6 @@ export default function HeroSection({
       onMouseLeave={handleMouseLeave}
       aria-label="Mehfil Hero"
     >
-      {/* Interactive Ambient Radial Paper Glow following mouse */}
-      <div
-        className="hero-ambient-glow"
-        style={{
-          background: `radial-gradient(1100px circle at ${cursorPos.x}% ${cursorPos.y}%, rgba(246, 235, 214, 0.72) 0%, rgba(250, 247, 242, 0.3) 50%, transparent 80%)`,
-        }}
-        aria-hidden="true"
-      />
 
       {/* Desktop Photo Constellation Scatter Stage */}
       <div className="hero-scatter-constellation" aria-hidden="true">

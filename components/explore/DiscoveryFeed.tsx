@@ -10,6 +10,7 @@ import RoughIndiaMapWithPin, {
   ActiveLocation,
 } from "@/components/explore/RoughIndiaMapWithPin";
 import HostKycModal from "@/components/auth/HostKycModal";
+import LandingPageSpotlight from "@/components/explore/LandingPageSpotlight";
 import { dateLabel, timeLabel, priceLabel } from "@/components/layout/formatters";
 import { approvedCount } from "@/lib/domain";
 import { gatheringDistance } from "@/lib/location";
@@ -476,6 +477,9 @@ export default function DiscoveryFeed({
 
   return (
     <>
+      {/* Interactive Ambient Radial Paper Spotlight for the entire landing page */}
+      <LandingPageSpotlight />
+
       {/* 1. HERO SECTION: The Floating Editorial Scatter Gallery (Shown to first-time/logged-out visitors) */}
       {!activeProfile && (
         <HeroSection

@@ -1118,7 +1118,7 @@ textarea:focus {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background-color: var(--paper, #faf7f2) !important;
+  background-color: transparent !important;
   box-sizing: border-box;
 }
 
@@ -1465,16 +1465,25 @@ textarea:focus {
   }
 }
 
-/* Interactive Ambient Radial Paper Glow following cursor */
-.hero-ambient-glow {
-  position: absolute;
+/* Interactive Ambient Radial Paper Spotlight for the entire landing page */
+.landing-page-spotlight {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
   z-index: 1;
-  transition: opacity 0.4s ease;
   mix-blend-mode: multiply;
+  transition: opacity 0.5s ease;
+  will-change: background;
+}
+
+.landing-page-spotlight.is-idle {
+  opacity: 0.85;
+}
+
+.landing-page-spotlight.is-active {
+  opacity: 1;
 }
 
 /* Sketched Ink Doodles (Placed safely below navbar) */
@@ -5565,7 +5574,8 @@ body {
     3.5px 3.5px 0 rgba(42, 36, 28, 0.14),
     0 1px 2px rgba(74, 60, 34, 0.14),
     0 8px 16px rgba(74, 60, 34, 0.12);
-  padding: 8px 8px 6px !important;
+  padding: 10px 10px 8px !important;
+  min-height: 330px;
   position: relative;
   box-sizing: border-box;
   text-align: left;
@@ -5622,12 +5632,12 @@ body {
 .event-card__title {
   font-family: var(--serif);
   font-weight: 480;
-  font-size: 13.5px !important;
-  line-height: 1.16 !important;
+  font-size: 14.5px !important;
+  line-height: 1.22 !important;
   letter-spacing: -0.01em;
   color: var(--ink);
   margin: 0;
-  min-height: 32px;
+  min-height: 36px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -5646,13 +5656,13 @@ body {
 .event-card__print {
   position: relative;
   background: #FFFFFF;
-  padding: 3px 3px 14px !important;
+  padding: 4px 4px 18px !important;
   transform: rotate(-1.3deg);
   border: 1.5px solid var(--ink);
   box-shadow:
     2px 2px 0 rgba(42, 36, 28, 0.14),
     0 3px 8px rgba(74, 60, 34, 0.14);
-  margin: 0 1px 5px !important;
+  margin: 0 1px 8px !important;
   transition: transform 0.25s ease;
   box-sizing: border-box;
   max-width: 100%;
@@ -5670,7 +5680,7 @@ body {
   margin: 0;
   display: block;
   width: 100%;
-  height: 80px !important;
+  height: 145px !important;
   aspect-ratio: auto !important;
   cursor: pointer;
   text-align: left;
@@ -5687,9 +5697,9 @@ body {
 .event-preview.event-card .event-card__print img,
 .event-card .event-card__print .photo-placeholder,
 .event-preview.event-card .event-card__print .photo-placeholder {
-  height: 80px !important;
-  min-height: 80px !important;
-  max-height: 80px !important;
+  height: 145px !important;
+  min-height: 145px !important;
+  max-height: 145px !important;
   aspect-ratio: auto !important;
   overflow: hidden !important;
   background: transparent !important;
@@ -5718,6 +5728,29 @@ body {
   object-fit: cover !important;
   border-radius: 0 !important;
   filter: sepia(0.14) saturate(1.05) contrast(1.02) brightness(1.01);
+}
+
+@media (max-width: 600px) {
+
+  .event-card__print .art-link,
+  .event-card .event-card__print .art,
+  .event-preview.event-card .event-card__print .art,
+  .event-card .event-card__print .photo-art,
+  .event-preview.event-card .event-card__print .photo-art,
+  .event-card .event-card__print img,
+  .event-preview.event-card .event-card__print img,
+  .event-card .event-card__print .photo-placeholder,
+  .event-preview.event-card .event-card__print .photo-placeholder {
+    height: 115px !important;
+    min-height: 115px !important;
+    max-height: 115px !important;
+  }
+
+  .event-card,
+  .event-preview.event-card {
+    min-height: 280px;
+    padding: 8px 8px 6px !important;
+  }
 }
 
 .event-card__tape {
@@ -5768,14 +5801,14 @@ body {
 /* ---------- Details Index: ruled editorial index with dotted leaders ---------- */
 .event-card__details {
   border-top: 1.5px solid var(--ink);
-  margin: 0 0 4px 0 !important;
+  margin: 0 0 6px 0 !important;
   padding: 0;
 }
 
 .event-card__detail {
   display: flex;
   align-items: baseline;
-  padding: 1.5px 0 !important;
+  padding: 3px 0 !important;
   border-bottom: 1px solid var(--hairline);
 }
 
