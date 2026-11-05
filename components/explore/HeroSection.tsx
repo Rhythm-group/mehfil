@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
 export interface HeroSectionProps {
   city: string;
@@ -8,198 +8,281 @@ export interface HeroSectionProps {
   onExploreClick?: () => void;
 }
 
-interface PolaroidCard {
+export interface ScatterPhoto {
   id: string;
   title: string;
-  date: string;
-  caption: string;
   category: string;
   image: string;
   coords: {
     top: string;
     left: string;
     width: string;
+    height: string;
   };
-  rotation: number;
-  pinSide: "left" | "right";
-  pinPercentY: number;
+  depth: number;
+  caption?: string;
+  captionPosition?: "bottom" | "right";
+  cursiveNote?: string;
+  cursiveTilt?: number;
 }
 
-const polaroidCards: PolaroidCard[] = [
+const scatterPhotos: ScatterPhoto[] = [
+  // --- TOP ROW SCATTER (clearing the navbar completely) ---
   {
-    id: "card-chai",
-    title: "Chai Gathering",
-    date: "September 17th",
-    caption: "Kullad Chai",
-    category: "All gatherings",
-    image: "/images/pune-chai.webp",
-    coords: { top: "6%", left: "10%", width: "164px" },
-    rotation: -3.5,
-    pinSide: "right",
-    pinPercentY: 0.44,
+    id: "photo-coding",
+    title: "Co-Working Circle",
+    category: "Co-working",
+    image: "/images/pune-coding.webp",
+    coords: { top: "11%", left: "3%", width: "85px", height: "105px" },
+    depth: 0.02,
   },
   {
-    id: "card-music",
-    title: "Acoustic Rooftop",
-    date: "September 18th",
-    caption: "Rooftop Strums",
-    category: "Music",
-    image: "/images/pune-music.webp",
-    coords: { top: "8%", left: "73%", width: "168px" },
-    rotation: 3.2,
-    pinSide: "left",
-    pinPercentY: 0.42,
-  },
-  {
-    id: "card-carrom",
-    title: "Carrom Night",
-    date: "September 19th",
-    caption: "Board & Striker",
-    category: "Board games",
-    image: "/images/pune-carrom.webp",
-    coords: { top: "36%", left: "6%", width: "170px" },
-    rotation: -4.8,
-    pinSide: "right",
-    pinPercentY: 0.46,
-  },
-  {
-    id: "card-board",
-    title: "Board Games",
-    date: "September 19th",
-    caption: "Catan & Chai",
+    id: "photo-board",
+    title: "Board Games & Catan",
     category: "Board games",
     image: "/images/board-games.webp",
-    coords: { top: "66%", left: "16%", width: "166px" },
-    rotation: 3.2,
-    pinSide: "right",
-    pinPercentY: 0.48,
+    coords: { top: "12%", left: "22%", width: "95px", height: "115px" },
+    depth: 0.03,
   },
   {
-    id: "card-chess",
+    id: "photo-badminton",
+    title: "Badminton Morning",
+    category: "Sports",
+    image: "/images/pune-badminton.webp",
+    coords: { top: "11%", left: "65%", width: "100px", height: "125px" },
+    depth: 0.04,
+  },
+  {
+    id: "photo-vinyl",
+    title: "Vinyl Listening Room",
+    category: "Music",
+    image: "/images/vinyl.webp",
+    coords: { top: "11%", left: "88%", width: "100px", height: "100px" },
+    depth: 0.05,
+  },
+
+  // --- LEFT COLUMN SCATTER ---
+  {
+    id: "photo-chai",
+    title: "Chai & Conversations",
+    category: "All gatherings",
+    image: "/images/pune-chai.webp",
+    coords: { top: "20%", left: "9%", width: "135px", height: "175px" },
+    depth: 0.06,
+    caption: "— KULLAD CHAI",
+  },
+  {
+    id: "photo-carrom",
+    title: "Carrom Championship",
+    category: "Board games",
+    image: "/images/pune-carrom.webp",
+    coords: { top: "48%", left: "5%", width: "110px", height: "110px" },
+    depth: 0.04,
+    cursiveNote: "call 911,\nbut not for me.",
+    cursiveTilt: -2,
+  },
+  {
+    id: "photo-walk",
+    title: "Heritage Walk",
+    category: "Outdoor",
+    image: "/images/pune-walk.webp",
+    coords: { top: "71%", left: "8%", width: "120px", height: "155px" },
+    depth: 0.05,
+    cursiveNote: "offline is where\nthe stories happen",
+    cursiveTilt: 1.5,
+  },
+  {
+    id: "photo-stamp-chai",
+    title: "Chai Gathering",
+    category: "All gatherings",
+    image: "/images/pune-chai.webp",
+    coords: { top: "45%", left: "18%", width: "55px", height: "55px" },
+    depth: 0.08,
+  },
+
+  // --- RIGHT COLUMN SCATTER ---
+  {
+    id: "photo-music",
+    title: "Acoustic Rooftop",
+    category: "Music",
+    image: "/images/pune-music.webp",
+    coords: { top: "19%", left: "74%", width: "135px", height: "175px" },
+    depth: 0.06,
+    cursiveNote: "strangers at 6,\nfriends by 8 ☕",
+    cursiveTilt: -2,
+  },
+  {
+    id: "photo-chess",
     title: "Chess on Deck",
-    date: "September 20th",
-    caption: "Endgame Tactics",
     category: "Chess",
     image: "/images/pune-chess.webp",
-    coords: { top: "54%", left: "75%", width: "170px" },
-    rotation: 2.8,
-    pinSide: "left",
-    pinPercentY: 0.45,
+    coords: { top: "46%", left: "80%", width: "115px", height: "140px" },
+    depth: 0.04,
+    caption: "— ENDGAME TACTICS",
+  },
+  {
+    id: "photo-edge-face",
+    title: "Listening Circle",
+    category: "Music",
+    image: "/images/pune-music.webp",
+    coords: { top: "34%", left: "93%", width: "80px", height: "105px" },
+    depth: 0.02,
+  },
+  {
+    id: "photo-outdoor",
+    title: "Park Gathering",
+    category: "Outdoor",
+    image: "/images/park.webp",
+    coords: { top: "66%", left: "76%", width: "130px", height: "165px" },
+    depth: 0.07,
+  },
+
+  // --- BOTTOM ROW SCATTER ---
+  {
+    id: "photo-bot-tea",
+    title: "Tea & Stories",
+    category: "All gatherings",
+    image: "/images/pune-chai.webp",
+    coords: { top: "74%", left: "34%", width: "110px", height: "110px" },
+    depth: 0.03,
+    cursiveNote: "already smells like\nchai & conversations",
+    cursiveTilt: 1.5,
+  },
+  {
+    id: "photo-bot-games",
+    title: "Board Game Night",
+    category: "Board games",
+    image: "/images/board-games.webp",
+    coords: { top: "75%", left: "57%", width: "115px", height: "95px" },
+    depth: 0.04,
   },
 ];
 
-// Intentional perimeter moodboard string journey framing the central headline:
-// Card 3 (mid-left) -> Card 1 (top-left) -> Card 2 (top-right) -> Card 5 (bottom-right) -> Anchor Pin -> Card 4 (lower-left)
-const stringConnections: [string, string][] = [
-  ["card-carrom", "card-chai"],
-  ["card-chai", "card-music"],
-  ["card-music", "card-chess"],
-  ["card-chess", "anchor-pin"],
-  ["anchor-pin", "card-board"],
-];
-
-function VioletPushPin() {
+function TerracottaSquiggle() {
   return (
-    <div className="violet-pin" aria-hidden="true">
+    <div className="hero-squiggle-wrap" aria-hidden="true">
       <svg
-        width="26"
-        height="30"
-        viewBox="0 0 26 30"
+        width="64"
+        height="32"
+        viewBox="0 0 64 32"
         fill="none"
-        className="violet-pin-svg"
+        xmlns="http://www.w3.org/2000/svg"
       >
-        <defs>
-          <radialGradient
-            id="purpleBeadGrad"
-            cx="35%"
-            cy="32%"
-            r="65%"
-            fx="35%"
-            fy="32%"
-          >
-            <stop offset="0%" stopColor="#d8b4fe" />
-            <stop offset="25%" stopColor="#a855f7" />
-            <stop offset="65%" stopColor="#7c3aed" />
-            <stop offset="90%" stopColor="#581c87" />
-            <stop offset="100%" stopColor="#3b0764" />
-          </radialGradient>
-        </defs>
-
-        {/* Pin cast shadow on surface */}
-        <ellipse
-          cx="14"
-          cy="26"
-          rx="6"
-          ry="2.4"
-          fill="rgba(26, 22, 18, 0.28)"
-        />
-
-        {/* Needle shaft */}
         <path
-          d="M13 14 L13 25"
-          stroke="#374151"
+          d="M 6 22 C 14 6, 26 4, 34 14 C 40 22, 26 28, 18 20 C 14 14, 28 6, 44 14 C 52 18, 58 22, 60 18"
+          stroke="#b85d3b"
           strokeWidth="2.5"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
-
-        {/* 3D Violet Bead */}
-        <circle
-          cx="13"
-          cy="12"
-          r="8"
-          fill="url(#purpleBeadGrad)"
-        />
-
-        {/* Specular gloss highlight reflection */}
-        <ellipse
-          cx="10.5"
-          cy="9.5"
-          rx="2.6"
-          ry="1.6"
-          fill="rgba(255, 255, 255, 0.85)"
-          transform="rotate(-30 10.5 9.5)"
-        />
-        <circle cx="15.2" cy="14.8" r="0.75" fill="rgba(255,255,255,0.4)" />
       </svg>
     </div>
   );
 }
 
-function WashiTape() {
+function ThreadKnotConnection() {
+  const [isTightening, setIsTightening] = useState(false);
+  const [tieCount, setTieCount] = useState(0);
+
+  const handleRetie = () => {
+    setIsTightening(true);
+    setTieCount((prev) => prev + 1);
+    setTimeout(() => {
+      setIsTightening(false);
+    }, 900);
+  };
+
   return (
-    <div className="washi-tape-strip" aria-hidden="true">
-      <svg
-        width="125"
-        height="56"
-        viewBox="0 0 125 56"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <filter id="tapeShadow" x="-10%" y="-10%" width="120%" height="130%">
-            <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#2a241c" floodOpacity="0.14" />
-          </filter>
-        </defs>
-        {/* Jagged torn edges left and right */}
-        <path
-          d="M 6 4 
-             L 118 2 
-             L 121 9 L 117 16 L 122 23 L 116 30 L 120 37 L 115 44 L 119 50 L 114 54
-             L 5 52 
-             L 8 46 L 3 39 L 7 32 L 2 25 L 6 18 L 1 11 Z"
-          fill="#c0d4bb"
-          fillOpacity="0.82"
-          filter="url(#tapeShadow)"
-        />
-        {/* Fiber texture lines */}
-        <path
-          d="M 12 11 L 110 9 M 15 25 L 108 23 M 10 39 L 110 37"
-          stroke="#9db996"
-          strokeWidth="0.8"
-          strokeDasharray="4 6"
-          strokeOpacity="0.5"
-        />
-      </svg>
+    <div
+      className={`hero-figure8-knot-wrap ${isTightening ? "is-retightening" : ""}`}
+      onClick={handleRetie}
+      title="Click to pull the knot snug — bringing people together"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleRetie();
+        }
+      }}
+      aria-label="Figure-eight thread knot animation symbolizing connection"
+    >
+      <div className="hero-knot-tighten-box">
+        <svg
+          key={`figure8-knot-${tieCount}`}
+          className="hero-figure8-svg"
+          width="400"
+          height="80"
+          viewBox="0 0 400 80"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <filter id="figure8Shadow" x="-10%" y="-10%" width="120%" height="120%">
+              <feDropShadow dx="0" dy="2.5" stdDeviation="2.5" floodColor="#2a1c12" floodOpacity="0.14" />
+            </filter>
+            <linearGradient id="terracottaStrandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#b85d3b" stopOpacity="0.25" />
+              <stop offset="25%" stopColor="#b85d3b" stopOpacity="1" />
+              <stop offset="70%" stopColor="#c28b52" stopOpacity="1" />
+              <stop offset="100%" stopColor="#c28b52" stopOpacity="1" />
+            </linearGradient>
+            <linearGradient id="violetStrandGrad" x1="100%" y1="0%" x2="0%" y2="0%">
+              <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.25" />
+              <stop offset="25%" stopColor="#7c3aed" stopOpacity="1" />
+              <stop offset="70%" stopColor="#c28b52" stopOpacity="1" />
+              <stop offset="100%" stopColor="#c28b52" stopOpacity="1" />
+            </linearGradient>
+          </defs>
+
+          <g filter="url(#figure8Shadow)">
+            {/* Left Thread (Warm Terracotta to Amber) — Strangers approaching from left */}
+            <path
+              className="hero-strand-left"
+              d="M 15 40 L 140 40 C 144 22, 160 18, 174 18 C 186 18, 194 28, 200 40 C 206 52, 218 62, 236 62 C 256 62, 268 52, 268 40 C 268 28, 256 18, 236 18 C 218 18, 206 28, 200 40"
+              stroke="url(#terracottaStrandGrad)"
+              strokeWidth="3.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Right Thread (Royal Violet to Amber) — Strangers approaching from right */}
+            <path
+              className="hero-strand-right"
+              d="M 385 40 L 260 40 C 256 58, 240 62, 226 62 C 214 62, 206 52, 200 40 C 194 28, 182 18, 164 18 C 144 18, 132 28, 132 40 C 132 52, 144 62, 164 62 C 182 62, 194 52, 200 40"
+              stroke="url(#violetStrandGrad)"
+              strokeWidth="3.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Over-crossing strand segment layered with background mask for 3D knot depth */}
+            <path
+              d="M 184 26 C 192 34, 198 42, 210 52"
+              stroke="#faf7f2"
+              strokeWidth="7"
+              strokeLinecap="round"
+            />
+            <path
+              className="hero-strand-over"
+              d="M 184 26 C 192 34, 198 42, 210 52"
+              stroke="url(#terracottaStrandGrad)"
+              strokeWidth="3.6"
+              strokeLinecap="round"
+            />
+
+            {/* Center Connection Star that blossoms as the figure-eight knot locks */}
+            <g className="hero-knot-star">
+              <circle cx="200" cy="40" r="4" fill="#b85d3b" />
+              <circle cx="200" cy="40" r="1.8" fill="#faf7f2" />
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <span className="hero-knot-caption">
+        two strangers, one shared table ✳
+      </span>
     </div>
   );
 }
@@ -209,364 +292,215 @@ export default function HeroSection({
   onSelectCategory,
   onExploreClick,
 }: HeroSectionProps) {
-  const [activeCard, setActiveCard] = useState<string | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
-  const [stageSize, setStageSize] = useState({ width: 1440, height: 850 });
+  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
 
-  useEffect(() => {
-    const updateSize = () => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          setStageSize({ width: rect.width, height: rect.height });
-        }
-      }
-    };
-    updateSize();
-    window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
-  }, []);
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setMouseOffset({ x, y });
+  };
 
-  // Helper to compute pin coordinates deterministically for each polaroid and the anchor pin
-  const pinPositions = useMemo(() => {
-    const parseCoord = (val: string, total: number) => {
-      if (val.endsWith("%")) return (parseFloat(val) / 100) * total;
-      return parseFloat(val) || 0;
-    };
-
-    const map: Record<string, { x: number; y: number }> = {};
-    polaroidCards.forEach((card) => {
-      const baseX = parseCoord(card.coords.left, stageSize.width);
-      const baseY = parseCoord(card.coords.top, stageSize.height);
-      const cardW = parseCoord(card.coords.width, stageSize.width);
-      const cardH = cardW * 1.34; // standard polaroid proportion
-
-      let pinLocalX = cardW / 2;
-      let pinLocalY = cardH * card.pinPercentY;
-      if (card.pinSide === "right") {
-        pinLocalX = cardW - 3;
-      } else if (card.pinSide === "left") {
-        pinLocalX = 3;
-      }
-
-      // Rotate local coordinate around card center
-      const rad = (card.rotation * Math.PI) / 180;
-      const cx = cardW / 2;
-      const cy = cardH / 2;
-      const dx = pinLocalX - cx;
-      const dy = pinLocalY - cy;
-      const rotX = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
-      const rotY = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
-
-      map[card.id] = {
-        x: baseX + rotX,
-        y: baseY + rotY,
-      };
-    });
-
-    // Standalone anchor pin positioned at bottom center-left
-    map["anchor-pin"] = {
-      x: stageSize.width * 0.48,
-      y: stageSize.height * 0.86,
-    };
-
-    return map;
-  }, [stageSize]);
+  const handleMouseLeave = () => {
+    setMouseOffset({ x: 0, y: 0 });
+  };
 
   return (
     <section
       ref={containerRef}
-      className="hero-scatter-container hero-moodboard-board"
+      className="hero-editorial-scatter"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
       aria-label="Mehfil Hero"
     >
-      {/* Subtle Paper Texture & Unfolded Creases */}
-      <div className="hero-paper-creases" aria-hidden="true" />
-
-      {/* Top Right Corner Washi Masking Tape */}
-      <div
-        className="hero-washi-wrap"
-        style={{
-          transform: "rotate(32deg)",
-        }}
-        aria-hidden="true"
-      >
-        <WashiTape />
-      </div>
-
-      {/* Hand-Drawn Ink Doodles */}
-      {/* 1. Spiral cord above Card 1 */}
-      <div
-        className="hero-doodle doodle-spiral-wrap"
-        aria-hidden="true"
-      >
-        <svg width="86" height="80" viewBox="0 0 86 80" fill="none">
-          <path
-            d="M 12 55 C 18 22, 34 18, 36 36 C 38 52, 24 58, 20 48 C 14 34, 28 16, 48 22 C 64 28, 56 52, 44 54 C 32 56, 40 32, 60 24 C 74 16, 82 36, 72 52 C 62 66, 48 66, 56 48 C 64 30, 80 32, 84 46"
-            stroke="#1a1612"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
-
-      {/* 2. Floating hearts above Card 2 */}
-      <div
-        className="hero-doodle doodle-hearts-wrap"
-        aria-hidden="true"
-      >
-        <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
-          <path
-            d="M 16 22 C 16 22 8 15 8 9 C 8 5 11 2 15 2 C 18 2 20 5 21 7 C 22 5 24 2 27 2 C 31 2 34 5 34 9 C 34 15 26 22 26 22 L 21 27 Z"
-            fill="#1a1612"
-            transform="rotate(-15 21 14)"
-          />
-          <path
-            d="M 44 26 C 44 26 38 20 38 15 C 38 12 40 10 43 10 C 45 10 47 12 48 13 C 49 12 51 10 53 10 C 56 10 58 12 58 15 C 58 20 52 26 52 26 L 48 30 Z"
-            fill="#1a1612"
-            transform="rotate(10 48 20) scale(0.85)"
-          />
-        </svg>
-      </div>
-
-      {/* 3. Sketched orbit rings behind Card 3 */}
-      <div
-        className="hero-doodle doodle-orbits-wrap"
-        aria-hidden="true"
-      >
-        <svg width="210" height="130" viewBox="0 0 210 130" fill="none">
-          <ellipse
-            cx="105"
-            cy="65"
-            rx="92"
-            ry="45"
-            stroke="#1a1612"
-            strokeWidth="1.4"
-            transform="rotate(-18 105 65)"
-            opacity="0.85"
-          />
-          <ellipse
-            cx="105"
-            cy="65"
-            rx="85"
-            ry="38"
-            stroke="#1a1612"
-            strokeWidth="1.2"
-            strokeDasharray="6 3"
-            transform="rotate(-14 105 65)"
-            opacity="0.5"
-          />
-        </svg>
-      </div>
-
-      {/* 4. Candy cane / festive doodle near Card 4 */}
-      <div
-        className="hero-doodle doodle-cane-wrap"
-        style={{
-          transform: "rotate(22deg)",
-        }}
-        aria-hidden="true"
-      >
-        <svg width="42" height="52" viewBox="0 0 42 52" fill="none">
-          <path
-            d="M 14 46 L 14 20 C 14 10 24 8 28 15 C 30 19 28 23 24 23"
-            stroke="#1a1612"
-            strokeWidth="4.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 11 41 L 17 38 M 11 32 L 17 29 M 11 23 L 17 20"
-            stroke="#ffffff"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
-
-      {/* 5. Rugby / sports play doodle near Card 5 */}
-      <div
-        className="hero-doodle doodle-ball-wrap"
-        style={{
-          transform: "rotate(-12deg)",
-        }}
-        aria-hidden="true"
-      >
-        <svg width="84" height="64" viewBox="0 0 84 64" fill="none">
-          <path
-            d="M 12 32 C 24 10, 62 10, 72 32 C 62 54, 24 54, 12 32 Z"
-            stroke="#1a1612"
-            strokeWidth="2.4"
-          />
-          <path d="M 26 20 L 58 44" stroke="#1a1612" strokeWidth="2.2" />
-          <path
-            d="M 34 24 L 31 28 M 40 28 L 37 32 M 46 32 L 43 36 M 52 36 L 49 40"
-            stroke="#1a1612"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
-
-      {/* Handwritten Casual Notes */}
-      <div
-        className="hero-handwritten-note note-left"
-        style={{
-          transform: "rotate(-2deg)",
-        }}
-        aria-hidden="true"
-      >
-        call 911,<br />
-        but not for me.
-      </div>
-
-      <div
-        className="hero-handwritten-note note-bottom"
-        style={{
-          transform: "rotate(1.5deg)",
-        }}
-        aria-hidden="true"
-      >
-        already smells like<br />
-        chai &amp; conversations
-      </div>
-
-
-      {/* Moodboard Connecting Threads (Violet String Map Overlay) */}
-      <svg
-        className="hero-moodboard-threads"
-        viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
-        aria-hidden="true"
-      >
-        <defs>
-          <filter id="purpleStringShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#1a1612" floodOpacity="0.28" />
-          </filter>
-        </defs>
-        {stringConnections.map(([fromId, toId], idx) => {
-          const p1 = pinPositions[fromId];
-          const p2 = pinPositions[toId];
-          if (!p1 || !p2) return null;
-
-          const midX = (p1.x + p2.x) / 2;
-          const midY = (p1.y + p2.y) / 2;
-          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-          // Subtle physical drape / catenary sag
-          const sag = Math.min(34, Math.max(12, dist * 0.055));
-          const pathD = `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${midX.toFixed(1)} ${(midY + sag).toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-          const isHighlighted = activeCard === fromId || activeCard === toId;
-
-          return (
+      {/* Desktop Photo Constellation Scatter Stage */}
+      <div className="hero-scatter-constellation" aria-hidden="true">
+        {/* Sketched Ink Doodles */}
+        {/* 1. Spiral cord above Card 1 */}
+        <div
+          className="hero-doodle doodle-spiral-wrap"
+          style={{
+            transform: `translate3d(${(mouseOffset.x * 1.5).toFixed(1)}px, ${(mouseOffset.y * 1.5).toFixed(1)}px, 0)`,
+          }}
+        >
+          <svg width="86" height="80" viewBox="0 0 86 80" fill="none">
             <path
-              key={`thread-${idx}`}
-              d={pathD}
-              className={`moodboard-string-violet ${isHighlighted ? "is-highlighted" : ""}`}
-              filter="url(#purpleStringShadow)"
+              d="M 12 55 C 18 22, 34 18, 36 36 C 38 52, 24 58, 20 48 C 14 34, 28 16, 48 22 C 64 28, 56 52, 44 54 C 32 56, 40 32, 60 24 C 74 16, 82 36, 72 52 C 62 66, 48 66, 56 48 C 64 30, 80 32, 84 46"
+              stroke="#1a1612"
+              strokeWidth="2.4"
+              strokeLinecap="round"
             />
-          );
-        })}
-      </svg>
+          </svg>
+        </div>
 
-      {/* Standalone Bottom Anchor Pushpin */}
-      <div
-        className="hero-anchor-pin-node"
-        style={{
-          position: "absolute",
-          left: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].x - 13}px` : "48%",
-          top: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].y - 12}px` : "86%",
-          zIndex: 15,
-          pointerEvents: "none",
-        }}
-        aria-hidden="true"
-      >
-        <VioletPushPin />
-      </div>
+        {/* 2. Floating hearts above Rooftop Music Card */}
+        <div
+          className="hero-doodle doodle-hearts-wrap"
+          style={{
+            transform: `translate3d(${(mouseOffset.x * 2.2).toFixed(1)}px, ${(mouseOffset.y * 2.2).toFixed(1)}px, 0)`,
+          }}
+        >
+          <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
+            <path
+              d="M 16 22 C 16 22 8 15 8 9 C 8 5 11 2 15 2 C 18 2 20 5 21 7 C 22 5 24 2 27 2 C 31 2 34 5 34 9 C 34 15 26 22 26 22 L 21 27 Z"
+              fill="#1a1612"
+              transform="rotate(-15 21 14)"
+            />
+            <path
+              d="M 44 26 C 44 26 38 20 38 15 C 38 12 40 10 43 10 C 45 10 47 12 48 13 C 49 12 51 10 53 10 C 56 10 58 12 58 15 C 58 20 52 26 52 26 L 48 30 Z"
+              fill="#1a1612"
+              transform="rotate(10 48 20) scale(0.85)"
+            />
+          </svg>
+        </div>
 
-      {/* Desktop Floating Polaroid Scatter Cards */}
-      <div className="hero-scatter-stage" aria-hidden="true">
-        {polaroidCards.map((card) => {
-          const isFocused = activeCard === card.id;
+        {/* 3. Sketched orbit rings behind Carrom Card */}
+        <div
+          className="hero-doodle doodle-orbits-wrap"
+          style={{
+            transform: `translate3d(${(mouseOffset.x * 1.8).toFixed(1)}px, ${(mouseOffset.y * 1.8).toFixed(1)}px, 0)`,
+          }}
+        >
+          <svg width="180" height="110" viewBox="0 0 180 110" fill="none">
+            <ellipse
+              cx="90"
+              cy="55"
+              rx="80"
+              ry="38"
+              stroke="#1a1612"
+              strokeWidth="1.2"
+              transform="rotate(-18 90 55)"
+              opacity="0.65"
+            />
+            <ellipse
+              cx="90"
+              cy="55"
+              rx="74"
+              ry="32"
+              stroke="#1a1612"
+              strokeWidth="1.0"
+              strokeDasharray="5 3"
+              transform="rotate(-14 90 55)"
+              opacity="0.4"
+            />
+          </svg>
+        </div>
+
+        {/* 4. Sketched play ball doodle at right edge */}
+        <div
+          className="hero-doodle doodle-ball-wrap"
+          style={{
+            transform: `translate3d(${(mouseOffset.x * 2.5).toFixed(1)}px, ${(mouseOffset.y * 2.5).toFixed(1)}px, 0) rotate(-12deg)`,
+          }}
+        >
+          <svg width="76" height="58" viewBox="0 0 76 58" fill="none">
+            <path
+              d="M 10 29 C 22 9, 56 9, 66 29 C 56 49, 22 49, 10 29 Z"
+              stroke="#1a1612"
+              strokeWidth="2.0"
+            />
+            <path d="M 23 18 L 52 40" stroke="#1a1612" strokeWidth="1.8" />
+            <path
+              d="M 30 22 L 27 26 M 36 26 L 33 30 M 42 30 L 39 34 M 48 34 L 45 38"
+              stroke="#1a1612"
+              strokeWidth="2.0"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        {/* Constellation Photos with Contextual Cursive Handwritten Notes */}
+        {scatterPhotos.map((photo) => {
+          const shiftX = mouseOffset.x * photo.depth * 90;
+          const shiftY = mouseOffset.y * photo.depth * 90;
 
           return (
             <div
-              key={card.id}
-              className={`hero-polaroid-card ${isFocused ? "is-focused" : ""}`}
+              key={photo.id}
+              className="hero-photo-crop"
               style={{
-                top: card.coords.top,
-                left: card.coords.left,
-                width: card.coords.width,
-                transform: `rotate(${card.rotation}deg)${
-                  isFocused ? " translateY(-4px)" : ""
-                }`,
+                top: photo.coords.top,
+                left: photo.coords.left,
+                width: photo.coords.width,
+                height: photo.coords.height,
+                transform: `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0)`,
               }}
-              onMouseEnter={() => setActiveCard(card.id)}
-              onMouseLeave={() => setActiveCard(null)}
-              onClick={() => onSelectCategory && onSelectCategory(card.category)}
-              title={`Browse ${card.category}`}
+              onClick={() => onSelectCategory && onSelectCategory(photo.category)}
+              title={`Explore ${photo.title} (${photo.category})`}
             >
-              {/* Violet Pushpin pinned onto card side border */}
-              <div
-                className={`polaroid-pin-anchor pin-${card.pinSide}`}
-                style={{ top: `${card.pinPercentY * 100}%` }}
-              >
-                <VioletPushPin />
+              <div className="hero-photo-inner">
+                <img
+                  src={photo.image}
+                  alt={photo.title}
+                  loading="eager"
+                  decoding="async"
+                />
               </div>
 
-              {/* White Polaroid Photographic Frame with Wide Bottom Chin */}
-              <div className="polaroid-inner-frame">
-                <div className="polaroid-photo-box">
-                  <img
-                    src={card.image}
-                    alt={card.title}
-                    loading="eager"
-                    decoding="async"
-                  />
+              {photo.caption && (
+                <span className="hero-floating-caption">{photo.caption}</span>
+              )}
+
+              {photo.cursiveNote && (
+                <div
+                  className="hero-photo-cursive"
+                  style={{
+                    transform: `translateX(-50%) rotate(${photo.cursiveTilt || 0}deg)`,
+                  }}
+                >
+                  {photo.cursiveNote.split("\n").map((line, idx) => (
+                    <span key={idx} className="cursive-line">
+                      {line}
+                    </span>
+                  ))}
                 </div>
-                <div className="polaroid-chin">
-                  <span className="chin-date">{card.date}</span>
-                  <span className="chin-caption">— {card.caption}</span>
-                </div>
-              </div>
+              )}
             </div>
           );
         })}
       </div>
 
-      {/* Central Typographic Lockup */}
-      <div className="hero-center-lockup">
-        <h1 className="hero-editorial-brand">
+      {/* Central Typographic Lockup (Negative Space Caldera) */}
+      <div className="hero-editorial-center">
+        <div className="hero-editorial-brand">
           <span className="hero-brand-text">mehfil</span>
           <span className="hero-brand-star">✳</span>
-        </h1>
+        </div>
 
-        <h2 className="hero-editorial-title">
-          Find Gatherings<br />Wherever You Are
-        </h2>
+        <div className="hero-headline-container">
+          <h1 className="hero-editorial-headline">
+            Find Gatherings<br />Wherever You Are
+          </h1>
+          <TerracottaSquiggle />
+        </div>
 
-        <p className="hero-editorial-sub">
+        <p className="hero-editorial-tagline">
           &amp; GATHER IN GOOD COMPANY
         </p>
+
+        {/* The Animated Thread Knot: Two paths meeting into a warm connection */}
+        <ThreadKnotConnection />
       </div>
 
-      {/* Mobile/Tablet Responsive Mosaic with Polaroids */}
-      <div className="hero-mobile-mosaic hero-mobile-strip" aria-label="Featured gathering previews">
+      {/* Mobile/Tablet Curated Editorial Strip */}
+      <div className="hero-mobile-strip" aria-label="Featured gathering previews">
         <div className="hero-mobile-track">
-          {polaroidCards.map((card) => (
+          {scatterPhotos.slice(0, 6).map((photo) => (
             <button
-              key={`mob-${card.id}`}
+              key={`mob-${photo.id}`}
               type="button"
-              className="hero-mobile-polaroid"
-              onClick={() => onSelectCategory && onSelectCategory(card.category)}
+              className="hero-mobile-card"
+              onClick={() => onSelectCategory && onSelectCategory(photo.category)}
             >
-              <div className="mobile-pin-wrap">
-                <VioletPushPin />
+              <div className="hero-mobile-img-box">
+                <img src={photo.image} alt={photo.title} loading="lazy" />
               </div>
-              <div className="polaroid-inner-frame">
-                <div className="polaroid-photo-box">
-                  <img src={card.image} alt={card.title} loading="lazy" />
-                </div>
-                <div className="polaroid-chin">
-                  <span className="chin-date">{card.date}</span>
-                  <span className="chin-caption">{card.caption}</span>
-                </div>
+              <div className="hero-mobile-info">
+                <span className="hero-mobile-title">{photo.title}</span>
+                <span className="hero-mobile-cat">{photo.category} ↗</span>
               </div>
             </button>
           ))}
