@@ -513,6 +513,10 @@ export default function App() {
   };
 
   useEffect(() => {
+    document.title = `${titles[displayView] || "Mehfil"} | Mehfil`;
+  }, [displayView, titles[displayView]]);
+
+  useEffect(() => {
     if (!ready || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
     const main = document.getElementById("main-content");
