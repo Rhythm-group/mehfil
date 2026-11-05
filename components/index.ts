@@ -9,6 +9,7 @@ export * from "./layout/formatters";
 // Explore & Feed
 export { default as CityPicker } from "./explore/CityPicker";
 export { default as DiscoveryFeed } from "./explore/DiscoveryFeed";
+export { default as HeroSection } from "./explore/HeroSection";
 
 // Events & Details
 export { default as GatheringDetails } from "./events/GatheringDetails";
