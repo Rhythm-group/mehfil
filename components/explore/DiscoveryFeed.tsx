@@ -126,6 +126,16 @@ function formatEditorialTitle(title: string): React.ReactNode {
   });
 }
 
+const PROTOTYPE_DAYS = [
+  { iso: "2026-11-01", short: "Su 1" },
+  { iso: "2026-11-02", short: "Mo 2" },
+  { iso: "2026-11-03", short: "Tu 3" },
+  { iso: "2026-11-04", short: "We 4" },
+  { iso: "2026-11-05", short: "Th 5" },
+  { iso: "2026-11-06", short: "Fr 6" },
+  { iso: "2026-11-07", short: "Sa 7" },
+];
+
 export default function DiscoveryFeed({
   state,
   user,
@@ -179,7 +189,11 @@ export default function DiscoveryFeed({
 
     return (
       <article
-        className="event-preview event-card"
+        className={
+          isNearby
+            ? "nearby-event-preview nearby-event-card event-card"
+            : "event-preview event-card"
+        }
         key={isNearby ? `nearby-${e.id}` : e.id}
       >
         {e.adultsOnly && (
@@ -340,164 +354,227 @@ export default function DiscoveryFeed({
 
         {/* 3. DISCOVERY FEED & SEARCH SECTION */}
         <section className="discovery" id="gatherings-feed">
-        <div className="browse-heading">
-          <div className="heading-sparkle-row">
-            <span className="floral-star">✳</span>
-            <span className="sub-tag">CURATED CIRCLES</span>
-          </div>
-          <h1>Find your kind of plan</h1>
-          <p>
-            {position
-              ? radius === "anywhere"
-                ? "Anywhere · Nearest first"
-                : `Within ${radius} km · Nearest first`
-              : "Choose an Indian city or use your location"}
-          </p>
-          {position && (
-            <small>
-              Approximate distance to the area or city centre, not the private venue.
-            </small>
-          )}
-          {["denied", "unavailable", "expired"].includes(locationStatus) && (
-            <p className="location-fallback" aria-live="polite">
-              {locationStatus === "expired"
-                ? "Location expired. Update it or enter a city above."
-                : "Enter a city above to find gatherings."}
-            </p>
-          )}
-        </div>
+          <div className="discovery-panel">
+            {/* LEFT COLUMN: Editorial search & filter panel */}
+            <div className="panel">
+              <p className="kicker">&#10035; Curated circles</p>
+              <h1 className="discovery-heading">
+                Find your<br />
+                <span className="sw">kind of plan.</span>
+              </h1>
 
-        {position && (
-          <div className="distance-control">
-            <label htmlFor="radius">Distance</label>
-            <select
-              id="radius"
-              aria-label="Search distance"
-              value={radius}
-              disabled={!position}
-              onChange={(e) => onSetRadius(e.target.value)}
-            >
-              {["5", "10", "25", "50", "100", "anywhere"].map((value) => (
-                <option key={value} value={value}>
-                  {value === "anywhere" ? "Anywhere" : `Within ${value} km`}
-                </option>
-              ))}
-            </select>
-            {!position && <small>Use your location to set a distance.</small>}
-          </div>
-        )}
+              {/* Minimal underline search */}
+              <div className="search search-row">
+                <label className="sr" htmlFor="search">
+                  Search gatherings
+                </label>
+                <input
+                  id="search"
+                  type="text"
+                  placeholder="Search gatherings, hobbies or areas…"
+                  aria-label="Search gatherings"
+                  value={query}
+                  onChange={(e) => onSetQuery(e.target.value)}
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    className="clear-search"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      onSetQuery("");
+                      document.getElementById("search")?.focus();
+                    }}
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <span className="go" aria-hidden="true">&rarr;</span>
+                )}
+              </div>
 
-        <div className="filters">
-          <div className="search-row">
-            <label className="sr" htmlFor="search">
-              Search gatherings
-            </label>
-            <div className="search-input-wrap">
-              <span className="search-icon" aria-hidden="true">🔍</span>
-              <input
-                id="search"
-                placeholder="Search gatherings, hobbies or areas..."
-                value={query}
-                onChange={(e) => onSetQuery(e.target.value)}
-              />
-              {query && (
-                <button
-                  className="clear-search"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    onSetQuery("");
-                    document.getElementById("search")?.focus();
-                  }}
-                >
-                  ×
-                </button>
+              {/* Inline neighbourhood selector sentence */}
+              <p className="where">
+                Showing gatherings in{" "}
+                <span className="city-select-wrapper">
+                  <select
+                    id="area"
+                    aria-label="Neighbourhood"
+                    className="city-select"
+                    value={area}
+                    onChange={(e) => onSetArea(e.target.value)}
+                  >
+                    {[
+                      "Every neighbourhood",
+                      ...new Set(
+                        state.events
+                          .filter(
+                            (e) => !city.trim() || sameCity(e.city || "", city),
+                          )
+                          .map((e) => e.area),
+                      ),
+                    ].map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="city-label" aria-hidden="true">
+                    {area} &#9662;
+                  </span>
+                </span>
+                {" "}&mdash; or near&nbsp;you.
+              </p>
+
+              {position && (
+                <div className="distance-control">
+                  <label htmlFor="radius">Distance</label>
+                  <select
+                    id="radius"
+                    aria-label="Search distance"
+                    value={radius}
+                    disabled={!position}
+                    onChange={(e) => onSetRadius(e.target.value)}
+                  >
+                    {["5", "10", "25", "50", "100", "anywhere"].map((value) => (
+                      <option key={value} value={value}>
+                        {value === "anywhere" ? "Anywhere" : `Within ${value} km`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
+
+              {["denied", "unavailable", "expired"].includes(locationStatus) && (
+                <p className="location-fallback" aria-live="polite">
+                  {locationStatus === "expired"
+                    ? "Location expired. Update it or enter a city above."
+                    : "Enter a city above to find gatherings."}
+                </p>
+              )}
+
+              {/* Focusable calendar date input for keyboard focus & picker binding */}
+              <input
+                id="date-filter"
+                type="date"
+                aria-label="Gathering date"
+                value={dateFilter}
+                onChange={(e) => onSetDateFilter(e.target.value)}
+                className="sr-cal-input"
+              />
+
+              {/* Category buttons */}
+              <div className="browse-section">
+                <p className="discovery-label">Browse</p>
+                <div
+                  className="cats category-tabs"
+                  role="group"
+                  aria-label="Categories"
+                >
+                  {categories.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`cat-btn pebble-tab ${filter === c ? "on selected" : ""}`}
+                      aria-pressed={filter === c}
+                      onClick={() => onSetFilter(c)}
+                    >
+                      <span
+                        className="category-art"
+                        aria-hidden="true"
+                        style={{
+                          display: "inline-block",
+                          width: 0,
+                          height: "1em",
+                          overflow: "hidden",
+                          verticalAlign: "middle",
+                          opacity: 0,
+                        }}
+                      >
+                        <NavIcon name={c} />
+                      </span>
+                      <span>{c}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* When date chips */}
+              <div className="when-section">
+                <p className="discovery-label">When</p>
+                <div
+                  className="days browse-dates"
+                  role="group"
+                  aria-label="Quick date filters"
+                >
+                  <button
+                    type="button"
+                    className={`chip date-pill ${!dateFilter ? "on selected" : ""}`}
+                    aria-pressed={!dateFilter}
+                    onClick={() => onSetDateFilter("")}
+                  >
+                    Any date
+                  </button>
+                  {PROTOTYPE_DAYS.map((day) => {
+                    const isSelected = dateFilter === day.iso;
+                    const fullLabel = dateLabel(day.iso);
+                    return (
+                      <button
+                        key={day.iso}
+                        type="button"
+                        className={`chip date-pill ${isSelected ? "on selected" : ""}`}
+                        aria-label={fullLabel}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          onSetDateFilter(isSelected ? "" : day.iso)
+                        }
+                      >
+                        {day.short}
+                      </button>
+                    );
+                  })}
+                  <label
+                    className={`chip cal date-pill ${dateFilter && !PROTOTYPE_DAYS.some((d) => d.iso === dateFilter) ? "on selected" : ""}`}
+                    htmlFor="date-filter"
+                    onClick={() => {
+                      const input = document.getElementById(
+                        "date-filter",
+                      ) as HTMLInputElement | null;
+                      if (input && "showPicker" in input) {
+                        try {
+                          input.showPicker();
+                        } catch {
+                          input.focus();
+                        }
+                      }
+                    }}
+                  >
+                    <span>
+                      {dateFilter &&
+                      !PROTOTYPE_DAYS.some((d) => d.iso === dateFilter)
+                        ? `${dateLabel(dateFilter)} ▾`
+                        : "Pick a date ▾"}
+                    </span>
+                  </label>
+                </div>
+              </div>
             </div>
 
-            <label className="sr" htmlFor="area">
-              Neighbourhood
-            </label>
-            <select
-              id="area"
-              value={area}
-              onChange={(e) => onSetArea(e.target.value)}
-            >
-              {[
-                "Every neighbourhood",
-                ...new Set(
-                  state.events
-                    .filter(
-                      (e) => !city.trim() || sameCity(e.city || "", city),
-                    )
-                    .map((e) => e.area),
-                ),
-              ].map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </select>
-
-            <label className="sr" htmlFor="date-filter">
-              Gathering date
-            </label>
-            <input
-              id="date-filter"
-              type="date"
-              aria-label="Gathering date"
-              value={dateFilter}
-              onChange={(e) => onSetDateFilter(e.target.value)}
-            />
+            {/* RIGHT COLUMN: Map slot placeholder */}
+            <div className="mapside">
+              <p className="note">or tap your city on the map &darr;</p>
+              <div className="mapslot">
+                <p className="t">Rough.js India map</p>
+                <p className="d">
+                  Your existing map component drops in here, untouched. This
+                  dashed frame is only a placeholder for the mockup.
+                </p>
+                <p className="legend">
+                  hover a state &middot; tap a city to filter the list
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* ORGANIC PEBBLE CATEGORY TABS */}
-        <div
-          className="category-tabs"
-          role="group"
-          aria-label="Gathering Categories"
-        >
-          {categories.map((c) => (
-            <button
-              key={c}
-              className={`pebble-tab ${filter === c ? "selected" : ""}`}
-              aria-pressed={filter === c}
-              onClick={() => onSetFilter(c)}
-            >
-              <span className="category-art" aria-hidden="true">
-                <NavIcon name={c} />
-              </span>
-              <span>{c}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* DATE CHIPS */}
-        <div
-          className="browse-dates"
-          role="group"
-          aria-label="Quick date filters"
-        >
-          <span className="dates-label">When</span>
-          <button
-            className={`date-pill ${!dateFilter ? "selected" : ""}`}
-            aria-pressed={!dateFilter}
-            onClick={() => onSetDateFilter("")}
-          >
-            Any date
-          </button>
-          {Array.from(new Set(state.events.map((e) => e.date)))
-            .sort()
-            .slice(0, 3)
-            .map((date) => (
-              <button
-                key={date}
-                className={`date-pill ${dateFilter === date ? "selected" : ""}`}
-                aria-pressed={dateFilter === date}
-                onClick={() => onSetDateFilter(date)}
-              >
-                {dateLabel(date)}
-              </button>
-            ))}
-        </div>
 
         {(filter !== "All gatherings" ||
           area !== "Every neighbourhood" ||

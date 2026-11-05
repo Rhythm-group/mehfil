@@ -73,6 +73,18 @@
   --green: var(--status-success);
   --cream: var(--paper-light);
 
+  /* Discovery Redesign Tokens */
+  --ink-60: #6E6D6B;
+  --ink-40: #85817E;
+  --hairline: #D9D3C6;
+  --purple: #9C4EDF;
+  --terra: #C0532F;
+  --sw-peach: #FFE7AE;
+  --sw-blue: #A4EBFF;
+  --sw-pink: #FFADDE;
+  --sw-yellow: #F8FDB2;
+  --font-mono: "Space Mono", monospace;
+
   /* Typography Stacks */
   --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -1138,10 +1150,449 @@ main {
   box-sizing: border-box;
 }
 
+/* ==========================================================================
+   EDITORIAL DISCOVERY PANEL & INDIA MAP PLACEHOLDER
+   ========================================================================== */
+
+.discovery > .discovery-panel {
+  order: 0;
+}
+
+.discovery-panel {
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 12px 0 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(24px, 3.5vw, 48px);
+  align-items: center;
+}
+
+/* Left : editorial search panel */
+.discovery-panel .panel {
+  display: flex;
+  flex-direction: column;
+  max-width: 580px;
+  width: 100%;
+  min-width: 0;
+}
+
+.discovery-panel .kicker {
+  order: 1 !important;
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-60, #6E6D6B);
+  margin: 0 0 6px 0 !important;
+}
+
+.discovery-panel .discovery-heading {
+  order: 2 !important;
+  font-family: "Fraunces", var(--font-serif, Georgia, serif);
+  font-weight: 560;
+  font-size: clamp(26px, 2.8vw, 34px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  margin: 0 0 8px 0 !important;
+  color: var(--ink, #201B17);
+}
+
+.discovery-panel .discovery-heading .sw {
+  font-style: italic;
+  font-weight: 480;
+  white-space: nowrap;
+  display: inline-block;
+  background: linear-gradient(100deg, rgba(255, 231, 174, 0.8), rgba(255, 231, 174, 0.42));
+  padding: 0 0.1em;
+  margin-top: 0.04em;
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.discovery-panel .where {
+  order: 3 !important;
+  font-family: "Fraunces", var(--font-serif, Georgia, serif);
+  font-size: 14.5px;
+  line-height: 1.35;
+  margin: 0 0 10px 0 !important;
+  max-width: 44ch;
+  color: var(--ink, #201B17);
+}
+
+.discovery-panel .where .city-select-wrapper {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+  border-bottom: 1.5px dashed rgba(32, 27, 23, 0.55);
+  padding: 0 4px 1px;
+  border-radius: 2px;
+  transition: background 0.15s ease;
+}
+
+.discovery-panel .where .city-select-wrapper:hover {
+  background: rgba(164, 235, 255, 0.45);
+}
+
+.discovery-panel .where .city-select-wrapper:focus-within {
+  outline: 2px solid var(--ink, #201B17);
+  outline-offset: 2px;
+}
+
+.discovery-panel .where .city-select {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  font-size: 13.5px;
+}
+
+.discovery-panel .where .city-label {
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 13px;
+  color: var(--ink, #201B17);
+  pointer-events: none;
+}
+
+.discovery-panel .search {
+  order: 4 !important;
+  display: flex !important;
+  align-items: baseline;
+  gap: 10px;
+  border-bottom: 1.5px solid var(--ink, #201B17) !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-radius: 0 !important;
+  padding: 2px 2px 5px !important;
+  margin: 0 0 12px 0 !important;
+  position: relative;
+  background: transparent !important;
+  width: 100% !important;
+}
+
+.discovery-panel .search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 13.5px;
+  color: var(--ink, #201B17);
+  padding: 0;
+  width: auto !important;
+}
+
+.discovery-panel .search input::placeholder {
+  color: var(--ink-40, #85817E);
+}
+
+.discovery-panel .search .go {
+  font-family: "Fraunces", var(--font-serif, serif);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--ink, #201B17);
+  pointer-events: none;
+}
+
+.discovery-panel .search .clear-search {
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 16px;
+  line-height: 1;
+  color: var(--ink-60, #6E6D6B);
+  background: none !important;
+  border: none !important;
+  cursor: pointer;
+  padding: 0 4px !important;
+  width: auto !important;
+}
+
+.discovery-panel .search .clear-search:hover {
+  color: var(--ink, #201B17);
+}
+
+.discovery-panel .location-fallback {
+  margin: 2px 0 8px 0 !important;
+  font-size: 12px !important;
+  color: var(--ink-60, #6E6D6B) !important;
+}
+
+.discovery-panel .browse-section {
+  order: 5 !important;
+  margin: 0 0 10px 0 !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.discovery-panel .discovery-label {
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-60, #6E6D6B);
+  margin: 0 0 5px 0 !important;
+}
+
+.discovery-panel .cats {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px 10px !important;
+  padding: 0 !important;
+  border: none !important;
+  margin: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.discovery-panel .cats button,
+.discovery-panel .cats button.pebble-tab {
+  width: auto !important;
+  display: inline-block !important;
+  font-family: var(--font-mono, "Space Mono", monospace) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: var(--ink-60, #6E6D6B) !important;
+  background: none !important;
+  border: none !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  padding: 2px 4px !important;
+  margin: 0 !important;
+  transition: all 0.15s ease;
+  white-space: nowrap !important;
+}
+
+.discovery-panel .cats button:hover,
+.discovery-panel .cats button.pebble-tab:hover {
+  background: rgba(255, 173, 222, 0.45) !important;
+  color: var(--ink, #201B17) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.discovery-panel .cats button.on,
+.discovery-panel .cats button.selected,
+.discovery-panel .cats button.pebble-tab.selected {
+  color: var(--ink, #201B17) !important;
+  background: linear-gradient(100deg, rgba(156, 78, 223, 0.28), rgba(156, 78, 223, 0.14)) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.discovery-panel .when-section {
+  order: 6 !important;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 !important;
+}
+
+.discovery-panel .days {
+  display: flex !important;
+  gap: 5px !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: none !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.discovery-panel .days .chip,
+.discovery-panel .days .chip.date-pill {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-family: var(--font-mono, "Space Mono", monospace) !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--ink, #201B17) !important;
+  border: 1px solid var(--hairline, #D9D3C6) !important;
+  border-radius: 999px !important;
+  padding: 4px 8px !important;
+  background: var(--paper, #FFFFFF) !important;
+  cursor: pointer;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  transition: all 0.15s ease;
+  margin: 0 !important;
+}
+
+.discovery-panel .days .chip:hover,
+.discovery-panel .days .chip.date-pill:hover {
+  border-color: var(--ink, #201B17) !important;
+}
+
+.discovery-panel .days .chip.on,
+.discovery-panel .days .chip.selected,
+.discovery-panel .days .chip.date-pill.selected {
+  background: var(--ink, #201B17) !important;
+  color: var(--paper, #FFFFFF) !important;
+  border-color: var(--ink, #201B17) !important;
+  box-shadow: none !important;
+}
+
+.discovery-panel .days .chip.cal {
+  border-style: dashed !important;
+  color: var(--ink-60, #6E6D6B) !important;
+  position: relative;
+}
+
+.discovery-panel .days .chip.cal:hover {
+  color: var(--ink, #201B17) !important;
+  border-color: var(--ink, #201B17) !important;
+}
+
+.discovery-panel .days .chip.cal.on {
+  background: var(--ink, #201B17) !important;
+  color: var(--paper, #FFFFFF) !important;
+}
+
+/* Right : map slot */
+.discovery-panel .mapside {
+  position: relative;
+  width: 100%;
+  max-width: 290px;
+  margin: 0 auto;
+}
+
+.discovery-panel .mapside .note {
+  font-family: var(--font-handwriting, "Caveat", cursive);
+  font-size: 17px;
+  color: var(--ink-60, #6E6D6B);
+  transform: rotate(-3deg);
+  position: absolute;
+  top: -24px;
+  left: 4px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.discovery-panel .mapslot {
+  aspect-ratio: 1 / 0.82;
+  width: 100%;
+  max-height: 230px;
+  border: 1.5px dashed rgba(32, 27, 23, 0.38);
+  border-radius: 14px 18px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 12px 14px;
+  background: transparent;
+  box-sizing: border-box;
+}
+
+.discovery-panel .mapslot .t {
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 10px;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+  color: var(--ink, #201B17);
+  margin: 0;
+}
+
+.discovery-panel .mapslot .d {
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ink-60, #6E6D6B);
+  max-width: 28ch;
+  margin: 0;
+}
+
+.discovery-panel .mapslot .legend {
+  font-family: var(--font-mono, "Space Mono", monospace);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--ink-40, #85817E);
+  margin: 0;
+}
+
+/* Hidden calendar input */
+.sr-cal-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+@media (max-width: 900px) {
+  .discovery-panel {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 16px 0 12px;
+  }
+
+  .discovery-panel .panel {
+    max-width: 100%;
+  }
+
+  .discovery-panel .mapside .note {
+    display: none;
+  }
+
+  .discovery-panel .mapside {
+    max-width: 280px;
+  }
+
+  .discovery-panel .cats {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    padding-bottom: 6px !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .discovery-panel .cats button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  .discovery-panel .days {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    padding-bottom: 6px !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .discovery-panel .days .chip {
+    flex: 0 0 auto !important;
+  }
+
+  .discovery-panel .search {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+    background: #ffffff !important;
+    padding-top: 6px !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 12px !important;
+    display: flex !important;
+  }
+}
+
 .discovery {
   display: flex;
   flex-direction: column;
-  padding: 24px 0 48px;
+  padding: 0 0 36px;
 }
 
 .discovery > .browse-heading {
@@ -3509,27 +3960,27 @@ body {
 
 /* ================= Events Near Your Location Section ================= */
 .nearby-section {
-  margin-top: clamp(48px, 6vh, 64px);
-  margin-bottom: clamp(36px, 5vh, 48px);
+  margin-top: clamp(24px, 3.5vh, 36px);
+  margin-bottom: clamp(20px, 3vh, 28px);
 }
 
 .nearby-section-header {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .nearby-section-heading {
   font-family: var(--font-serif);
-  font-size: clamp(32px, 4vw, 48px);
+  font-size: clamp(28px, 3.5vw, 40px);
   font-weight: 400;
   letter-spacing: -0.025em;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   line-height: 1.15;
   color: var(--ink);
 }
 
 .nearby-section-subtitle {
   color: var(--ink-muted);
-  font-size: 15px;
+  font-size: 14px;
   margin: 0;
 }
 
@@ -3550,7 +4001,7 @@ body {
 .nearby-section-divider {
   height: 1px;
   background: var(--border-hairline, #f0f0f0);
-  margin: clamp(40px, 5vh, 56px) 0;
+  margin: clamp(16px, 2.5vh, 24px) 0;
   border: 0;
 }
 
