@@ -169,7 +169,8 @@ export default function DiscoveryFeed({
         onExploreClick={scrollToGatherings}
       />
 
-      {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
+      <div className="discovery-content-wrap">
+        {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
       {noteOpen && (
         <aside className="retro-window feed-welcome-note" aria-label="Host message">
           <div className="retro-window-header">
@@ -595,19 +596,20 @@ export default function DiscoveryFeed({
         )}
       </section>
 
-      {/* 4. BEFORE YOU GO CALLOUT */}
-      <section className="local-note">
-        <div className="note-inner">
-          <span className="note-star">✳</span>
-          <div>
-            <h2>Before you go</h2>
-            <p>
-              Join an open gathering instantly, or request a place for the host to
-              review. All gatherings are 100% alcohol-free with verified hosts.
-            </p>
+        {/* 4. BEFORE YOU GO CALLOUT */}
+        <section className="local-note">
+          <div className="note-inner">
+            <span className="note-star">✳</span>
+            <div>
+              <h2>Before you go</h2>
+              <p>
+                Join an open gathering instantly, or request a place for the host to
+                review. All gatherings are 100% alcohol-free with verified hosts.
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </>
   );
 }
