@@ -807,7 +807,7 @@ export default function DiscoveryFeed({
                   >
                     <span>
                       {dateFilter &&
-                        !PROTOTYPE_DAYS.some((d) => d.iso === dateFilter)
+                      !PROTOTYPE_DAYS.some((d) => d.iso === dateFilter)
                         ? `${dateLabel(dateFilter)} ▾`
                         : "Pick a date ▾"}
                     </span>
@@ -832,49 +832,49 @@ export default function DiscoveryFeed({
             area !== "Every neighbourhood" ||
             dateFilter ||
             query.trim()) && (
-              <div
-                className="active-filters"
-                role="group"
-                aria-label="Active filters"
-              >
-                <span>Showing</span>
-                {filter !== "All gatherings" && (
-                  <button
-                    onClick={() => onSetFilter("All gatherings")}
-                    aria-label={`Remove category filter: ${filter}`}
-                  >
-                    {filter} <span aria-hidden="true">×</span>
-                  </button>
-                )}
-                {area !== "Every neighbourhood" && (
-                  <button
-                    onClick={() => onSetArea("Every neighbourhood")}
-                    aria-label={`Remove neighbourhood filter: ${area}`}
-                  >
-                    {area} <span aria-hidden="true">×</span>
-                  </button>
-                )}
-                {dateFilter && (
-                  <button
-                    onClick={() => onSetDateFilter("")}
-                    aria-label="Remove date filter"
-                  >
-                    {dateLabel(dateFilter)} <span aria-hidden="true">×</span>
-                  </button>
-                )}
-                {query.trim() && (
-                  <button
-                    onClick={() => onSetQuery("")}
-                    aria-label="Remove search filter"
-                  >
-                    &ldquo;{query.trim()}&rdquo; <span aria-hidden="true">×</span>
-                  </button>
-                )}
-                <button className="reset-filters" onClick={onClearFilters}>
-                  Reset all
+            <div
+              className="active-filters"
+              role="group"
+              aria-label="Active filters"
+            >
+              <span>Showing</span>
+              {filter !== "All gatherings" && (
+                <button
+                  onClick={() => onSetFilter("All gatherings")}
+                  aria-label={`Remove category filter: ${filter}`}
+                >
+                  {filter} <span aria-hidden="true">×</span>
                 </button>
-              </div>
-            )}
+              )}
+              {area !== "Every neighbourhood" && (
+                <button
+                  onClick={() => onSetArea("Every neighbourhood")}
+                  aria-label={`Remove neighbourhood filter: ${area}`}
+                >
+                  {area} <span aria-hidden="true">×</span>
+                </button>
+              )}
+              {dateFilter && (
+                <button
+                  onClick={() => onSetDateFilter("")}
+                  aria-label="Remove date filter"
+                >
+                  {dateLabel(dateFilter)} <span aria-hidden="true">×</span>
+                </button>
+              )}
+              {query.trim() && (
+                <button
+                  onClick={() => onSetQuery("")}
+                  aria-label="Remove search filter"
+                >
+                  &ldquo;{query.trim()}&rdquo; <span aria-hidden="true">×</span>
+                </button>
+              )}
+              <button className="reset-filters" onClick={onClearFilters}>
+                Reset all
+              </button>
+            </div>
+          )}
 
           <p className="sr" role="status" aria-atomic="true">
             {visible.length} {visible.length === 1 ? "gathering" : "gatherings"} found.
