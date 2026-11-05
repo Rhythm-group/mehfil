@@ -717,6 +717,8 @@ export default function App() {
               setDateFilter("");
             }}
             onGo={go}
+            onUpdateAuth={setAuth}
+            onError={setNotice}
           />
         )}
         {displayView === "event" && (

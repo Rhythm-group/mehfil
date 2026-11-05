@@ -110,7 +110,7 @@ export default function DemoAccount({
               Choose your role. You can always upgrade to a host later.
             </p>
 
-            <div className="role-selection-grid" style={{ display: "grid", gap: "1rem", margin: "1.5rem 0" }}>
+            <div className="role-selection-grid">
               <button
                 type="button"
                 className="role-card"
@@ -119,23 +119,15 @@ export default function DemoAccount({
                   setStep("phone");
                   setError("");
                 }}
-                style={{
-                  textAlign: "left",
-                  padding: "1.25rem",
-                  border: "2px solid var(--border, #e2e8f0)",
-                  borderRadius: "12px",
-                  background: "var(--surface, #ffffff)",
-                  cursor: "pointer",
-                }}
               >
-                <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🙋‍♂️</div>
-                <h3 style={{ margin: "0 0 0.25rem" }}>Join as Guest</h3>
-                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
+                <div className="role-card-icon">🙋‍♂️</div>
+                <h3>Join as Guest</h3>
+                <p>
                   Discover curated circles, RSVP to house parties, treks, board games, and mixers.
                 </p>
-                <small style={{ display: "block", marginTop: "0.5rem", color: "#059669", fontWeight: 600 }}>
-                  ✓ Instant signup with Phone & Gmail
-                </small>
+                <span className="role-card-perk guest-perk">
+                  ✓ Instant signup with Phone &amp; OTP
+                </span>
               </button>
 
               <button
@@ -146,23 +138,15 @@ export default function DemoAccount({
                   setStep("phone");
                   setError("");
                 }}
-                style={{
-                  textAlign: "left",
-                  padding: "1.25rem",
-                  border: "2px solid var(--border, #e2e8f0)",
-                  borderRadius: "12px",
-                  background: "var(--surface, #ffffff)",
-                  cursor: "pointer",
-                }}
               >
-                <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🏡</div>
-                <h3 style={{ margin: "0 0 0.25rem" }}>Join as Host</h3>
-                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
+                <div className="role-card-icon">🏡</div>
+                <h3>Join as Host</h3>
+                <p>
                   Open your living room, terrace, cafe, or club. Manage guests and scan QR entry passes.
                 </p>
-                <small style={{ display: "block", marginTop: "0.5rem", color: "#2563eb", fontWeight: 600 }}>
-                  🔒 Verified with Aadhaar / PAN for guest safety
-                </small>
+                <span className="role-card-perk host-perk">
+                  🔒 Verified with Aadhaar / PAN for community safety
+                </span>
               </button>
             </div>
 
@@ -561,14 +545,47 @@ export default function DemoAccount({
         {/* STEP 5: PROFILE VIEW & GUEST-TO-HOST UPGRADE */}
         {step === "profile" && active && (
           <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div className="profile-heading-flex">
               <h2>Hello, {active.name}.</h2>
-              {active.hostVerified && (
-                <span style={{ background: "#dcfce7", color: "#166534", padding: "0.25rem 0.5rem", borderRadius: "999px", fontSize: "0.8rem", fontWeight: 600 }}>
-                  ✓ Verified Host
+              {active.hostVerified ? (
+                <span className="verified-badge-pill">
+                  <span className="badge-shield">🛡️</span> Verified Host
+                </span>
+              ) : (
+                <span className="guest-badge-pill">
+                  <span>🙋‍♂️</span> Guest Profile
                 </span>
               )}
             </div>
+
+            {active.hostVerified && (
+              <div className="host-trust-card">
+                <div className="host-trust-header">
+                  <span className="host-trust-shield">🛡️</span>
+                  <div>
+                    <h4>Verified Mehfil Host</h4>
+                    <p>Government ID Confirmed · 100% Trust Rating</p>
+                  </div>
+                  <span className="trust-verified-pill">Active</span>
+                </div>
+                <div className="host-trust-details">
+                  <div className="trust-stat">
+                    <span className="stat-label">Document</span>
+                    <span className="stat-val">
+                      {active.kycDocumentType === "pan" ? "PAN Card" : "UIDAI Aadhaar"}
+                    </span>
+                  </div>
+                  <div className="trust-stat">
+                    <span className="stat-label">Masked ID</span>
+                    <span className="stat-val">{active.kycIdMasked || "Verified"}</span>
+                  </div>
+                  <div className="trust-stat">
+                    <span className="stat-label">Safety Standards</span>
+                    <span className="stat-val">100% Alcohol-Free</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <dl className="facts">
               <div>
@@ -584,11 +601,11 @@ export default function DemoAccount({
                 <dd>{active.email}</dd>
               </div>
               <div>
-                <dt>Trust & Safety</dt>
+                <dt>Trust &amp; Safety</dt>
                 <dd>
                   {active.hostVerified ? (
-                    <span style={{ color: "#166534" }}>
-                      ✓ {active.kycDocumentType === "pan" ? "PAN" : "Aadhaar"} Verified ({active.kycIdMasked || "Masked ID"})
+                    <span className="text-emerald">
+                      ✓ {active.kycDocumentType === "pan" ? "PAN" : "Aadhaar"} Verified
                     </span>
                   ) : (
                     "Unverified (Guest mode)"
@@ -599,39 +616,32 @@ export default function DemoAccount({
 
             {/* Guest-to-Host Upgrade Section */}
             {!active.hostVerified ? (
-              <div
-                style={{
-                  background: "var(--surface-subtle, #f8fafc)",
-                  border: "1px solid var(--border, #e2e8f0)",
-                  borderRadius: "12px",
-                  padding: "1rem",
-                  margin: "1rem 0",
-                }}
-              >
-                <h3 style={{ margin: "0 0 0.25rem" }}>Want to host a gathering?</h3>
-                <p style={{ margin: "0 0 0.75rem", fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
-                  Verify your Aadhaar or PAN to open your living room or terrace and list events.
-                </p>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    setStep("kyc");
-                    setError("");
-                  }}
-                >
-                  Verify ID & Become a Host 🔒
-                </button>
+              <div className="host-upgrade-banner">
+                <div className="upgrade-icon">🏡</div>
+                <div className="upgrade-content">
+                  <h3>Want to host a gathering?</h3>
+                  <p>
+                    Verify your Aadhaar or PAN to open your living room, terrace or cafe and list events safely.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary host-upgrade-btn"
+                    onClick={() => {
+                      setStep("kyc");
+                      setError("");
+                    }}
+                  >
+                    Verify ID &amp; Unlock Host Studio 🔒
+                  </button>
+                </div>
               </div>
-            ) : (
-              <p className="verification-note" style={{ color: "#166534" }}>
-                ✓ You are authorized to create and manage gatherings.
-              </p>
-            )}
+            ) : null}
 
-            <button className="secondary" onClick={onDone}>
-              {continueLabel || "Continue to gatherings"} ↗
-            </button>
+            <div className="profile-cta-group">
+              <button className="primary" onClick={onDone}>
+                {continueLabel || (active.hostVerified ? "Open Host Studio ↗" : "Browse Gatherings ↗")}
+              </button>
+            </div>
             <hr />
             <label>
               Switch demo account

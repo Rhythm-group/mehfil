@@ -35,6 +35,7 @@ export { default as ReviewsPanel } from "./event-room/ReviewsPanel";
 
 // Auth & Profile
 export { default as DemoAccount } from "./auth/DemoAccount";
+export { default as HostKycModal } from "./auth/HostKycModal";
 
 // Scrapbook Design System Assets
 export * from "./scrapbook";

@@ -9,6 +9,7 @@ import HeroSection from "@/components/explore/HeroSection";
 import RoughIndiaMapWithPin, {
   ActiveLocation,
 } from "@/components/explore/RoughIndiaMapWithPin";
+import HostKycModal from "@/components/auth/HostKycModal";
 import { dateLabel, timeLabel, priceLabel } from "@/components/layout/formatters";
 import { approvedCount } from "@/lib/domain";
 import { gatheringDistance } from "@/lib/location";
@@ -35,6 +36,8 @@ export interface DiscoveryFeedProps {
   onSetQuery: (q: string) => void;
   onClearFilters: () => void;
   onGo: (view: string, eventId?: string) => void;
+  onUpdateAuth?: (auth: DemoAuth) => void;
+  onError?: (msg: string) => void;
 }
 
 const PALETTE_GRADIENTS = [
@@ -160,9 +163,28 @@ export default function DiscoveryFeed({
   onSetQuery,
   onClearFilters,
   onGo,
+  onUpdateAuth,
+  onError,
 }: DiscoveryFeedProps) {
   const [noteOpen, setNoteOpen] = useState(true);
   const [hoveredLocation, setHoveredLocation] = useState<ActiveLocation | null>(null);
+  const [showKycModal, setShowKycModal] = useState(false);
+
+  const activeProfile = auth.profiles.find((p) => p.id === auth.activeId);
+  const isHostVerified = !!activeProfile?.hostVerified;
+
+  const handlePostGathering = () => {
+    if (!auth.activeId) {
+      onError?.("Sign in to host a gathering on Mehfil.");
+      onGo("account");
+      return;
+    }
+    if (!isHostVerified) {
+      setShowKycModal(true);
+      return;
+    }
+    onGo("create");
+  };
 
   // Derive selected location for the India map pin
   const activeLocation = useMemo<ActiveLocation>(() => {
@@ -414,12 +436,24 @@ export default function DiscoveryFeed({
               <span className="floral-star">✳</span>
               <span className="sub-tag">EXPLORE NEARBY</span>
             </div>
-            <h2 className="nearby-section-heading">Events near your location</h2>
-            <p className="nearby-section-subtitle">
-              {city
-                ? `Small gatherings happening in and around ${city} · Intimate groups & alcohol-free`
-                : "Small gatherings happening around your area · Intimate groups & alcohol-free"}
-            </p>
+            <div className="heading-top-flex">
+              <div>
+                <h2 className="nearby-section-heading">Events near your location</h2>
+                <p className="nearby-section-subtitle">
+                  {city
+                    ? `Small gatherings happening in and around ${city} · Intimate groups & alcohol-free`
+                    : "Small gatherings happening around your area · Intimate groups & alcohol-free"}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="guest-post-event-btn"
+                onClick={handlePostGathering}
+                aria-label="Host a gathering"
+              >
+                <span className="btn-icon">＋</span> Host a Gathering
+              </button>
+            </div>
           </div>
 
           <div className="nearby-events-grid">
@@ -741,7 +775,7 @@ export default function DiscoveryFeed({
           <button
             type="button"
             className="primary host-cta-btn"
-            onClick={() => onGo("create")}
+            onClick={handlePostGathering}
           >
             Post a gathering +
           </button>
@@ -829,6 +863,22 @@ export default function DiscoveryFeed({
           </div>
         </div>
       </section>
+
+      {/* 5. HOST KYC VERIFICATION MODAL */}
+      <HostKycModal
+        isOpen={showKycModal}
+        onClose={() => setShowKycModal(false)}
+        profile={activeProfile || null}
+        auth={auth}
+        onUpdateAuth={(updated) => {
+          onUpdateAuth?.(updated);
+        }}
+        onSuccess={() => {
+          setShowKycModal(false);
+          onGo("create");
+        }}
+        onError={(msg) => onError?.(msg)}
+      />
     </>
   );
 }
