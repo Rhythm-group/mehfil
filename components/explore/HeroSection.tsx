@@ -550,22 +550,6 @@ export default function HeroSection({
         <p className="hero-editorial-sub">
           &amp; GATHER IN GOOD COMPANY
         </p>
-
-        <div className="hero-editorial-actions">
-          <button
-            className="hero-badge-pill"
-            onClick={onExploreClick}
-            aria-label="Explore gatherings below"
-          >
-            <span className="badge-sparkle">✳</span>
-            <span>
-              {city.trim()
-                ? `Exploring ${city.trim()}`
-                : "Small circles across India"}
-            </span>
-            <span className="badge-arrow">↓</span>
-          </button>
-        </div>
       </div>
 
       {/* Mobile/Tablet Responsive Mosaic with Polaroids */}

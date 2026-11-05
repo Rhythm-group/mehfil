@@ -39,6 +39,7 @@ import {
   QRScanner,
   ReviewsPanel,
   DemoTimelineControl,
+  HostKycModal,
 } from "@/components";
 
 const KEY = "mehfil-demo-v1";
@@ -61,6 +62,7 @@ export default function App() {
   const [radius, setRadius] = useState("50");
   const [position, setPosition] = useState<Point | null>(null);
   const [locationStatus, setLocationStatus] = useState("idle");
+  const [showKycModal, setShowKycModal] = useState(false);
   const locationGeneration = useRef(0);
 
   function chooseManualCity(value: string) {
@@ -603,6 +605,33 @@ export default function App() {
             mode === "guest" ? "host" : "guest",
           );
         }}
+        onHostClick={() => {
+          if (!profile) {
+            returnToHosting.current = true;
+            go("account");
+            setNotice("Sign in to host a gathering on Mehfil.");
+            return;
+          }
+          if (!hostAllowed) {
+            setShowKycModal(true);
+            return;
+          }
+          setMode("host");
+          go("create", undefined, "host");
+        }}
+      />
+      <HostKycModal
+        isOpen={showKycModal}
+        onClose={() => setShowKycModal(false)}
+        profile={profile || null}
+        auth={auth}
+        onUpdateAuth={setAuth}
+        onSuccess={() => {
+          setShowKycModal(false);
+          setMode("host");
+          go("create", undefined, "host");
+        }}
+        onError={setNotice}
       />
       <main id="main-content" tabIndex={-1} data-ready={ready}>
         {shareFallback && (
@@ -719,6 +748,7 @@ export default function App() {
             onGo={go}
             onUpdateAuth={setAuth}
             onError={setNotice}
+            onLocate={locate}
           />
         )}
         {displayView === "event" && (

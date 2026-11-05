@@ -38,6 +38,7 @@ export interface DiscoveryFeedProps {
   onGo: (view: string, eventId?: string) => void;
   onUpdateAuth?: (auth: DemoAuth) => void;
   onError?: (msg: string) => void;
+  onLocate?: () => void;
 }
 
 const PALETTE_GRADIENTS = [
@@ -165,6 +166,7 @@ export default function DiscoveryFeed({
   onGo,
   onUpdateAuth,
   onError,
+  onLocate,
 }: DiscoveryFeedProps) {
   const [noteOpen, setNoteOpen] = useState(true);
   const [hoveredLocation, setHoveredLocation] = useState<ActiveLocation | null>(null);
@@ -414,15 +416,67 @@ export default function DiscoveryFeed({
 
   return (
     <>
-      {/* 1. HERO SECTION: The Floating Editorial Scatter Gallery */}
-      <HeroSection
-        city={city}
-        onSelectCategory={(cat) => {
-          onSetFilter(cat);
-          scrollToGatherings();
-        }}
-        onExploreClick={scrollToGatherings}
-      />
+      {/* 1. HERO SECTION: The Floating Editorial Scatter Gallery (Shown to first-time/logged-out visitors) */}
+      {!activeProfile && (
+        <HeroSection
+          city={city}
+          onSelectCategory={(cat) => {
+            onSetFilter(cat);
+            scrollToGatherings();
+          }}
+          onExploreClick={scrollToGatherings}
+        />
+      )}
+
+      {/* 1B. GUEST DASHBOARD WELCOME BAR (Shown to logged-in guests) */}
+      {activeProfile && (
+        <div className="guest-dashboard-hero">
+          <div className="guest-dashboard-inner">
+            <div className="guest-welcome-left">
+              <div className="guest-badge-row">
+                <span className="guest-greeting-pill">
+                  <span className="dot-blink" aria-hidden="true" /> GUEST DASHBOARD
+                </span>
+                {position && (
+                  <span className="location-active-pill">
+                    📍 GPS Active · Nearest First
+                  </span>
+                )}
+              </div>
+              <h1 className="guest-welcome-heading">
+                Welcome back, {activeProfile.name}.
+              </h1>
+              <p className="guest-location-sub">
+                Small circles &amp; intimate gatherings near{" "}
+                <strong>
+                  {city.trim() || (position ? "your location" : "all Indian cities")}
+                </strong>
+                {" · "}100% alcohol-free.
+              </p>
+            </div>
+
+            <div className="guest-actions-right">
+              {onLocate && (
+                <button
+                  type="button"
+                  className={`guest-action-pill ${position ? "is-active" : ""}`}
+                  onClick={onLocate}
+                  title="Detect my current location"
+                >
+                  📍 {position ? `Near you (${radius} km)` : "Use my location"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="guest-action-pill host-btn"
+                onClick={handlePostGathering}
+              >
+                ＋ Host an Event
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="discovery-content-wrap">
         {/* 2. EVENTS NEAR YOUR LOCATION SECTION */}
