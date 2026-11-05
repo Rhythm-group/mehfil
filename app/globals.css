@@ -247,16 +247,14 @@ textarea:focus {
    ========================================================================== */
 
 .header {
-  display: flex;
+  display: none !important;
   align-items: center;
   justify-content: space-between;
   padding: 14px 5%;
-  height: 84px;
-  background: rgba(255, 255, 255, 0.95);
-  border-bottom: 1px solid var(--border-subtle);
   position: relative;
-  z-index: 50;
-  gap: 24px;
+  background: var(--bg-paper, #FBF8EF);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 100;
 }
 
 .wordmark {
