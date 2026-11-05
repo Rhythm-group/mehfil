@@ -8,199 +8,202 @@ export interface HeroSectionProps {
   onExploreClick?: () => void;
 }
 
-interface ScatterCard {
+interface PolaroidCard {
   id: string;
   title: string;
+  date: string;
   caption: string;
   category: string;
   image: string;
-  ratio: "portrait" | "square" | "landscape" | "tall";
   coords: {
     top: string;
     left: string;
     width: string;
   };
-  driftClass: string;
-  depth: number;
   rotation: number;
-  pinColor?: string;
+  depth: number;
+  pinSide: "left" | "right";
+  pinPercentY: number;
 }
 
-const scatterCards: ScatterCard[] = [
+const polaroidCards: PolaroidCard[] = [
   {
     id: "card-chai",
     title: "Chai Gathering",
-    caption: "KULLAD CHAI",
+    date: "September 17th",
+    caption: "Kullad Chai",
     category: "All gatherings",
     image: "/images/pune-chai.webp",
-    ratio: "portrait",
-    coords: { top: "8%", left: "6%", width: "135px" },
-    driftClass: "drift-1",
-    depth: 1.25,
-    rotation: -2.5,
-    pinColor: "#c83020",
+    coords: { top: "6%", left: "12%", width: "162px" },
+    rotation: -3.5,
+    depth: 1.15,
+    pinSide: "right",
+    pinPercentY: 0.44,
+  },
+  {
+    id: "card-music",
+    title: "Acoustic Rooftop",
+    date: "September 18th",
+    caption: "Rooftop Strums",
+    category: "Music",
+    image: "/images/pune-music.webp",
+    coords: { top: "10%", left: "71%", width: "168px" },
+    rotation: 3.2,
+    depth: 0.9,
+    pinSide: "left",
+    pinPercentY: 0.42,
   },
   {
     id: "card-carrom",
     title: "Carrom Night",
-    caption: "BOARD & STRIKER",
+    date: "September 19th",
+    caption: "Board & Striker",
     category: "Board games",
     image: "/images/pune-carrom.webp",
-    ratio: "square",
-    coords: { top: "14%", left: "24%", width: "128px" },
-    driftClass: "drift-2",
-    depth: 0.85,
-    rotation: 2.2,
-    pinColor: "#c83020",
+    coords: { top: "42%", left: "7%", width: "172px" },
+    rotation: -4.8,
+    depth: 1.3,
+    pinSide: "right",
+    pinPercentY: 0.46,
   },
   {
-    id: "card-walk",
-    title: "Morning Garden Walk",
-    caption: "SUNRISE TRAIL",
-    category: "Outdoors",
-    image: "/images/park.webp",
-    ratio: "portrait",
-    coords: { top: "52%", left: "4%", width: "132px" },
-    driftClass: "drift-3",
-    depth: 1.5,
-    rotation: -3,
-    pinColor: "#c83020",
-  },
-  {
-    id: "card-vinyl",
-    title: "Vinyl Listening",
-    caption: "33 RPM SESSIONS",
-    category: "Music",
-    image: "/images/vinyl.webp",
-    ratio: "portrait",
-    coords: { top: "5%", left: "54%", width: "138px" },
-    driftClass: "drift-1",
-    depth: 0.75,
-    rotation: 1.8,
-    pinColor: "#c83020",
-  },
-  {
-    id: "card-music",
-    title: "Acoustic Roof",
-    caption: "ROOFTOP STRUMS",
-    category: "Music",
-    image: "/images/pune-music.webp",
-    ratio: "landscape",
-    coords: { top: "7%", left: "77%", width: "155px" },
-    driftClass: "drift-2",
-    depth: 1.4,
-    rotation: -1.8,
-    pinColor: "#c83020",
+    id: "card-board",
+    title: "Board Games",
+    date: "September 19th",
+    caption: "Catan & Chai",
+    category: "Board games",
+    image: "/images/board-games.webp",
+    coords: { top: "56%", left: "42%", width: "166px" },
+    rotation: 3.6,
+    depth: 1.05,
+    pinSide: "left",
+    pinPercentY: 0.48,
   },
   {
     id: "card-chess",
     title: "Chess on Deck",
-    caption: "ENDGAME TACTICS",
+    date: "September 20th",
+    caption: "Endgame Tactics",
     category: "Chess",
     image: "/images/pune-chess.webp",
-    ratio: "portrait",
-    coords: { top: "36%", left: "85%", width: "132px" },
-    driftClass: "drift-3",
-    depth: 1.0,
+    coords: { top: "58%", left: "74%", width: "170px" },
     rotation: 2.8,
-    pinColor: "#c83020",
-  },
-  {
-    id: "card-board",
-    title: "Board Game Table",
-    caption: "CATAN & CHAI",
-    category: "Board games",
-    image: "/images/board-games.webp",
-    ratio: "landscape",
-    coords: { top: "75%", left: "22%", width: "152px" },
-    driftClass: "drift-2",
-    depth: 1.3,
-    rotation: -2,
-    pinColor: "#c83020",
-  },
-  {
-    id: "card-sports",
-    title: "Weekend Badminton",
-    caption: "SHUTTLE & SMASH",
-    category: "Sports",
-    image: "/images/pune-badminton.webp",
-    ratio: "square",
-    coords: { top: "77%", left: "48%", width: "138px" },
-    driftClass: "drift-1",
-    depth: 0.9,
-    rotation: 1.2,
-    pinColor: "#c83020",
-  },
-  {
-    id: "card-coding",
-    title: "Silent Study & Code",
-    caption: "CO-WORK SATURDAYS",
-    category: "Study & coding",
-    image: "/images/pune-coding.webp",
-    ratio: "portrait",
-    coords: { top: "68%", left: "79%", width: "135px" },
-    driftClass: "drift-3",
-    depth: 1.6,
-    rotation: -2.6,
-    pinColor: "#c83020",
+    depth: 1.25,
+    pinSide: "left",
+    pinPercentY: 0.45,
   },
 ];
 
-// Moodboard string connections between pins (investigative string map)
-const moodboardThreads: [string, string][] = [
-  ["card-chai", "card-carrom"],
-  ["card-carrom", "card-vinyl"],
-  ["card-vinyl", "card-music"],
-  ["card-music", "card-chess"],
-  ["card-chai", "card-walk"],
-  ["card-walk", "card-board"],
-  ["card-board", "card-sports"],
-  ["card-sports", "card-coding"],
-  ["card-coding", "card-chess"],
+// Single intentional string journey matching the reference:
+// Card 1 (top-left) -> Card 2 (top-right) -> Card 3 (mid-left) -> Card 4 (center-bottom) -> Anchor Pin -> Card 5 (bottom-right)
+const stringConnections: [string, string][] = [
+  ["card-chai", "card-music"],
+  ["card-music", "card-carrom"],
   ["card-carrom", "card-board"],
-  ["card-vinyl", "card-sports"],
+  ["card-board", "anchor-pin"],
+  ["anchor-pin", "card-chess"],
 ];
 
-function BoardPin({ pinColor = "#c83020" }: { pinColor?: string }) {
+function VioletPushPin() {
   return (
-    <div className="board-pin" aria-hidden="true">
+    <div className="violet-pin" aria-hidden="true">
       <svg
-        width="22"
-        height="26"
-        viewBox="0 0 22 26"
+        width="26"
+        height="30"
+        viewBox="0 0 26 30"
         fill="none"
-        className="board-pin-svg"
+        className="violet-pin-svg"
       >
+        <defs>
+          <radialGradient
+            id="purpleBeadGrad"
+            cx="35%"
+            cy="32%"
+            r="65%"
+            fx="35%"
+            fy="32%"
+          >
+            <stop offset="0%" stopColor="#d8b4fe" />
+            <stop offset="25%" stopColor="#a855f7" />
+            <stop offset="65%" stopColor="#7c3aed" />
+            <stop offset="90%" stopColor="#581c87" />
+            <stop offset="100%" stopColor="#3b0764" />
+          </radialGradient>
+        </defs>
+
+        {/* Pin cast shadow on surface */}
         <ellipse
-          cx="11"
-          cy="23"
-          rx="4.5"
-          ry="1.8"
-          fill="rgba(0,0,0,0.25)"
-          filter="blur(1px)"
+          cx="14"
+          cy="26"
+          rx="6"
+          ry="2.4"
+          fill="rgba(26, 22, 18, 0.28)"
         />
-        {/* Needle piercing through photo */}
+
+        {/* Needle shaft */}
         <path
-          d="M11 13 L11 22.5"
-          stroke="#2a241c"
-          strokeWidth="2.2"
+          d="M13 14 L13 25"
+          stroke="#374151"
+          strokeWidth="2.5"
           strokeLinecap="round"
         />
-        {/* Pin base collar / barrel */}
-        <path
-          d="M7.5 10 L14.5 10 L13 14 L9 14 Z"
-          fill="#8e2012"
+
+        {/* 3D Violet Bead */}
+        <circle
+          cx="13"
+          cy="12"
+          r="8"
+          fill="url(#purpleBeadGrad)"
         />
-        {/* Pin head with 3D spherical gradient */}
-        <circle cx="11" cy="7.5" r="5.8" fill={pinColor} />
-        {/* Glossy specular highlight */}
+
+        {/* Specular gloss highlight reflection */}
         <ellipse
-          cx="9.2"
-          cy="5.6"
-          rx="2"
-          ry="1.2"
-          fill="rgba(255,255,255,0.72)"
-          transform="rotate(-30 9.2 5.6)"
+          cx="10.5"
+          cy="9.5"
+          rx="2.6"
+          ry="1.6"
+          fill="rgba(255, 255, 255, 0.85)"
+          transform="rotate(-30 10.5 9.5)"
+        />
+        <circle cx="15.2" cy="14.8" r="0.75" fill="rgba(255,255,255,0.4)" />
+      </svg>
+    </div>
+  );
+}
+
+function WashiTape() {
+  return (
+    <div className="washi-tape-strip" aria-hidden="true">
+      <svg
+        width="125"
+        height="56"
+        viewBox="0 0 125 56"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <filter id="tapeShadow" x="-10%" y="-10%" width="120%" height="130%">
+            <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#2a241c" floodOpacity="0.14" />
+          </filter>
+        </defs>
+        {/* Jagged torn edges left and right */}
+        <path
+          d="M 6 4 
+             L 118 2 
+             L 121 9 L 117 16 L 122 23 L 116 30 L 120 37 L 115 44 L 119 50 L 114 54
+             L 5 52 
+             L 8 46 L 3 39 L 7 32 L 2 25 L 6 18 L 1 11 Z"
+          fill="#c0d4bb"
+          fillOpacity="0.82"
+          filter="url(#tapeShadow)"
+        />
+        {/* Fiber texture lines */}
+        <path
+          d="M 12 11 L 110 9 M 15 25 L 108 23 M 10 39 L 110 37"
+          stroke="#9db996"
+          strokeWidth="0.8"
+          strokeDasharray="4 6"
+          strokeOpacity="0.5"
         />
       </svg>
     </div>
@@ -214,7 +217,7 @@ export default function HeroSection({
 }: HeroSectionProps) {
   const [activeCard, setActiveCard] = useState<string | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
-  const [stageSize, setStageSize] = useState({ width: 1440, height: 800 });
+  const [stageSize, setStageSize] = useState({ width: 1440, height: 850 });
 
   // Smooth cursor tracking with lerp interpolation
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -249,12 +252,9 @@ export default function HeroSection({
           y: Math.round(currentPos.current.y * 1000) / 1000,
         });
       }
-      if (active) {
-        rafId.current = requestAnimationFrame(animate);
-      }
+      if (active) rafId.current = requestAnimationFrame(animate);
     };
     rafId.current = requestAnimationFrame(animate);
-
     return () => {
       active = false;
       if (rafId.current) cancelAnimationFrame(rafId.current);
@@ -264,7 +264,6 @@ export default function HeroSection({
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
     const normX = (e.clientX - rect.left) / rect.width - 0.5;
     const normY = (e.clientY - rect.top) / rect.height - 0.5;
     targetPos.current = {
@@ -277,7 +276,7 @@ export default function HeroSection({
     targetPos.current = { x: 0, y: 0 };
   };
 
-  // Helper to compute dynamic pin coordinates for each card
+  // Helper to compute pin coordinates for each polaroid and the anchor pin
   const pinPositions = useMemo(() => {
     const parseCoord = (val: string, total: number) => {
       if (val.endsWith("%")) return (parseFloat(val) / 100) * total;
@@ -285,56 +284,256 @@ export default function HeroSection({
     };
 
     const map: Record<string, { x: number; y: number }> = {};
-    scatterCards.forEach((card) => {
+    polaroidCards.forEach((card) => {
       const baseX = parseCoord(card.coords.left, stageSize.width);
       const baseY = parseCoord(card.coords.top, stageSize.height);
       const cardW = parseCoord(card.coords.width, stageSize.width);
-      const shiftX = mousePos.x * card.depth * 34;
-      const shiftY = mousePos.y * card.depth * 34;
+      const cardH = cardW * 1.34; // standard polaroid proportion
+      const shiftX = mousePos.x * card.depth * 30;
+      const shiftY = mousePos.y * card.depth * 30;
+
+      let pinLocalX = cardW / 2;
+      let pinLocalY = cardH * card.pinPercentY;
+      if (card.pinSide === "right") {
+        pinLocalX = cardW - 3;
+      } else if (card.pinSide === "left") {
+        pinLocalX = 3;
+      }
+
+      // Rotate local coordinate around card center
+      const rad = (card.rotation * Math.PI) / 180;
+      const cx = cardW / 2;
+      const cy = cardH / 2;
+      const dx = pinLocalX - cx;
+      const dy = pinLocalY - cy;
+      const rotX = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
+      const rotY = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
+
       map[card.id] = {
-        x: baseX + cardW / 2 + shiftX,
-        y: baseY + shiftY + 5, // needle puncture location at the top edge of card
+        x: baseX + rotX + shiftX,
+        y: baseY + rotY + shiftY,
       };
     });
+
+    // Anchor pin positioned at bottom left near brand stamp
+    map["anchor-pin"] = {
+      x: stageSize.width * 0.33 + mousePos.x * 12,
+      y: stageSize.height * 0.84 + mousePos.y * 12,
+    };
+
     return map;
   }, [stageSize, mousePos]);
 
   return (
     <section
       ref={containerRef}
-      className="hero-scatter-container"
+      className="hero-scatter-container hero-moodboard-board"
       aria-label="Mehfil Hero"
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
+      {/* Subtle Paper Texture & Unfolded Creases */}
+      <div className="hero-paper-creases" aria-hidden="true" />
+
       {/* Interactive Cursor Parallax Background Layers */}
       <div
         className="hero-interactive-ambient-glow"
         style={{
-          transform: `translate3d(${mousePos.x * -40}px, ${mousePos.y * -40}px, 0)`,
+          transform: `translate3d(${mousePos.x * -35}px, ${mousePos.y * -35}px, 0)`,
         }}
         aria-hidden="true"
       />
       <div
         className="hero-interactive-grid"
         style={{
-          transform: `translate3d(${mousePos.x * 20}px, ${mousePos.y * 20}px, 0)`,
+          transform: `translate3d(${mousePos.x * 16}px, ${mousePos.y * 16}px, 0)`,
         }}
         aria-hidden="true"
       />
 
-      {/* Moodboard Connecting Threads (Red String Map SVG Overlay) */}
+      {/* Top Right Corner Washi Masking Tape */}
+      <div
+        className="hero-washi-wrap"
+        style={{
+          transform: `translate3d(${mousePos.x * 10}px, ${mousePos.y * 10}px, 0) rotate(32deg)`,
+        }}
+        aria-hidden="true"
+      >
+        <WashiTape />
+      </div>
+
+      {/* Hand-Drawn Ink Doodles */}
+      {/* 1. Spiral cord above Card 1 */}
+      <div
+        className="hero-doodle doodle-spiral-wrap"
+        style={{
+          transform: `translate3d(${mousePos.x * 20}px, ${mousePos.y * 20}px, 0)`,
+        }}
+        aria-hidden="true"
+      >
+        <svg width="86" height="80" viewBox="0 0 86 80" fill="none">
+          <path
+            d="M 12 55 C 18 22, 34 18, 36 36 C 38 52, 24 58, 20 48 C 14 34, 28 16, 48 22 C 64 28, 56 52, 44 54 C 32 56, 40 32, 60 24 C 74 16, 82 36, 72 52 C 62 66, 48 66, 56 48 C 64 30, 80 32, 84 46"
+            stroke="#1a1612"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* 2. Floating hearts above Card 2 */}
+      <div
+        className="hero-doodle doodle-hearts-wrap"
+        style={{
+          transform: `translate3d(${mousePos.x * -18}px, ${mousePos.y * -18}px, 0)`,
+        }}
+        aria-hidden="true"
+      >
+        <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
+          <path
+            d="M 16 22 C 16 22 8 15 8 9 C 8 5 11 2 15 2 C 18 2 20 5 21 7 C 22 5 24 2 27 2 C 31 2 34 5 34 9 C 34 15 26 22 26 22 L 21 27 Z"
+            fill="#1a1612"
+            transform="rotate(-15 21 14)"
+          />
+          <path
+            d="M 44 26 C 44 26 38 20 38 15 C 38 12 40 10 43 10 C 45 10 47 12 48 13 C 49 12 51 10 53 10 C 56 10 58 12 58 15 C 58 20 52 26 52 26 L 48 30 Z"
+            fill="#1a1612"
+            transform="rotate(10 48 20) scale(0.85)"
+          />
+        </svg>
+      </div>
+
+      {/* 3. Sketched orbit rings behind Card 3 */}
+      <div
+        className="hero-doodle doodle-orbits-wrap"
+        style={{
+          transform: `translate3d(${mousePos.x * 24}px, ${mousePos.y * 24}px, 0)`,
+        }}
+        aria-hidden="true"
+      >
+        <svg width="210" height="130" viewBox="0 0 210 130" fill="none">
+          <ellipse
+            cx="105"
+            cy="65"
+            rx="92"
+            ry="45"
+            stroke="#1a1612"
+            strokeWidth="1.4"
+            transform="rotate(-18 105 65)"
+            opacity="0.85"
+          />
+          <ellipse
+            cx="105"
+            cy="65"
+            rx="85"
+            ry="38"
+            stroke="#1a1612"
+            strokeWidth="1.2"
+            strokeDasharray="6 3"
+            transform="rotate(-14 105 65)"
+            opacity="0.5"
+          />
+        </svg>
+      </div>
+
+      {/* 4. Candy cane / festive doodle near Card 4 */}
+      <div
+        className="hero-doodle doodle-cane-wrap"
+        style={{
+          transform: `translate3d(${mousePos.x * 12}px, ${mousePos.y * 12}px, 0) rotate(22deg)`,
+        }}
+        aria-hidden="true"
+      >
+        <svg width="42" height="52" viewBox="0 0 42 52" fill="none">
+          <path
+            d="M 14 46 L 14 20 C 14 10 24 8 28 15 C 30 19 28 23 24 23"
+            stroke="#1a1612"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 11 41 L 17 38 M 11 32 L 17 29 M 11 23 L 17 20"
+            stroke="#ffffff"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* 5. Rugby / sports play doodle near Card 5 */}
+      <div
+        className="hero-doodle doodle-ball-wrap"
+        style={{
+          transform: `translate3d(${mousePos.x * -16}px, ${mousePos.y * -16}px, 0) rotate(-12deg)`,
+        }}
+        aria-hidden="true"
+      >
+        <svg width="84" height="64" viewBox="0 0 84 64" fill="none">
+          <path
+            d="M 12 32 C 24 10, 62 10, 72 32 C 62 54, 24 54, 12 32 Z"
+            stroke="#1a1612"
+            strokeWidth="2.4"
+          />
+          <path d="M 26 20 L 58 44" stroke="#1a1612" strokeWidth="2.2" />
+          <path
+            d="M 34 24 L 31 28 M 40 28 L 37 32 M 46 32 L 43 36 M 52 36 L 49 40"
+            stroke="#1a1612"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* Handwritten Casual Notes */}
+      <div
+        className="hero-handwritten-note note-left"
+        style={{
+          transform: `translate3d(${mousePos.x * 24}px, ${mousePos.y * 24}px, 0) rotate(-2deg)`,
+        }}
+        aria-hidden="true"
+      >
+        call 911,<br />
+        but not for me.
+      </div>
+
+      <div
+        className="hero-handwritten-note note-bottom"
+        style={{
+          transform: `translate3d(${mousePos.x * 15}px, ${mousePos.y * 15}px, 0) rotate(1.5deg)`,
+        }}
+        aria-hidden="true"
+      >
+        already smells like<br />
+        chai &amp; conversations
+      </div>
+
+      {/* Editorial Graphic Brand Stamp (Bottom Left, matching BOOKS & MOODS) */}
+      <div
+        className="hero-board-brand-stamp"
+        style={{
+          transform: `translate3d(${mousePos.x * 12}px, ${mousePos.y * 12}px, 0)`,
+        }}
+        aria-hidden="true"
+      >
+        <div className="board-brand-title">
+          <span>MEHFIL</span>
+          <span className="brand-star">✳</span>
+        </div>
+        <div className="board-brand-sub">DESIGNING STORIES</div>
+      </div>
+
+      {/* Moodboard Connecting Threads (Violet String Map Overlay) */}
       <svg
         className="hero-moodboard-threads"
         viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
         aria-hidden="true"
       >
         <defs>
-          <filter id="stringShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#2a241c" floodOpacity="0.22" />
+          <filter id="purpleStringShadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#1a1612" floodOpacity="0.28" />
           </filter>
         </defs>
-        {moodboardThreads.map(([fromId, toId], idx) => {
+        {stringConnections.map(([fromId, toId], idx) => {
           const p1 = pinPositions[fromId];
           const p2 = pinPositions[toId];
           if (!p1 || !p2) return null;
@@ -343,7 +542,7 @@ export default function HeroSection({
           const midY = (p1.y + p2.y) / 2;
           const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
           // Subtle physical drape / catenary sag
-          const sag = Math.min(32, Math.max(10, dist * 0.05));
+          const sag = Math.min(34, Math.max(12, dist * 0.055));
           const pathD = `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${midX.toFixed(1)} ${(midY + sag).toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
           const isHighlighted = activeCard === fromId || activeCard === toId;
 
@@ -351,33 +550,46 @@ export default function HeroSection({
             <path
               key={`thread-${idx}`}
               d={pathD}
-              className={`moodboard-string ${isHighlighted ? "is-highlighted" : ""}`}
-              filter="url(#stringShadow)"
+              className={`moodboard-string-violet ${isHighlighted ? "is-highlighted" : ""}`}
+              filter="url(#purpleStringShadow)"
             />
           );
         })}
       </svg>
 
-      {/* Desktop Floating Scatter Cards with Board Pins */}
+      {/* Standalone Bottom Anchor Pushpin */}
+      <div
+        className="hero-anchor-pin-node"
+        style={{
+          position: "absolute",
+          left: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].x - 13}px` : "33%",
+          top: pinPositions["anchor-pin"] ? `${pinPositions["anchor-pin"].y - 12}px` : "84%",
+          zIndex: 15,
+          pointerEvents: "none",
+        }}
+        aria-hidden="true"
+      >
+        <VioletPushPin />
+      </div>
+
+      {/* Desktop Floating Polaroid Scatter Cards */}
       <div className="hero-scatter-stage" aria-hidden="true">
-        {scatterCards.map((card) => {
+        {polaroidCards.map((card) => {
           const isFocused = activeCard === card.id;
-          const shiftX = mousePos.x * card.depth * 34;
-          const shiftY = mousePos.y * card.depth * 34;
-          const rot = card.rotation + mousePos.x * 3;
+          const shiftX = mousePos.x * card.depth * 30;
+          const shiftY = mousePos.y * card.depth * 30;
+          const rot = card.rotation + mousePos.x * 2.8;
 
           return (
             <div
               key={card.id}
-              className={`hero-floating-card ${card.ratio} ${card.driftClass} ${
-                isFocused ? "is-focused" : ""
-              }`}
+              className={`hero-polaroid-card ${isFocused ? "is-focused" : ""}`}
               style={{
                 top: card.coords.top,
                 left: card.coords.left,
                 width: card.coords.width,
                 transform: `translate3d(${shiftX}px, ${shiftY}px, 0) rotate(${rot}deg)${
-                  isFocused ? " translateY(-8px) scale(1.06)" : ""
+                  isFocused ? " translateY(-10px) scale(1.06)" : ""
                 }`,
               }}
               onMouseEnter={() => setActiveCard(card.id)}
@@ -385,20 +597,28 @@ export default function HeroSection({
               onClick={() => onSelectCategory && onSelectCategory(card.category)}
               title={`Browse ${card.category}`}
             >
-              {/* Pushpin at top center of photo */}
-              <BoardPin pinColor={card.pinColor} />
-
-              <div className="hero-card-media">
-                <img
-                  src={card.image}
-                  alt={card.title}
-                  loading="eager"
-                  decoding="async"
-                />
+              {/* Violet Pushpin pinned onto card side border */}
+              <div
+                className={`polaroid-pin-anchor pin-${card.pinSide}`}
+                style={{ top: `${card.pinPercentY * 100}%` }}
+              >
+                <VioletPushPin />
               </div>
-              <div className="hero-card-caption">
-                <span className="caption-dash">—</span>
-                <span className="caption-text">{card.caption}</span>
+
+              {/* White Polaroid Photographic Frame with Wide Bottom Chin */}
+              <div className="polaroid-inner-frame">
+                <div className="polaroid-photo-box">
+                  <img
+                    src={card.image}
+                    alt={card.title}
+                    loading="eager"
+                    decoding="async"
+                  />
+                </div>
+                <div className="polaroid-chin">
+                  <span className="chin-date">{card.date}</span>
+                  <span className="chin-caption">— {card.caption}</span>
+                </div>
               </div>
             </div>
           );
@@ -432,23 +652,28 @@ export default function HeroSection({
         </div>
       </div>
 
-      {/* Mobile/Tablet Responsive Mosaic with Pushpins */}
+      {/* Mobile/Tablet Responsive Mosaic with Polaroids */}
       <div className="hero-mobile-mosaic hero-mobile-strip" aria-label="Featured gathering previews">
         <div className="hero-mobile-track">
-          {scatterCards.map((card) => (
+          {polaroidCards.map((card) => (
             <button
               key={`mob-${card.id}`}
               type="button"
-              className="hero-mobile-card"
+              className="hero-mobile-polaroid"
               onClick={() => onSelectCategory && onSelectCategory(card.category)}
             >
-              <BoardPin pinColor={card.pinColor} />
-              <div className="hero-mobile-img-box">
-                <img src={card.image} alt={card.title} loading="lazy" />
+              <div className="mobile-pin-wrap">
+                <VioletPushPin />
               </div>
-              <span className="hero-mobile-caption">
-                — {card.caption}
-              </span>
+              <div className="polaroid-inner-frame">
+                <div className="polaroid-photo-box">
+                  <img src={card.image} alt={card.title} loading="lazy" />
+                </div>
+                <div className="polaroid-chin">
+                  <span className="chin-date">{card.date}</span>
+                  <span className="chin-caption">{card.caption}</span>
+                </div>
+              </div>
             </button>
           ))}
         </div>
