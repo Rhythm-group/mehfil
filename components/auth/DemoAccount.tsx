@@ -8,7 +8,10 @@ import {
   parseAuth,
   verifyOtp,
 } from "@/lib/auth";
+import type { UserRole, KycDocumentType } from "@/types/auth";
+
 const phones = Array.from({ length: 8 }, (_, i) => "900000000" + (i + 1));
+
 export default function DemoAccount({
   auth,
   onChange,
@@ -24,14 +27,26 @@ export default function DemoAccount({
   onError: (s: string) => void;
   continueLabel?: string;
 }) {
-  const active = auth.profiles.find((p) => p.id === auth.activeId),
-    [step, setStep] = useState(active ? "profile" : "phone"),
-    [phone, setPhone] = useState(""),
-    [busy, setBusy] = useState(false),
-    [otp, setOtp] = useState(""),
-    [error, setError] = useState(""),
-    [resendIn, setResendIn] = useState(0);
+  const active = auth.profiles.find((p) => p.id === auth.activeId);
+  const [step, setStep] = useState<"role" | "phone" | "otp" | "onboard" | "kyc" | "profile">(
+    active ? "profile" : "role",
+  );
+  const [selectedRole, setSelectedRole] = useState<UserRole>("guest");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [error, setError] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+
+  // KYC Verification state
+  const [kycDocType, setKycDocType] = useState<KycDocumentType>("aadhaar");
+  const [idNumber, setIdNumber] = useState("");
+  const [nameOnId, setNameOnId] = useState("");
+  const [kycOtpSent, setKycOtpSent] = useState(false);
+  const [kycOtp, setKycOtp] = useState("");
+
   const otpInput = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (step !== "otp" || resendIn <= 0) return;
     const timer = setTimeout(
@@ -40,12 +55,15 @@ export default function DemoAccount({
     );
     return () => clearTimeout(timer);
   }, [step, resendIn]);
+
   useEffect(() => {
     if (step === "otp") otpInput.current?.focus();
   }, [step]);
+
   const unusedPhone = phones.find(
     (n) => !auth.profiles.some((p) => p.phone === n),
   );
+
   function save(p: DemoProfile) {
     onChange(
       parseAuth(
@@ -59,31 +77,116 @@ export default function DemoAccount({
       ),
     );
   }
+
   return (
     <section
       className={`account-layout ${step !== "profile" ? "signin-layout" : ""}`}
     >
       <div className="account-intro">
         <h1>
-          {step === "phone"
-            ? "Sign in."
-            : step === "otp"
-              ? "Enter code."
-              : step === "onboard"
-                ? "Create your profile."
-                : "Your profile."}
+          {step === "role"
+            ? "Welcome to Mehfil."
+            : step === "phone"
+              ? "Sign in."
+              : step === "otp"
+                ? "Enter code."
+                : step === "onboard"
+                  ? "Your details."
+                  : step === "kyc"
+                    ? "Host Trust & Safety."
+                    : "Your profile."}
         </h1>
       </div>
+
       <div className="account-panel">
-        {step === "phone" && (
+        {/* STEP 0: ROLE SELECTION PROMPT CARD (UNSTOP PARADIGM) */}
+        {step === "role" && (
           <>
             <div className="signin-brand" aria-hidden="true">
               mehfil<span>✳</span>
             </div>
-
-            <h2>Welcome to Mehfil</h2>
+            <h2>How would you like to join?</h2>
             <p className="signin-subtitle">
-              Sign in or create an account to make your next plan.
+              Choose your role. You can always upgrade to a host later.
+            </p>
+
+            <div className="role-selection-grid" style={{ display: "grid", gap: "1rem", margin: "1.5rem 0" }}>
+              <button
+                type="button"
+                className="role-card"
+                onClick={() => {
+                  setSelectedRole("guest");
+                  setStep("phone");
+                  setError("");
+                }}
+                style={{
+                  textAlign: "left",
+                  padding: "1.25rem",
+                  border: "2px solid var(--border, #e2e8f0)",
+                  borderRadius: "12px",
+                  background: "var(--surface, #ffffff)",
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🙋‍♂️</div>
+                <h3 style={{ margin: "0 0 0.25rem" }}>Join as Guest</h3>
+                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
+                  Discover curated circles, RSVP to house parties, treks, board games, and mixers.
+                </p>
+                <small style={{ display: "block", marginTop: "0.5rem", color: "#059669", fontWeight: 600 }}>
+                  ✓ Instant signup with Phone & Gmail
+                </small>
+              </button>
+
+              <button
+                type="button"
+                className="role-card"
+                onClick={() => {
+                  setSelectedRole("host");
+                  setStep("phone");
+                  setError("");
+                }}
+                style={{
+                  textAlign: "left",
+                  padding: "1.25rem",
+                  border: "2px solid var(--border, #e2e8f0)",
+                  borderRadius: "12px",
+                  background: "var(--surface, #ffffff)",
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>🏡</div>
+                <h3 style={{ margin: "0 0 0.25rem" }}>Join as Host</h3>
+                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
+                  Open your living room, terrace, cafe, or club. Manage guests and scan QR entry passes.
+                </p>
+                <small style={{ display: "block", marginTop: "0.5rem", color: "#2563eb", fontWeight: 600 }}>
+                  🔒 Verified with Aadhaar / PAN for guest safety
+                </small>
+              </button>
+            </div>
+
+            <button className="text-button" onClick={onBrowse}>
+              Browse gatherings first
+            </button>
+          </>
+        )}
+
+        {/* STEP 1: PHONE NUMBER */}
+        {step === "phone" && (
+          <>
+            <button
+              className="auth-back"
+              onClick={() => {
+                setStep("role");
+                setError("");
+              }}
+            >
+              ← Change role ({selectedRole === "host" ? "Host" : "Guest"})
+            </button>
+            <h2>Enter your mobile number</h2>
+            <p className="signin-subtitle">
+              We&apos;ll send an instant verification code to sign you in.
             </p>
             <form
               onSubmit={(e) => {
@@ -141,6 +244,8 @@ export default function DemoAccount({
             </button>
           </>
         )}
+
+        {/* STEP 2: OTP VERIFICATION */}
         {step === "otp" && (
           <>
             <button
@@ -154,198 +259,382 @@ export default function DemoAccount({
             </button>
             <h2>Check your code</h2>
             <p className="signin-subtitle">
-              Enter the 6-digit code for <strong>+91 {phone}</strong>.
+              Enter the code sent to <strong>+91 {phone}</strong>
             </p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                setBusy(true);
                 try {
-                  verifyOtp(otp);
-                  setError("");
-                  const p = auth.profiles.find((a) => a.phone === phone);
-                  if (p) {
-                    onChange({ ...auth, activeId: p.id });
-                    setStep("profile");
-                    onError("You are signed in.");
-                  } else setStep("onboard");
-                } catch (err) {
-                  setError("That code isn't right. Check it and try again.");
-                  otpInput.current?.focus();
+                  const verified = verifyOtp(otp);
+                  if (!verified) {
+                    setError("Code incorrect. Use 123456 in this demo.");
+                    return;
+                  }
+                  const existing = auth.profiles.find((p) => p.phone === phone);
+                  if (existing) {
+                    onChange({ ...auth, activeId: existing.id });
+                    if (selectedRole === "host" && !existing.hostVerified) {
+                      setStep("kyc");
+                    } else {
+                      setStep("profile");
+                      onError(`Welcome back, ${existing.name}.`);
+                    }
+                  } else {
+                    setStep("onboard");
+                  }
+                } finally {
+                  setBusy(false);
                 }
               }}
             >
-              <label htmlFor="demo-otp" className="otp-label">
-                Verification code
-              </label>
-              <div className={`otp-entry ${error ? "has-error" : ""}`}>
-                <div className="otp-boxes" aria-hidden="true">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <span
-                      key={i}
-                      className={i === otp.length ? "digit-current" : ""}
-                    >
-                      {otp[i] || ""}
-                    </span>
-                  ))}
-                </div>
-
+              <label>
+                6-digit verification code
                 <input
                   ref={otpInput}
-                  id="demo-otp"
-                  name="otp"
+                  aria-label="Verification code"
                   inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  pattern="[0-9]{6}"
                   maxLength={6}
                   value={otp}
-                  aria-describedby={error ? "otp-help otp-error" : "otp-help"}
-                  aria-invalid={!!error}
                   onChange={(e) => {
-                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    setOtp(e.target.value.replace(/\D/g, ""));
                     setError("");
                   }}
+                  placeholder="123456"
+                  required
                 />
-              </div>
-              <p id="otp-help" className="sr">
-                Enter all six digits. You can paste the full code.
-              </p>
+              </label>
+              <small>Demo code: 123456</small>
               {error && (
-                <p id="otp-error" className="auth-error" role="alert">
+                <p className="auth-error" role="alert">
                   {error}
                 </p>
               )}
-              <button className="primary">Verify code</button>
-            </form>
-            <div className="resend-row">
-              <span>Didn't get a code?</span>
-              <button
-                disabled={resendIn > 0}
-                onClick={() => {
-                  setResendIn(30);
-                  setOtp("");
-                  setError("");
-                  otpInput.current?.focus();
-                }}
-              >
-                {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
+              <button className="primary" disabled={busy || otp.length !== 6}>
+                Verify & continue
               </button>
-            </div>
-
-            <button
-              className="text-button"
-              onClick={() => {
-                setStep("phone");
-                setError("");
-              }}
-            >
-              Use another number
-            </button>
+            </form>
           </>
         )}
+
+        {/* STEP 3: BASIC ONBOARDING (NAME & GMAIL) */}
         {step === "onboard" && (
           <>
             <h2>Your details</h2>
-            <p className="signin-subtitle">Add your name and email.</p>
+            <p className="signin-subtitle">Add your name and Gmail address.</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const f = new FormData(e.currentTarget),
-                  p: DemoProfile = {
-                    id: crypto.randomUUID(),
-                    phone,
-                    name: String(f.get("name")).trim(),
-                    email: String(f.get("email")).trim(),
-                    verified: true,
-                    hostVerified: false,
-                  };
+                const f = new FormData(e.currentTarget);
+                const name = String(f.get("name")).trim();
+                const email = String(f.get("email")).trim();
+
+                const p: DemoProfile = {
+                  id: crypto.randomUUID(),
+                  phone,
+                  name,
+                  email,
+                  role: selectedRole,
+                  verified: true,
+                  hostVerified: false,
+                  kycStatus: "unverified",
+                };
+
                 try {
                   validateProfile(p);
                   save(p);
-                  setStep("profile");
-                  onError("Your profile is ready.");
+                  if (selectedRole === "host") {
+                    setStep("kyc");
+                    onError("Details saved. Next, verify your Aadhaar or PAN to host.");
+                  } else {
+                    setStep("profile");
+                    onError("Welcome to Mehfil! Your profile is ready.");
+                  }
                 } catch (err) {
                   onError((err as Error).message);
                 }
               }}
             >
               <label>
-                Display name
+                Full name
                 <input
                   name="name"
                   required
                   maxLength={60}
                   autoComplete="name"
-                  placeholder="Your name"
+                  placeholder="e.g. Aanya Sharma"
                 />
               </label>
               <label>
-                Email address
+                Gmail / Email address
                 <input
                   name="email"
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder="you@gmail.com"
+                  placeholder="aanya@gmail.com"
                 />
               </label>
-              <button className="primary">Create profile</button>
+              <button className="primary">
+                {selectedRole === "host" ? "Continue to Host Verification 🔒" : "Create guest profile ↗"}
+              </button>
             </form>
           </>
         )}
+
+        {/* STEP 4: HOST TRUST & SAFETY KYC (AADHAAR / PAN VERIFICATION) */}
+        {step === "kyc" && active && (
+          <>
+            <button
+              className="auth-back"
+              onClick={() => {
+                setStep("profile");
+                setError("");
+              }}
+            >
+              ← Complete later
+            </button>
+            <h2>Host Identity Verification</h2>
+            <p className="signin-subtitle" style={{ fontSize: "0.95rem" }}>
+              To keep gatherings safe for everyone, all hosts verify their government ID before publishing events.
+            </p>
+
+            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
+              <button
+                type="button"
+                className={kycDocType === "aadhaar" ? "primary" : "secondary"}
+                onClick={() => {
+                  setKycDocType("aadhaar");
+                  setIdNumber("");
+                  setKycOtpSent(false);
+                  setError("");
+                }}
+              >
+                Aadhaar (OTP)
+              </button>
+              <button
+                type="button"
+                className={kycDocType === "pan" ? "primary" : "secondary"}
+                onClick={() => {
+                  setKycDocType("pan");
+                  setIdNumber("");
+                  setKycOtpSent(false);
+                  setError("");
+                }}
+              >
+                PAN Card
+              </button>
+            </div>
+
+            {kycDocType === "aadhaar" ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!kycOtpSent) {
+                    if (!/^\d{12}$/.test(idNumber)) {
+                      setError("Enter a valid 12-digit Aadhaar number.");
+                      return;
+                    }
+                    setKycOtpSent(true);
+                    setError("");
+                    onError("UIDAI OTP sent to Aadhaar-linked mobile (Use demo: 123456).");
+                  } else {
+                    if (kycOtp !== "123456") {
+                      setError("Invalid Aadhaar OTP. Enter demo code 123456.");
+                      return;
+                    }
+                    const masked = `XXXX-XXXX-${idNumber.slice(-4)}`;
+                    const updated: DemoProfile = {
+                      ...active,
+                      role: "host",
+                      hostVerified: true,
+                      kycStatus: "verified",
+                      kycDocumentType: "aadhaar",
+                      kycIdMasked: masked,
+                      kycVerifiedAt: new Date().toISOString(),
+                    };
+                    save(updated);
+                    setStep("profile");
+                    onError("✓ Aadhaar verified! You are now an official Mehfil Host.");
+                  }
+                }}
+              >
+                <label>
+                  12-digit Aadhaar Number
+                  <input
+                    type="password"
+                    maxLength={12}
+                    value={idNumber}
+                    disabled={kycOtpSent}
+                    onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ""))}
+                    placeholder="•••• •••• 1234"
+                    required
+                  />
+                </label>
+                <small style={{ display: "block", marginBottom: "0.75rem", color: "var(--muted, #64748b)" }}>
+                  🔒 In compliance with UIDAI, your raw Aadhaar is never stored.
+                </small>
+
+                {kycOtpSent && (
+                  <label>
+                    Enter UIDAI Aadhaar OTP
+                    <input
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={kycOtp}
+                      onChange={(e) => setKycOtp(e.target.value.replace(/\D/g, ""))}
+                      placeholder="123456"
+                      required
+                    />
+                  </label>
+                )}
+
+                {error && (
+                  <p className="auth-error" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                <button className="primary" style={{ marginTop: "0.5rem" }}>
+                  {kycOtpSent ? "Verify & Unlock Host Studio ✅" : "Send Aadhaar OTP ↗"}
+                </button>
+              </form>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(idNumber)) {
+                    setError("Enter a valid 10-character PAN (e.g. ABCDE1234F).");
+                    return;
+                  }
+                  if (!nameOnId.trim()) {
+                    setError("Enter your full name as printed on your PAN card.");
+                    return;
+                  }
+                  const masked = `${idNumber.slice(0, 2)}XXXXX${idNumber.slice(-3).toUpperCase()}`;
+                  const updated: DemoProfile = {
+                    ...active,
+                    role: "host",
+                    hostVerified: true,
+                    kycStatus: "verified",
+                    kycDocumentType: "pan",
+                    kycIdMasked: masked,
+                    kycVerifiedAt: new Date().toISOString(),
+                  };
+                  save(updated);
+                  setStep("profile");
+                  onError("✓ PAN verified! You are now an official Mehfil Host.");
+                }}
+              >
+                <label>
+                  10-character PAN Number
+                  <input
+                    maxLength={10}
+                    value={idNumber}
+                    onChange={(e) => setIdNumber(e.target.value.toUpperCase())}
+                    placeholder="ABCDE1234F"
+                    required
+                  />
+                </label>
+                <label>
+                  Full name on PAN Card
+                  <input
+                    value={nameOnId}
+                    onChange={(e) => setNameOnId(e.target.value)}
+                    placeholder="e.g. Aanya Sharma"
+                    required
+                  />
+                </label>
+                {error && (
+                  <p className="auth-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button className="primary" style={{ marginTop: "0.5rem" }}>
+                  Verify PAN & Unlock Host Studio ✅
+                </button>
+              </form>
+            )}
+          </>
+        )}
+
+        {/* STEP 5: PROFILE VIEW & GUEST-TO-HOST UPGRADE */}
         {step === "profile" && active && (
           <>
-            <h2>Hello, {active.name}.</h2>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <h2>Hello, {active.name}.</h2>
+              {active.hostVerified && (
+                <span style={{ background: "#dcfce7", color: "#166534", padding: "0.25rem 0.5rem", borderRadius: "999px", fontSize: "0.8rem", fontWeight: 600 }}>
+                  ✓ Verified Host
+                </span>
+              )}
+            </div>
+
             <dl className="facts">
               <div>
+                <dt>Role</dt>
+                <dd>{active.hostVerified ? "Organizer / Host" : "Guest / Attendee"}</dd>
+              </div>
+              <div>
                 <dt>Phone</dt>
-                <dd>+91 {active.phone} · Verification code</dd>
+                <dd>+91 {active.phone}</dd>
               </div>
               <div>
                 <dt>Email</dt>
                 <dd>{active.email}</dd>
               </div>
               <div>
-                <dt>Hosting</dt>
+                <dt>Trust & Safety</dt>
                 <dd>
-                  {active.hostVerified ? "✓ Host setup complete" : "Not set up"}
+                  {active.hostVerified ? (
+                    <span style={{ color: "#166534" }}>
+                      ✓ {active.kycDocumentType === "pan" ? "PAN" : "Aadhaar"} Verified ({active.kycIdMasked || "Masked ID"})
+                    </span>
+                  ) : (
+                    "Unverified (Guest mode)"
+                  )}
                 </dd>
               </div>
             </dl>
+
+            {/* Guest-to-Host Upgrade Section */}
             {!active.hostVerified ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setBusy(true);
-                  try {
-                    await mockIdentityProvider.verifyHostAddress(true);
-                    save({ ...active, verified: true, hostVerified: true });
-                    onError("Host setup complete.");
-                  } catch (err) {
-                    onError((err as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
+              <div
+                style={{
+                  background: "var(--surface-subtle, #f8fafc)",
+                  border: "1px solid var(--border, #e2e8f0)",
+                  borderRadius: "12px",
+                  padding: "1rem",
+                  margin: "1rem 0",
                 }}
               >
-                <h3>Ready to host?</h3>
-                <p>Set up your host profile for small, free gatherings.</p>
-                <p>
-                  Keep gatherings alcohol-free and show any entry price clearly.{" "}
+                <h3 style={{ margin: "0 0 0.25rem" }}>Want to host a gathering?</h3>
+                <p style={{ margin: "0 0 0.75rem", fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
+                  Verify your Aadhaar or PAN to open your living room or terrace and list events.
                 </p>
-                <button className="primary" disabled={busy}>
-                  Complete host setup
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setStep("kyc");
+                    setError("");
+                  }}
+                >
+                  Verify ID & Become a Host 🔒
                 </button>
-              </form>
+              </div>
             ) : (
-              <p className="verification-note">✓ Host setup complete.</p>
+              <p className="verification-note" style={{ color: "#166534" }}>
+                ✓ You are authorized to create and manage gatherings.
+              </p>
             )}
+
             <button className="secondary" onClick={onDone}>
               {continueLabel || "Continue to gatherings"} ↗
             </button>
             <hr />
             <label>
-              Switch account
+              Switch demo account
               <select
                 aria-label="Switch account"
                 value={active.id}
@@ -356,7 +645,7 @@ export default function DemoAccount({
               >
                 {auth.profiles.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {p.hostVerified ? "host" : "guest"}
+                    {p.name} · {p.hostVerified ? "Host (Verified)" : "Guest"}
                   </option>
                 ))}
               </select>
@@ -365,23 +654,12 @@ export default function DemoAccount({
               className="text-button"
               onClick={() => {
                 onChange({ ...auth, activeId: null });
-                setStep("phone");
-                onError("You are logged out. Sign in to access private rooms.");
+                setStep("role");
+                onError("You are logged out.");
               }}
             >
               Log out
             </button>
-            {unusedPhone && (
-              <button
-                className="text-button"
-                onClick={() => {
-                  setPhone(unusedPhone);
-                  setStep("phone");
-                }}
-              >
-                Create another profile
-              </button>
-            )}
           </>
         )}
       </div>

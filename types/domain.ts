@@ -1,5 +1,7 @@
-import type { JoinConditions, JoinAnswers } from "./conditions";
+import type { JoinConditions, JoinAnswers, Gender } from "./conditions";
 import type { Point } from "./location";
+
+export type RatioMode = "unrestricted" | "balanced_parity" | "custom_caps";
 
 export type Event = {
   id: string;
@@ -24,6 +26,11 @@ export type Event = {
   joinMode?: "open" | "approval";
   priceInr?: number;
   includes?: string;
+  // Quota & Ratio Settings (PRD)
+  ratioMode?: RatioMode;
+  maleCap?: number;
+  femaleCap?: number;
+  otherCap?: number;
 };
 
 export type Request = {
@@ -31,10 +38,13 @@ export type Request = {
   eventId: string;
   user: string;
   note: string;
-  status: "pending" | "approved" | "declined" | "removed" | "cancelled";
+  status: "pending" | "approved" | "declined" | "removed" | "cancelled" | "waitlisted" | "attended";
   token: string;
   checkedIn: boolean;
   paymentStatus?: "pay-at-venue";
+  gender?: Gender;
+  ticketCode?: string;
+  waitlistedAt?: string;
 };
 
 export type Message = {
