@@ -524,29 +524,16 @@ export default function DiscoveryFeed({
           })}
         </div>
 
-        {/* HOST CONVERSION BANNER (UNSTOP PARADIGM) */}
-        <div
-          className="host-cta-banner"
-          style={{
-            marginTop: "2.5rem",
-            padding: "2rem",
-            borderRadius: "16px",
-            background: "linear-gradient(135deg, #fef3c7 0%, #ffedd5 100%)",
-            border: "2px dashed #f97316",
-            textAlign: "center",
-          }}
-        >
-          <span style={{ fontSize: "2rem" }}>🏡</span>
-          <h2 style={{ margin: "0.5rem 0 0.25rem", color: "#9a3412" }}>
-            Have a space? Host a gathering.
-          </h2>
-          <p style={{ margin: "0 0 1.25rem", color: "#7c2d12", maxWidth: "480px", marginLeft: "auto", marginRight: "auto" }}>
+        {/* HOST CONVERSION BANNER (SCRAPBOOK THEME) */}
+        <div className="host-cta-banner paper-card">
+          <span className="host-cta-icon" aria-hidden="true">🏡</span>
+          <h2>Have a space? Host a gathering.</h2>
+          <p>
             Open your living room, terrace, cafe, or rooftop for board games, chai, music, or co-working. Complete quick Aadhaar or PAN verification to get started safely.
           </p>
           <button
             type="button"
-            className="primary"
-            style={{ background: "#9a3412", borderColor: "#7c2d12", color: "#ffffff", fontWeight: 700 }}
+            className="primary host-cta-btn"
             onClick={() => onGo("create")}
           >
             Post a gathering +
@@ -574,16 +561,16 @@ export default function DiscoveryFeed({
         )}
       </section>
 
-      {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
+      {/* 2. PINNED MEHFIL NOTE: Editorial Host Note from design.md Section 7.5 & 15.4 */}
       {noteOpen && (
-        <aside className="retro-window feed-welcome-note" aria-label="Host message">
-          <div className="retro-window-header">
-            <span className="window-pill-badge">
-              <span className="dot-blink" aria-hidden="true" /> HOST NOTE
+        <aside className="paper-note retro-window feed-welcome-note" aria-label="Host message">
+          <div className="paper-note__header retro-window-header">
+            <span className="paper-note__eyebrow window-pill-badge">
+              <span className="paper-note__star dot-blink" aria-hidden="true">✳</span> HOST NOTE
             </span>
-            <div className="retro-window-controls">
+            <div className="paper-note__controls retro-window-controls">
               <button
-                className="retro-win-btn"
+                className="paper-note__close-btn retro-win-btn"
                 onClick={() => setNoteOpen(false)}
                 aria-label="Close host note"
                 title="Dismiss note"
@@ -592,13 +579,13 @@ export default function DiscoveryFeed({
               </button>
             </div>
           </div>
-          <div className="retro-window-body">
-            <p className="retro-window-quote">
+          <div className="paper-note__body retro-window-body">
+            <p className="paper-note__quote retro-window-quote">
               &ldquo;Gatherings should feel like finding a warm room full of
               friends you haven&apos;t met yet. Leave your ego at the door, grab
               a chai, and roll the dice.&rdquo;
             </p>
-            <span className="retro-window-author">
+            <span className="paper-note__author retro-window-author">
               — Mira, Host in Kothrud, Pune
             </span>
           </div>

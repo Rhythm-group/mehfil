@@ -35,3 +35,6 @@ export { default as ReviewsPanel } from "./event-room/ReviewsPanel";
 
 // Auth & Profile
 export { default as DemoAccount } from "./auth/DemoAccount";
+
+// Scrapbook Design System Assets
+export * from "./scrapbook";
