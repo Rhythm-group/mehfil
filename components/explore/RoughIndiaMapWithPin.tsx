@@ -325,68 +325,16 @@ export default function RoughIndiaMapWithPin({
               zIndex: 20,
             }}
           >
-            {/* Floating Location Card */}
-            <div
-              className="rough-india-map-card"
-              style={{
-                position: "absolute",
-                left: "50%",
-                bottom: "88px",
-                transform: "translateX(-50%)",
-                background: "#fff",
-                border: "2px solid #18181b",
-                boxShadow: "4px 4px 0 #18181b",
-                borderRadius: "12px",
-                padding: "8px 13px",
-                whiteSpace: "nowrap",
-                fontFamily:
-                  "var(--font-sans, system-ui, -apple-system, sans-serif)",
-                zIndex: 25,
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 9,
-                  fontWeight: 800,
-                  color: "#169b47",
-                  letterSpacing: "0.06em",
-                  fontFamily: "var(--font-mono, monospace)",
-                }}
-              >
-                SELECTED LOCATION
-              </div>
-              <div
-                style={{
-                  fontSize: 13.5,
-                  fontWeight: 800,
-                  color: "#18181b",
-                  lineHeight: 1.2,
-                }}
-              >
-                {activeLocation.name}
-              </div>
-              <div
-                style={{
-                  fontSize: 10,
-                  color: "#52525b",
-                  marginTop: 1,
-                }}
-              >
-                {activeLocation.state} · {activeLocation.lat.toFixed(2)}°N,{" "}
-                {activeLocation.lon.toFixed(2)}°E
-              </div>
-            </div>
-
             {/* Teardrop Map Pin (counter-rotated to stand upright in 3D) */}
             <svg
-              width="32"
-              height="40"
+              width="28"
+              height="36"
               viewBox="0 0 34 42"
               style={{
                 transform: `translate(-50%, -100%) rotateZ(${-rz}deg) rotateY(${-ry}deg) rotateX(${-rx * 0.88}deg)`,
                 transformOrigin: "50% 100%",
                 transition: "transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)",
-                filter: "drop-shadow(0 4px 6px rgba(0,0,0,0.22))",
+                filter: "drop-shadow(0 3px 5px rgba(0,0,0,0.26))",
               }}
             >
               <path

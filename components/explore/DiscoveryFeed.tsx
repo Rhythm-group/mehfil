@@ -631,7 +631,6 @@ export default function DiscoveryFeed({
 
             {/* RIGHT COLUMN: React Rough India Map with Active Pin */}
             <div className="mapside">
-              <p className="note">or tap your city on the map &darr;</p>
               <div className="mapslot map-canvas-slot">
                 <RoughIndiaMapWithPin
                   width={900}

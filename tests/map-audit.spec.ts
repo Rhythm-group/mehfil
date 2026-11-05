@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("Rough India Map with Pin renders and displays active location on desktop", async ({ page }) => {
+test("Rough India Map with Pin renders on desktop without note or location card", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
 
@@ -8,48 +8,66 @@ test("Rough India Map with Pin renders and displays active location on desktop",
   await expect(discoveryPanel).toBeVisible();
   await discoveryPanel.scrollIntoViewIfNeeded();
 
+  // Verify handwriting note is removed
+  const note = page.locator(".discovery-panel .note");
+  await expect(note).toHaveCount(0);
+
   // Wait for RoughIndiaMapWithPin to render
   const mapWrap = page.locator(".rough-india-map-wrap");
   await expect(mapWrap).toBeVisible({ timeout: 10000 });
+
+  // Verify location card is removed
+  const locationCard = mapWrap.locator(".rough-india-map-card");
+  await expect(locationCard).toHaveCount(0);
 
   // Verify the SVG paths rendered
   const paths = mapWrap.locator("svg path");
   const pathCount = await paths.count();
   expect(pathCount).toBeGreaterThan(50);
 
-  // Verify default selected location is Pune
-  const locationCard = mapWrap.locator(".rough-india-map-card");
-  await expect(locationCard).toBeVisible();
-  await expect(locationCard).toContainText("Pune");
-  await expect(locationCard).toContainText("MAHARASHTRA");
-
+  // Verify pin is visible
   const pinSvg = mapWrap.locator("svg").nth(1);
-  const cardBox = await locationCard.boundingBox();
+  await expect(pinSvg).toBeVisible();
   const pinBox = await pinSvg.boundingBox();
-  console.log("Card Box:", cardBox);
-  console.log("Pin Box:", pinBox);
+  console.log("Pin Box default:", pinBox);
 
-  // Take screenshot of default map
+  // Take screenshot of clean enlarged map with pin
   await page.screenshot({
-    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/india-map-desktop-pune.png",
+    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/clean-india-map-desktop-pune.png",
   });
 
-  // Select a different neighbourhood: Indiranagar
+  // Select neighbourhood: Vishrantwadi to verify compact active filters tag
   const areaSelect = page.locator("#area");
+  await areaSelect.selectOption("Vishrantwadi");
+  await page.waitForTimeout(600);
+
+  const activeFilters = page.locator(".active-filters");
+  await expect(activeFilters).toBeVisible();
+  await expect(activeFilters).toContainText("Vishrantwadi");
+
+  const filterBtn = activeFilters.locator("button").first();
+  const filterBtnBox = await filterBtn.boundingBox();
+  console.log("Active filter button box:", filterBtnBox);
+  expect(filterBtnBox?.width).toBeLessThan(250);
+
+  await page.screenshot({
+    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/clean-active-filter-vishrantwadi.png",
+  });
+
+  // Select neighbourhood: Indiranagar
   await areaSelect.selectOption("Indiranagar");
   await page.waitForTimeout(700);
 
-  // Verify location card reflects Indiranagar & KARNATAKA
-  await expect(locationCard).toContainText("Indiranagar");
-  await expect(locationCard).toContainText("KARNATAKA");
+  const pinBoxIndiranagar = await pinSvg.boundingBox();
+  console.log("Pin Box Indiranagar:", pinBoxIndiranagar);
 
   // Take screenshot of updated pin
   await page.screenshot({
-    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/india-map-desktop-indiranagar.png",
+    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/clean-india-map-desktop-indiranagar.png",
   });
 });
 
-test("Rough India Map renders on mobile viewport", async ({ page }) => {
+test("Rough India Map renders on mobile viewport cleanly", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
 
@@ -60,8 +78,12 @@ test("Rough India Map renders on mobile viewport", async ({ page }) => {
   const mapWrap = page.locator(".rough-india-map-wrap");
   await expect(mapWrap).toBeVisible({ timeout: 10000 });
 
+  // Verify card and note are removed
+  await expect(page.locator(".discovery-panel .note")).toHaveCount(0);
+  await expect(mapWrap.locator(".rough-india-map-card")).toHaveCount(0);
+
   await page.waitForTimeout(500);
   await page.screenshot({
-    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/india-map-mobile-pune.png",
+    path: "/home/dhiru/.gemini/antigravity/brain/0ff5bbd1-c479-4669-b179-ca82b72e4ffa/clean-india-map-mobile-pune.png",
   });
 });
