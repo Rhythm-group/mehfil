@@ -151,10 +151,152 @@ export default function DiscoveryFeed({
   const [noteOpen, setNoteOpen] = useState(true);
 
   const scrollToGatherings = () => {
-    const el = document.getElementById("gatherings-feed");
+    const el = document.getElementById("events-near-location") || document.getElementById("gatherings-feed");
     if (el) {
       el.scrollIntoView({ behavior: "smooth" });
     }
+  };
+
+  const nearbyMockEvents = state.events.filter(
+    (e) => !city.trim() || sameCity(e.city || "", city),
+  );
+  const nearbyEvents = (
+    nearbyMockEvents.length >= 4 ? nearbyMockEvents : state.events
+  ).slice(0, 4);
+
+  const renderEventCard = (
+    e: Event,
+    index: number,
+    isNearby: boolean = false,
+  ) => {
+    const spotsLeft = e.capacity - approvedCount(state, e.id);
+    const hostProfile = auth.profiles.find((p) => p.id === e.host);
+    const hostName = hostProfile?.name || e.host || "Host";
+    const userRequest = state.requests.find(
+      (r) => r.eventId === e.id && r.user === user,
+    );
+    const detailColors = getEventDetailColors(e.id, index);
+
+    return (
+      <article
+        className="event-preview event-card"
+        key={isNearby ? `nearby-${e.id}` : e.id}
+      >
+        {e.adultsOnly && (
+          <span className="age-badge event-card__age-stamp">
+            {e.conditions?.minAge || 18}+ only
+          </span>
+        )}
+
+        <button
+          className="title-link event-card__title-btn"
+          onClick={() => onGo("event", e.id)}
+        >
+          <h3 className="event-card__title">
+            {formatEditorialTitle(e.title)}
+          </h3>
+        </button>
+
+        <figure className="event-card__print">
+          <span className="event-card__tape" aria-hidden="true" />
+          <button
+            className="art-link"
+            onClick={() => onGo("event", e.id)}
+            aria-label={`View ${e.title}`}
+          >
+            <Art
+              kind={e.symbol}
+              event={e}
+              className={isNearby ? "nearby-photo-art" : "photo-art"}
+            />
+          </button>
+          <span className="event-card__free">
+            {e.priceInr ? `Rs ${e.priceInr}` : "FREE"}
+          </span>
+          <figcaption className="event-card__caption">
+            {formatCaption(e)}
+          </figcaption>
+        </figure>
+
+        <dl className="event-card__details">
+          <div className="event-card__detail">
+            <dt>
+              Date
+              <span className="leader" aria-hidden="true" />
+            </dt>
+            <dd style={{ background: detailColors.date }}>
+              {dateLabel(e.date)}
+            </dd>
+          </div>
+          <div className="event-card__detail">
+            <dt>
+              Time
+              <span className="leader" aria-hidden="true" />
+            </dt>
+            <dd style={{ background: detailColors.time }}>
+              {timeLabel(e.time)}
+            </dd>
+          </div>
+          <div className="event-card__detail">
+            <dt>
+              Location
+              <span className="leader" aria-hidden="true" />
+            </dt>
+            <dd style={{ background: detailColors.location }}>
+              {e.area}
+              {e.city ? `, ${e.city}` : ""}
+            </dd>
+          </div>
+          <div className="event-card__detail">
+            <dt>
+              Hosted by
+              <span className="leader" aria-hidden="true" />
+            </dt>
+            <dd style={{ background: detailColors.hostedBy }}>
+              {hostName}
+            </dd>
+          </div>
+        </dl>
+
+        {userRequest && (
+          <p className="feed-status event-card__status">
+            Your request: {userRequest.status}
+          </p>
+        )}
+
+        {position && (
+          <p className="distance event-card__distance">
+            About {Math.round(gatheringDistance(position, e) || 0)} km to{" "}
+            {e.publicPoint ? "area centre" : "city centre"}
+          </p>
+        )}
+
+        <footer className="event-card__footer event-bottom">
+          <span className="event-card__spots">
+            {spotsLeft} spots left
+          </span>
+          <button
+            className="event-card__open-btn"
+            aria-label={`Open ${e.title}`}
+            onClick={() => onGo("event", e.id)}
+          >
+            <svg
+              width="22"
+              height="14"
+              viewBox="0 0 30 20"
+              fill="none"
+              stroke="#2A241C"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              opacity="0.6"
+              aria-hidden="true"
+            >
+              <path d="M2 15 C 8 4, 14 18, 20 8 C 23 3.5, 26 5, 28 3" />
+            </svg>
+          </button>
+        </footer>
+      </article>
+    );
   };
 
   return (
@@ -169,10 +311,35 @@ export default function DiscoveryFeed({
         onExploreClick={scrollToGatherings}
       />
 
-<div className="discovery-content-wrap">
+      <div className="discovery-content-wrap">
+        {/* 2. EVENTS NEAR YOUR LOCATION SECTION */}
+        <section
+          className="nearby-section"
+          id="events-near-location"
+          aria-label="Events near your location"
+        >
+          <div className="nearby-section-header browse-heading">
+            <div className="heading-sparkle-row">
+              <span className="floral-star">✳</span>
+              <span className="sub-tag">EXPLORE NEARBY</span>
+            </div>
+            <h2 className="nearby-section-heading">Events near your location</h2>
+            <p className="nearby-section-subtitle">
+              {city
+                ? `Small gatherings happening in and around ${city} · Intimate groups & alcohol-free`
+                : "Small gatherings happening around your area · Intimate groups & alcohol-free"}
+            </p>
+          </div>
 
-      {/* 3. DISCOVERY FEED & SEARCH SECTION */}
-      <section className="discovery" id="gatherings-feed">
+          <div className="nearby-events-grid">
+            {nearbyEvents.map((e, index) => renderEventCard(e, index, true))}
+          </div>
+        </section>
+
+        <hr className="nearby-section-divider" aria-hidden="true" />
+
+        {/* 3. DISCOVERY FEED & SEARCH SECTION */}
+        <section className="discovery" id="gatherings-feed">
         <div className="browse-heading">
           <div className="heading-sparkle-row">
             <span className="floral-star">✳</span>
@@ -399,129 +566,7 @@ export default function DiscoveryFeed({
 
         {/* GATHERING CARDS GRID */}
         <div className="event-grid">
-          {visible.map((e, index) => {
-            const spotsLeft = e.capacity - approvedCount(state, e.id);
-            const hostProfile = auth.profiles.find((p) => p.id === e.host);
-            const hostName = hostProfile?.name || e.host || "Host";
-            const userRequest = state.requests.find(
-              (r) => r.eventId === e.id && r.user === user,
-            );
-            const detailColors = getEventDetailColors(e.id, index);
-
-            return (
-              <article className="event-preview event-card" key={e.id}>
-                {e.adultsOnly && (
-                  <span className="age-badge event-card__age-stamp">
-                    {e.conditions?.minAge || 18}+ only
-                  </span>
-                )}
-
-                <button
-                  className="title-link event-card__title-btn"
-                  onClick={() => onGo("event", e.id)}
-                >
-                  <h3 className="event-card__title">
-                    {formatEditorialTitle(e.title)}
-                  </h3>
-                </button>
-
-                <figure className="event-card__print">
-                  <span className="event-card__tape" aria-hidden="true" />
-                  <button
-                    className="art-link"
-                    onClick={() => onGo("event", e.id)}
-                    aria-label={`View ${e.title}`}
-                  >
-                    <Art kind={e.symbol} event={e} />
-                  </button>
-                  <span className="event-card__free">
-                    {e.priceInr ? `Rs ${e.priceInr}` : "FREE"}
-                  </span>
-                  <figcaption className="event-card__caption">
-                    {formatCaption(e)}
-                  </figcaption>
-                </figure>
-
-                <dl className="event-card__details">
-                  <div className="event-card__detail">
-                    <dt>
-                      Date
-                      <span className="leader" aria-hidden="true" />
-                    </dt>
-                    <dd style={{ background: detailColors.date }}>
-                      {dateLabel(e.date)}
-                    </dd>
-                  </div>
-                  <div className="event-card__detail">
-                    <dt>
-                      Time
-                      <span className="leader" aria-hidden="true" />
-                    </dt>
-                    <dd style={{ background: detailColors.time }}>
-                      {timeLabel(e.time)}
-                    </dd>
-                  </div>
-                  <div className="event-card__detail">
-                    <dt>
-                      Location
-                      <span className="leader" aria-hidden="true" />
-                    </dt>
-                    <dd style={{ background: detailColors.location }}>
-                      {e.area}
-                      {e.city ? `, ${e.city}` : ""}
-                    </dd>
-                  </div>
-                  <div className="event-card__detail">
-                    <dt>
-                      Hosted by
-                      <span className="leader" aria-hidden="true" />
-                    </dt>
-                    <dd style={{ background: detailColors.hostedBy }}>
-                      {hostName}
-                    </dd>
-                  </div>
-                </dl>
-
-                {userRequest && (
-                  <p className="feed-status event-card__status">
-                    Your request: {userRequest.status}
-                  </p>
-                )}
-
-                {position && (
-                  <p className="distance event-card__distance">
-                    About {Math.round(gatheringDistance(position, e) || 0)} km to{" "}
-                    {e.publicPoint ? "area centre" : "city centre"}
-                  </p>
-                )}
-
-                <footer className="event-card__footer event-bottom">
-                  <span className="event-card__spots">
-                    {spotsLeft} spots left
-                  </span>
-                  <button
-                    className="event-card__open-btn"
-                    aria-label={`Open ${e.title}`}
-                    onClick={() => onGo("event", e.id)}
-                  >
-                    <svg
-                      width="22"
-                      height="14"
-                      viewBox="0 0 30 20"
-                      fill="none"
-                      stroke="#2A241C"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      opacity="0.6"
-                      aria-hidden="true"
-                    >
-                      <path d="M2 15 C 8 4, 14 18, 20 8 C 23 3.5, 26 5, 28 3" />
-                    </svg>
-                  </button>
-                </footer>
-              </article>
-            );
-          })}
+          {visible.map((e, index) => renderEventCard(e, index, false))}
         </div>
 
         {!visible.length && (

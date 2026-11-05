@@ -3,7 +3,15 @@ import { seed } from "@/lib/domain";
 import { punePhotos } from "@/lib/reference-photos";
 import NavIcon from "./NavIcon";
 
-export default function Art({ kind, event: item }: { kind: string; event?: Event }) {
+export default function Art({
+  kind,
+  event: item,
+  className = "photo-art",
+}: {
+  kind: string;
+  event?: Event;
+  className?: string;
+}) {
   if (item && !seed.events.some((e) => e.id === item.id) && !item.photo)
     return (
       <div
@@ -18,7 +26,7 @@ export default function Art({ kind, event: item }: { kind: string; event?: Event
   const photo =
     kind === "dice" ? "board-games" : kind === "record" ? "vinyl" : "park";
   return (
-    <div className={`art photo-art ${kind}`}>
+    <div className={`art ${className} ${kind}`}>
       <img
         src={
           item?.photo ||
