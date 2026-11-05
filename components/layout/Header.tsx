@@ -1,32 +1,35 @@
-import type { State, DemoProfile } from "@/types";
+"use client";
+
+import React from "react";
+import type { Event, State, Profile } from "@/types";
 import type { Point } from "@/types/location";
-import NavIcon from "@/components/layout/NavIcon";
 import CityPicker from "@/components/explore/CityPicker";
+import NavIcon from "@/components/layout/NavIcon";
 
 export interface HeaderProps {
   city: string;
+  position: Point | null;
+  locationStatus: string;
   onChooseCity: (city: string) => void;
   onLocate: () => void;
-  locationStatus: string;
-  position: Point | null;
   displayView: string;
   mode: string;
-  profile?: DemoProfile;
-  hostAllowed: boolean;
+  profile?: Profile | null;
+  hostAllowed?: boolean;
   user: string;
   state: State;
-  notice: string;
+  notice: string | null;
   onDismissNotice: () => void;
-  onGo: (view: string, eventId?: string, mode?: string) => void;
+  onGo: (view: string, eventId?: string) => void;
   onSwitchMode: () => void;
 }
 
 export default function Header({
   city,
+  position,
+  locationStatus,
   onChooseCity,
   onLocate,
-  locationStatus,
-  position,
   displayView,
   mode,
   profile,

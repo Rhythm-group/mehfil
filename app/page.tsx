@@ -124,8 +124,24 @@ export default function App() {
   }, [position]);
 
   const [shareFallback, setShareFallback] = useState("");
-  const [auth, setAuth] = useState<DemoAuth>(initialAuth);
-  const [s, setS] = useState<State>(seed),
+  const [auth, setAuth] = useState<DemoAuth>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(AUTH_KEY);
+        if (saved) return parseAuth(saved);
+      } catch {}
+    }
+    return initialAuth;
+  });
+  const [s, setS] = useState<State>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved) return parseState(saved);
+      } catch {}
+    }
+    return seed;
+  }),
     [ready, setReady] = useState(false),
     [mode, setMode] = useState("guest"),
     [view, setView] = useState("discover"),

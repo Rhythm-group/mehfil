@@ -1,31 +1,95 @@
-import type { DemoProfile, DemoAuth } from "@/types";
-import { validateProfile, verifyOtp, initialAuth } from "@/lib/auth";
-
 /**
- * Authentication Service
+ * Mehfil Authentication Service
  *
- * Backend abstraction for OTP verification, session management,
- * and user onboarding.
+ * Handles phone OTP generation, verification, user registration,
+ * and role-based session resolution.
  */
+
+import { store } from "@/server/db/store";
+import { verifyOtp, validateProfile } from "@/lib/auth";
+import type { DemoProfile, UserRole } from "@/types/auth";
+
 export class AuthService {
   /**
-   * Verify phone number and OTP code.
+   * Request an OTP for phone number login/signup.
    */
-  public static verifyCode(phone: string, code: string): boolean {
-    return /^\d{10}$/.test(phone) && verifyOtp(code);
+  public static sendOtp(phone: string): { success: boolean; message: string } {
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      return { success: false, message: "Enter a valid 10-digit mobile number." };
+    }
+    // In production, dispatch via WhatsApp Cloud API / Twilio SMS
+    return {
+      success: true,
+      message: `OTP sent to +91 ${cleanPhone} (Use demo code: 123456).`,
+    };
   }
 
   /**
-   * Validate and update user profile.
+   * Verify OTP and return authenticated profile.
    */
-  public static updateProfile(profile: DemoProfile): void {
-    validateProfile(profile);
+  public static verifyOtpAndLogin(
+    phone: string,
+    code: string,
+    name?: string,
+    email?: string,
+    role: UserRole = "guest",
+  ): { success: boolean; profile?: DemoProfile; isNewUser?: boolean; error?: string } {
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (!verifyOtp(code)) {
+      return { success: false, error: "Invalid OTP. Use demo code 123456." };
+    }
+
+    let profile = store.getProfileByPhone(cleanPhone);
+    let isNewUser = false;
+
+    if (!profile) {
+      if (!name || !email) {
+        return {
+          success: true,
+          isNewUser: true,
+          error: "Profile information required for new user registration.",
+        };
+      }
+      isNewUser = true;
+      profile = {
+        id: crypto.randomUUID(),
+        phone: cleanPhone,
+        name: name.trim(),
+        email: email.trim(),
+        role,
+        verified: true,
+        hostVerified: false,
+        kycStatus: "unverified",
+      };
+      validateProfile(profile);
+      store.saveProfile(profile);
+    }
+
+    return {
+      success: true,
+      profile,
+      isNewUser,
+    };
   }
 
   /**
-   * Return initial demo auth state.
+   * Retrieve profile by ID.
    */
-  public static getInitialAuth(): DemoAuth {
-    return initialAuth;
+  public static getProfile(id: string): DemoProfile | undefined {
+    return store.getProfile(id);
+  }
+
+  /**
+   * Update profile fields.
+   */
+  public static updateProfile(id: string, updates: Partial<DemoProfile>): DemoProfile | undefined {
+    const profile = store.getProfile(id);
+    if (!profile) return undefined;
+
+    const updated = { ...profile, ...updates };
+    validateProfile(updated);
+    store.saveProfile(updated);
+    return updated;
   }
 }
