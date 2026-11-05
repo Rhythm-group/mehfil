@@ -445,14 +445,6 @@ export default function DiscoveryFeed({
                 </div>
               )}
 
-              {["denied", "unavailable", "expired"].includes(locationStatus) && (
-                <p className="location-fallback" aria-live="polite">
-                  {locationStatus === "expired"
-                    ? "Location expired. Update it or enter a city above."
-                    : "Enter a city above to find gatherings."}
-                </p>
-              )}
-
               {/* Focusable calendar date input for keyboard focus & picker binding */}
               <input
                 id="date-filter"
