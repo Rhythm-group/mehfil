@@ -559,15 +559,19 @@ textarea:focus {
 .hero-scatter-container {
   position: relative;
   width: 100%;
-  min-height: 85vh;
-  padding: 70px 0 50px;
+  width: 100vw;
+  max-width: 100vw;
+  min-height: 100vh;
+  height: 100vh;
+  padding: 0;
+  margin: 0;
   overflow: hidden;
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--bg-paper, #FBF8EF);
+  background: #ffffff !important;
 }
 
 /* Interactive Background Ambient Layers that track cursor */
@@ -580,12 +584,11 @@ textarea:focus {
   pointer-events: none;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(217, 164, 65, 0.18) 0%,
-    rgba(181, 80, 42, 0.09) 35%,
-    rgba(247, 241, 225, 0.45) 65%,
-    transparent 80%
+    rgba(240, 240, 240, 0.7) 0%,
+    rgba(248, 248, 248, 0.4) 40%,
+    transparent 75%
   );
-  filter: blur(45px);
+  filter: blur(50px);
   z-index: 1;
   will-change: transform;
 }
@@ -596,11 +599,38 @@ textarea:focus {
   width: 120%;
   height: 120%;
   pointer-events: none;
-  background-image: radial-gradient(rgba(42, 36, 28, 0.08) 1.2px, transparent 1.2px);
+  background-image: radial-gradient(#d1d5db 1px, transparent 1px);
   background-size: 32px 32px;
-  opacity: 0.6;
+  opacity: 0.45;
   z-index: 1;
   will-change: transform;
+}
+
+/* Moodboard Connecting Threads (Red String Map) */
+.hero-moodboard-threads {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+
+.moodboard-string {
+  fill: none;
+  stroke: #c83020;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.75;
+  transition: opacity 0.3s ease, stroke-width 0.3s ease, stroke 0.3s ease;
+}
+
+.moodboard-string.is-highlighted {
+  stroke: #e0240d;
+  stroke-width: 2.4;
+  opacity: 0.98;
 }
 
 /* Stage for Desktop Scatter Cards */
@@ -611,13 +641,13 @@ textarea:focus {
   width: 100%;
   height: 100%;
   pointer-events: auto;
-  z-index: 2;
+  z-index: 3;
 }
 
 .hero-floating-card {
   position: absolute;
   cursor: pointer;
-  z-index: 2;
+  z-index: 3;
   border-radius: 0 !important;
   will-change: transform;
   transition: box-shadow 0.3s ease, z-index 0.1s;
@@ -625,27 +655,45 @@ textarea:focus {
 
 .hero-floating-card:hover,
 .hero-floating-card.is-focused {
-  z-index: 12;
+  z-index: 20;
 }
 
-/* Sharp, editorial photographic print styling — no curved edges */
+/* Board Pin (Pushpin on top of each picture) */
+.board-pin {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hero-floating-card:hover .board-pin,
+.hero-mobile-card:hover .board-pin {
+  transform: translateX(-50%) scale(1.15) rotate(4deg);
+}
+
+/* Sharp, editorial moodboard photographic print styling — no curved edges */
 .hero-card-media {
   width: 100%;
   overflow: hidden;
   border-radius: 0 !important;
-  background: #f0f0f0;
-  border: 1.5px solid var(--ink, #1a1612);
+  background: #ffffff;
+  padding: 5px 5px 6px;
+  border: 1.5px solid var(--ink, #111111);
   box-shadow:
-    4px 4px 0 rgba(42, 36, 28, 0.14),
-    0 12px 30px -6px rgba(42, 36, 28, 0.16);
+    3px 3px 0 rgba(17, 17, 17, 0.12),
+    0 12px 28px -4px rgba(17, 17, 17, 0.16);
   transition: box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 .hero-floating-card:hover .hero-card-media {
-  border-color: var(--ink);
+  border-color: #000000;
   box-shadow:
-    6px 6px 0 rgba(42, 36, 28, 0.2),
-    0 18px 36px -4px rgba(42, 36, 28, 0.24);
+    5px 5px 0 rgba(17, 17, 17, 0.2),
+    0 20px 38px -4px rgba(0, 0, 0, 0.24);
 }
 
 .hero-floating-card.portrait .hero-card-media {
@@ -821,16 +869,21 @@ textarea:focus {
 }
 
 .hero-mobile-card {
+  position: relative;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
   text-align: left;
   border: none;
   background: none;
-  padding: 0;
+  padding: 8px 0 0 0;
   cursor: pointer;
   border-radius: 0 !important;
   transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.hero-mobile-card .board-pin {
+  top: -4px;
 }
 
 .hero-mobile-card:focus-visible {
@@ -979,10 +1032,20 @@ textarea:focus {
    ========================================================================== */
 
 main {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: #ffffff;
+}
+
+.discovery-content-wrap {
+  width: 100%;
   max-width: 1440px;
   margin: 0 auto;
   padding: 0 5%;
-  min-height: 70vh;
+  box-sizing: border-box;
 }
 
 .discovery {
@@ -1686,12 +1749,28 @@ main {
 
 .detail-layout,
 .room-layout {
+  max-width: 1440px;
+  margin: 32px auto 60px;
+  padding: 0 5%;
+  box-sizing: border-box;
+}
+
+.pass-panel {
+  max-width: 1440px;
+  margin: 32px auto 60px;
+  padding: 0 5%;
+  box-sizing: border-box;
+}
+
+.detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 40px;
-  margin: 32px 0 60px;
+  margin: 32px auto 60px;
+  padding: 0 5%;
+  max-width: 1440px;
+  box-sizing: border-box;
   min-width: 0;
-  max-width: 100%;
 }
 
 .detail-layout > *,
