@@ -1,10 +1,8 @@
 "use client";
 
 import React from "react";
-import type { Event, State, Profile } from "@/types";
+import type { State, Profile } from "@/types";
 import type { Point } from "@/types/location";
-import CityPicker from "@/components/explore/CityPicker";
-import NavIcon from "@/components/layout/NavIcon";
 
 export interface HeaderProps {
   city: string;
@@ -25,20 +23,8 @@ export interface HeaderProps {
 }
 
 export default function Header({
-  city,
-  position,
-  locationStatus,
-  onChooseCity,
-  onLocate,
-  displayView,
-  mode,
-  profile,
-  user,
-  state,
   notice,
   onDismissNotice,
-  onGo,
-  onSwitchMode,
 }: HeaderProps) {
   return (
     <>
@@ -52,77 +38,6 @@ export default function Header({
       >
         Skip to content
       </a>
-      <header className="header">
-        <button className="wordmark" onClick={() => onGo("discover")}>
-          mehfil<span>✳</span>
-        </button>
-        <div className="city-label">
-          <div>
-            <CityPicker
-              label="City"
-              value={city}
-              onChange={onChooseCity}
-              onLocate={onLocate}
-              locating={locationStatus === "locating"}
-              placeholder={position ? "Near you" : "All Indian cities"}
-            />
-            {city && (
-              <button
-                className="city-reset"
-                onClick={() => onChooseCity("")}
-                aria-label="Show all cities"
-              >
-                ×
-              </button>
-            )}
-          </div>
-        </div>
-        <nav aria-label="Main navigation">
-          <button
-            className={displayView === "discover" ? "active" : ""}
-            aria-current={displayView === "discover" ? "page" : undefined}
-            onClick={() => onGo("discover")}
-          >
-            <NavIcon name="Discover" />
-            Discover
-          </button>
-          <button
-            className={displayView === "plans" ? "active" : ""}
-            aria-current={displayView === "plans" ? "page" : undefined}
-            onClick={() => onGo("plans")}
-          >
-            <NavIcon name="My gatherings" />
-            My gatherings
-          </button>
-          <button
-            className={displayView === "account" ? "active" : ""}
-            aria-current={displayView === "account" ? "page" : undefined}
-            onClick={() => onGo("account")}
-          >
-            <NavIcon name="Profile" />
-            Profile
-          </button>
-        </nav>
-        <button className="mode" onClick={onSwitchMode}>
-          {mode === "guest" ? "Host studio" : "Browse gatherings"}{" "}
-          <span>↗</span>
-        </button>
-        <div className="account-actions">
-          <button onClick={() => onGo("account")}>
-            {profile ? profile.name + " · Profile" : "Sign in"}
-          </button>
-          {profile && (
-            <button onClick={() => onGo("notifications")}>
-              Updates{" "}
-              {state.requests.filter(
-                (r) =>
-                  r.user === user ||
-                  state.events.some((e) => e.id === r.eventId && e.host === user),
-              ).length || ""}
-            </button>
-          )}
-        </div>
-      </header>
       {notice && (
         <div className="notice" role="status">
           {notice}
