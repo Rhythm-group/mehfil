@@ -34,7 +34,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Co-working",
     image: "/images/pune-coding.webp",
     coords: { top: "11%", left: "3%", width: "85px", height: "105px" },
-    depth: 0.02,
+    depth: 0.08,
   },
   {
     id: "photo-board",
@@ -42,7 +42,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Board games",
     image: "/images/board-games.webp",
     coords: { top: "12%", left: "22%", width: "95px", height: "115px" },
-    depth: 0.03,
+    depth: 0.11,
   },
   {
     id: "photo-badminton",
@@ -50,7 +50,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Sports",
     image: "/images/pune-badminton.webp",
     coords: { top: "11%", left: "65%", width: "100px", height: "125px" },
-    depth: 0.04,
+    depth: 0.12,
   },
   {
     id: "photo-vinyl",
@@ -58,7 +58,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Music",
     image: "/images/vinyl.webp",
     coords: { top: "11%", left: "88%", width: "100px", height: "100px" },
-    depth: 0.05,
+    depth: 0.09,
   },
 
   // --- LEFT COLUMN SCATTER ---
@@ -68,7 +68,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "All gatherings",
     image: "/images/pune-chai.webp",
     coords: { top: "20%", left: "9%", width: "135px", height: "175px" },
-    depth: 0.06,
+    depth: 0.16,
     caption: "— KULLAD CHAI",
   },
   {
@@ -77,7 +77,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Board games",
     image: "/images/pune-carrom.webp",
     coords: { top: "48%", left: "5%", width: "110px", height: "110px" },
-    depth: 0.04,
+    depth: 0.13,
     cursiveNote: "call 911,\nbut not for me.",
     cursiveTilt: -2,
   },
@@ -87,7 +87,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Outdoor",
     image: "/images/pune-walk.webp",
     coords: { top: "71%", left: "8%", width: "120px", height: "155px" },
-    depth: 0.05,
+    depth: 0.14,
     cursiveNote: "offline is where\nthe stories happen",
     cursiveTilt: 1.5,
   },
@@ -97,7 +97,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "All gatherings",
     image: "/images/pune-chai.webp",
     coords: { top: "45%", left: "18%", width: "55px", height: "55px" },
-    depth: 0.08,
+    depth: 0.07,
   },
 
   // --- RIGHT COLUMN SCATTER ---
@@ -107,7 +107,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Music",
     image: "/images/pune-music.webp",
     coords: { top: "19%", left: "74%", width: "135px", height: "175px" },
-    depth: 0.06,
+    depth: 0.16,
     cursiveNote: "strangers at 6,\nfriends by 8 ☕",
     cursiveTilt: -2,
   },
@@ -117,7 +117,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Chess",
     image: "/images/pune-chess.webp",
     coords: { top: "46%", left: "80%", width: "115px", height: "140px" },
-    depth: 0.04,
+    depth: 0.13,
     caption: "— ENDGAME TACTICS",
   },
   {
@@ -126,7 +126,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Music",
     image: "/images/pune-music.webp",
     coords: { top: "34%", left: "93%", width: "80px", height: "105px" },
-    depth: 0.02,
+    depth: 0.08,
   },
   {
     id: "photo-outdoor",
@@ -134,7 +134,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Outdoor",
     image: "/images/park.webp",
     coords: { top: "66%", left: "76%", width: "130px", height: "165px" },
-    depth: 0.07,
+    depth: 0.15,
   },
 
   // --- BOTTOM ROW SCATTER ---
@@ -144,7 +144,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "All gatherings",
     image: "/images/pune-chai.webp",
     coords: { top: "74%", left: "34%", width: "110px", height: "110px" },
-    depth: 0.03,
+    depth: 0.10,
     cursiveNote: "already smells like\nchai & conversations",
     cursiveTilt: 1.5,
   },
@@ -154,7 +154,7 @@ const scatterPhotos: ScatterPhoto[] = [
     category: "Board games",
     image: "/images/board-games.webp",
     coords: { top: "75%", left: "57%", width: "115px", height: "95px" },
-    depth: 0.04,
+    depth: 0.11,
   },
 ];
 
@@ -180,7 +180,11 @@ function TerracottaSquiggle() {
   );
 }
 
-function ThreadKnotConnection() {
+function ThreadKnotConnection({
+  mouseOffset,
+}: {
+  mouseOffset?: { x: number; y: number };
+}) {
   const [isTightening, setIsTightening] = useState(false);
   const [tieCount, setTieCount] = useState(0);
 
@@ -191,6 +195,9 @@ function ThreadKnotConnection() {
       setIsTightening(false);
     }, 900);
   };
+
+  const knotScale = 1 + Math.abs(mouseOffset?.x || 0) * 0.06;
+  const knotRotate = (mouseOffset?.x || 0) * 4;
 
   return (
     <div
@@ -207,7 +214,13 @@ function ThreadKnotConnection() {
       }}
       aria-label="Figure-eight thread knot animation symbolizing connection"
     >
-      <div className="hero-knot-tighten-box">
+      <div
+        className="hero-knot-tighten-box"
+        style={{
+          transform: `scale(${knotScale}) rotate(${knotRotate.toFixed(1)}deg)`,
+          transition: "transform 0.12s ease-out",
+        }}
+      >
         <svg
           key={`figure8-knot-${tieCount}`}
           className="hero-figure8-svg"
@@ -293,19 +306,60 @@ export default function HeroSection({
   onExploreClick,
 }: HeroSectionProps) {
   const containerRef = useRef<HTMLElement | null>(null);
+  const targetOffset = useRef({ x: 0, y: 0 });
+  const currentOffset = useRef({ x: 0, y: 0 });
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
+  const [cursorPos, setCursorPos] = useState({ x: 50, y: 50 });
+  const animFrameId = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const animate = () => {
+      if (!active) return;
+      // Damping factor: 0.09 for smooth, fluid inertia without lagging
+      const dx = targetOffset.current.x - currentOffset.current.x;
+      const dy = targetOffset.current.y - currentOffset.current.y;
+
+      if (Math.abs(dx) > 0.0002 || Math.abs(dy) > 0.0002) {
+        currentOffset.current.x += dx * 0.09;
+        currentOffset.current.y += dy * 0.09;
+        setMouseOffset({
+          x: currentOffset.current.x,
+          y: currentOffset.current.y,
+        });
+      }
+
+      animFrameId.current = requestAnimationFrame(animate);
+    };
+
+    animFrameId.current = requestAnimationFrame(animate);
+
+    return () => {
+      active = false;
+      if (animFrameId.current) cancelAnimationFrame(animFrameId.current);
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setMouseOffset({ x, y });
+    const rawX = (e.clientX - rect.left) / rect.width;
+    const rawY = (e.clientY - rect.top) / rect.height;
+    targetOffset.current = {
+      x: rawX - 0.5,
+      y: rawY - 0.5,
+    };
+    setCursorPos({
+      x: Math.round(rawX * 100),
+      y: Math.round(rawY * 100),
+    });
   };
 
   const handleMouseLeave = () => {
-    setMouseOffset({ x: 0, y: 0 });
+    targetOffset.current = { x: 0, y: 0 };
+    setCursorPos({ x: 50, y: 50 });
   };
 
   return (
@@ -316,6 +370,15 @@ export default function HeroSection({
       onMouseLeave={handleMouseLeave}
       aria-label="Mehfil Hero"
     >
+      {/* Interactive Ambient Radial Paper Glow following mouse */}
+      <div
+        className="hero-ambient-glow"
+        style={{
+          background: `radial-gradient(1100px circle at ${cursorPos.x}% ${cursorPos.y}%, rgba(246, 235, 214, 0.72) 0%, rgba(250, 247, 242, 0.3) 50%, transparent 80%)`,
+        }}
+        aria-hidden="true"
+      />
+
       {/* Desktop Photo Constellation Scatter Stage */}
       <div className="hero-scatter-constellation" aria-hidden="true">
         {/* Sketched Ink Doodles */}
@@ -323,7 +386,7 @@ export default function HeroSection({
         <div
           className="hero-doodle doodle-spiral-wrap"
           style={{
-            transform: `translate3d(${(mouseOffset.x * 1.5).toFixed(1)}px, ${(mouseOffset.y * 1.5).toFixed(1)}px, 0)`,
+            transform: `translate3d(${(mouseOffset.x * 42).toFixed(1)}px, ${(mouseOffset.y * 36).toFixed(1)}px, 0) rotate(${(mouseOffset.x * 8).toFixed(1)}deg)`,
           }}
         >
           <svg width="86" height="80" viewBox="0 0 86 80" fill="none">
@@ -340,7 +403,7 @@ export default function HeroSection({
         <div
           className="hero-doodle doodle-hearts-wrap"
           style={{
-            transform: `translate3d(${(mouseOffset.x * 2.2).toFixed(1)}px, ${(mouseOffset.y * 2.2).toFixed(1)}px, 0)`,
+            transform: `translate3d(${(-mouseOffset.x * 48).toFixed(1)}px, ${(-mouseOffset.y * 38).toFixed(1)}px, 0) rotate(${(-mouseOffset.x * 10).toFixed(1)}deg)`,
           }}
         >
           <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
@@ -361,7 +424,7 @@ export default function HeroSection({
         <div
           className="hero-doodle doodle-orbits-wrap"
           style={{
-            transform: `translate3d(${(mouseOffset.x * 1.8).toFixed(1)}px, ${(mouseOffset.y * 1.8).toFixed(1)}px, 0)`,
+            transform: `translate3d(${(mouseOffset.x * 32).toFixed(1)}px, ${(mouseOffset.y * 26).toFixed(1)}px, 0) rotate(${(mouseOffset.x * 4).toFixed(1)}deg)`,
           }}
         >
           <svg width="180" height="110" viewBox="0 0 180 110" fill="none">
@@ -393,7 +456,7 @@ export default function HeroSection({
         <div
           className="hero-doodle doodle-ball-wrap"
           style={{
-            transform: `translate3d(${(mouseOffset.x * 2.5).toFixed(1)}px, ${(mouseOffset.y * 2.5).toFixed(1)}px, 0) rotate(-12deg)`,
+            transform: `translate3d(${(-mouseOffset.x * 54).toFixed(1)}px, ${(-mouseOffset.y * 44).toFixed(1)}px, 0) rotate(-12deg)`,
           }}
         >
           <svg width="76" height="58" viewBox="0 0 76 58" fill="none">
@@ -412,10 +475,48 @@ export default function HeroSection({
           </svg>
         </div>
 
+        {/* 5. Sketched hand-drawn starburst doodle at top right */}
+        <div
+          className="hero-doodle doodle-starburst-wrap"
+          style={{
+            transform: `translate3d(${(mouseOffset.x * 30).toFixed(1)}px, ${(mouseOffset.y * 24).toFixed(1)}px, 0) rotate(${(mouseOffset.x * 16).toFixed(1)}deg)`,
+          }}
+        >
+          <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+            <path
+              d="M 22 4 V 40 M 4 22 H 40 M 9 9 L 35 35 M 35 9 L 9 35"
+              stroke="#1a1612"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              opacity="0.4"
+            />
+          </svg>
+        </div>
+
+        {/* 6. Hand-drawn wavy thread arc */}
+        <div
+          className="hero-doodle doodle-wave-wrap"
+          style={{
+            transform: `translate3d(${(-mouseOffset.x * 36).toFixed(1)}px, ${(-mouseOffset.y * 26).toFixed(1)}px, 0)`,
+          }}
+        >
+          <svg width="130" height="32" viewBox="0 0 130 32" fill="none">
+            <path
+              d="M 6 16 C 26 6, 46 26, 66 16 C 86 6, 106 26, 124 16"
+              stroke="#b85d3b"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeDasharray="4 4"
+              opacity="0.5"
+            />
+          </svg>
+        </div>
+
         {/* Constellation Photos with Contextual Cursive Handwritten Notes */}
         {scatterPhotos.map((photo) => {
-          const shiftX = mouseOffset.x * photo.depth * 90;
-          const shiftY = mouseOffset.y * photo.depth * 90;
+          const shiftX = mouseOffset.x * photo.depth * 320;
+          const shiftY = mouseOffset.y * photo.depth * 320;
+          const tilt = shiftX * 0.08;
 
           return (
             <div
@@ -426,7 +527,7 @@ export default function HeroSection({
                 left: photo.coords.left,
                 width: photo.coords.width,
                 height: photo.coords.height,
-                transform: `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0)`,
+                transform: `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`,
               }}
               onClick={() => onSelectCategory && onSelectCategory(photo.category)}
               title={`Explore ${photo.title} (${photo.category})`}
@@ -464,7 +565,12 @@ export default function HeroSection({
       </div>
 
       {/* Central Typographic Lockup (Negative Space Caldera) */}
-      <div className="hero-editorial-center">
+      <div
+        className="hero-editorial-center"
+        style={{
+          transform: `translate3d(${(-mouseOffset.x * 16).toFixed(1)}px, ${(-mouseOffset.y * 12).toFixed(1)}px, 0)`,
+        }}
+      >
         <div className="hero-editorial-brand">
           <span className="hero-brand-text">mehfil</span>
           <span className="hero-brand-star">✳</span>
@@ -482,7 +588,7 @@ export default function HeroSection({
         </p>
 
         {/* The Animated Thread Knot: Two paths meeting into a warm connection */}
-        <ThreadKnotConnection />
+        <ThreadKnotConnection mouseOffset={mouseOffset} />
       </div>
 
       {/* Mobile/Tablet Curated Editorial Strip */}
