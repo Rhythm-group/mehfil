@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import type { Event, State, DemoAuth } from "@/types";
 import type { Point } from "@/types/location";
 import Art from "@/components/layout/Art";
 import NavIcon from "@/components/layout/NavIcon";
 import HeroSection from "@/components/explore/HeroSection";
+import RoughIndiaMapWithPin, {
+  ActiveLocation,
+} from "@/components/explore/RoughIndiaMapWithPin";
 import { dateLabel, timeLabel, priceLabel } from "@/components/layout/formatters";
 import { approvedCount } from "@/lib/domain";
 import { gatheringDistance } from "@/lib/location";
-import { sameCity } from "@/lib/cities";
+import { findCity, sameCity } from "@/lib/cities";
 
 export interface DiscoveryFeedProps {
   state: State;
@@ -159,6 +162,70 @@ export default function DiscoveryFeed({
   onGo,
 }: DiscoveryFeedProps) {
   const [noteOpen, setNoteOpen] = useState(true);
+  const [hoveredLocation, setHoveredLocation] = useState<ActiveLocation | null>(null);
+
+  // Derive selected location for the India map pin
+  const activeLocation = useMemo<ActiveLocation>(() => {
+    // 1. If a specific neighbourhood is chosen
+    if (area && area !== "Every neighbourhood") {
+      const matchEvent =
+        state.events.find(
+          (e) =>
+            e.area === area && (!city.trim() || sameCity(e.city || "", city)),
+        ) || state.events.find((e) => e.area === area);
+
+      if (matchEvent) {
+        const c = findCity(matchEvent.city || city || "");
+        if (matchEvent.publicPoint) {
+          return {
+            name: `${matchEvent.area}${c ? `, ${c.name}` : ""}`,
+            state: (c?.state || "MAHARASHTRA").toUpperCase(),
+            lon: matchEvent.publicPoint.longitude,
+            lat: matchEvent.publicPoint.latitude,
+          };
+        }
+        if (c) {
+          return {
+            name: `${matchEvent.area}, ${c.name}`,
+            state: c.state.toUpperCase(),
+            lon: c.longitude,
+            lat: c.latitude,
+          };
+        }
+      }
+    }
+
+    // 2. If a specific city is selected
+    if (city.trim()) {
+      const c = findCity(city);
+      if (c) {
+        return {
+          name: c.name,
+          state: c.state.toUpperCase(),
+          lon: c.longitude,
+          lat: c.latitude,
+        };
+      }
+    }
+
+    // 3. If user has geolocation position
+    if (position) {
+      return {
+        name: city.trim() || "Your Location",
+        state: "INDIA",
+        lon: position.longitude,
+        lat: position.latitude,
+      };
+    }
+
+    // 4. Default fallback: Pune
+    return {
+      name: "Pune",
+      state: "MAHARASHTRA",
+      lon: 73.7997,
+      lat: 18.6298,
+    };
+  }, [area, city, state.events, position]);
 
   const scrollToGatherings = () => {
     const el = document.getElementById("events-near-location") || document.getElementById("gatherings-feed");
@@ -195,6 +262,16 @@ export default function DiscoveryFeed({
             : "event-preview event-card"
         }
         key={isNearby ? `nearby-${e.id}` : e.id}
+        onMouseEnter={() => {
+          const c = findCity(e.city || city || "");
+          setHoveredLocation({
+            name: `${e.area}${c ? `, ${c.name}` : ""}`,
+            state: (c?.state || "MAHARASHTRA").toUpperCase(),
+            lon: e.publicPoint?.longitude ?? (c?.longitude ?? 73.7997),
+            lat: e.publicPoint?.latitude ?? (c?.latitude ?? 18.6298),
+          });
+        }}
+        onMouseLeave={() => setHoveredLocation(null)}
       >
         {e.adultsOnly && (
           <span className="age-badge event-card__age-stamp">
@@ -552,18 +629,15 @@ export default function DiscoveryFeed({
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Map slot placeholder */}
+            {/* RIGHT COLUMN: React Rough India Map with Active Pin */}
             <div className="mapside">
               <p className="note">or tap your city on the map &darr;</p>
-              <div className="mapslot">
-                <p className="t">Rough.js India map</p>
-                <p className="d">
-                  Your existing map component drops in here, untouched. This
-                  dashed frame is only a placeholder for the mockup.
-                </p>
-                <p className="legend">
-                  hover a state &middot; tap a city to filter the list
-                </p>
+              <div className="mapslot map-canvas-slot">
+                <RoughIndiaMapWithPin
+                  width={900}
+                  height={900}
+                  activeLocation={hoveredLocation || activeLocation}
+                />
               </div>
             </div>
           </div>

@@ -1457,7 +1457,7 @@ main {
 .discovery-panel .mapside {
   position: relative;
   width: 100%;
-  max-width: 290px;
+  max-width: 320px;
   margin: 0 auto;
 }
 
@@ -1474,10 +1474,8 @@ main {
 }
 
 .discovery-panel .mapslot {
-  aspect-ratio: 1 / 0.82;
+  aspect-ratio: 1 / 1;
   width: 100%;
-  max-height: 230px;
-  border: 1.5px dashed rgba(32, 27, 23, 0.38);
   border-radius: 14px 18px 16px 20px;
   display: flex;
   flex-direction: column;
@@ -1485,9 +1483,24 @@ main {
   align-items: center;
   text-align: center;
   gap: 5px;
-  padding: 12px 14px;
+  padding: 0;
   background: transparent;
   box-sizing: border-box;
+}
+
+.discovery-panel .mapslot.map-canvas-slot {
+  border: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  aspect-ratio: 1 / 1 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.rough-india-map-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: visible;
 }
 
 .discovery-panel .mapslot .t {
@@ -1890,7 +1903,7 @@ main {
 .discovery-panel .mapside {
   position: relative;
   width: 100%;
-  max-width: 290px;
+  max-width: 320px;
   margin: 0 auto;
 }
 
@@ -1907,10 +1920,8 @@ main {
 }
 
 .discovery-panel .mapslot {
-  aspect-ratio: 1 / 0.82;
+  aspect-ratio: 1 / 1;
   width: 100%;
-  max-height: 230px;
-  border: 1.5px dashed rgba(32, 27, 23, 0.38);
   border-radius: 14px 18px 16px 20px;
   display: flex;
   flex-direction: column;
@@ -1918,9 +1929,24 @@ main {
   align-items: center;
   text-align: center;
   gap: 5px;
-  padding: 12px 14px;
+  padding: 0;
   background: transparent;
   box-sizing: border-box;
+}
+
+.discovery-panel .mapslot.map-canvas-slot {
+  border: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  aspect-ratio: 1 / 1 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.rough-india-map-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: visible;
 }
 
 .discovery-panel .mapslot .t {
