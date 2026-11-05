@@ -21,3 +21,5 @@ export type DemoAuth = {
   profiles: DemoProfile[];
   activeId: string | null;
 };
+
+export type Profile = DemoProfile;

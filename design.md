@@ -1,441 +1,1464 @@
-# Mehfil — Design System & Architecture Specification
+# Mehfil — Visual Design System & Product UI Specification
 
-> **Document Status**: Final Design Specification  
-> **Target Platform**: Next.js 16 (React 19) Static Export Application  
-> **Brand**: Mehfil (Small, curated, alcohol-free gatherings across Indian neighbourhoods)  
-> **Primary Rule**: Pure white background (`#FFFFFF`) across all views, replacing the beige/cream tones from the references while preserving high-contrast editorial typography, floating photo scatter compositions, whimsical interactive elements, and horizon crowd silhouettes.
-j
----
-
-## 1. Project Analysis & Visual Synthesis
-
-### 1.1 Existing Project Overview
-**Mehfil** is a local-first web application designed for discovering, joining, hosting, and verifying intimate, alcohol-free gatherings across Indian cities (Pune, Mumbai, Bengaluru, Delhi, Hyderabad, Chennai, Kolkata, and 500+ Indian towns).
-
-Key architectural capabilities in code:
-- **Zero-backend privacy**: Operates via reactive browser storage (`localStorage`) and URL hash routing (`#discover`, `#event`, `#room`, `#pass`, `#scanner`, `#reviews`, `#dashboard`, `#create`, `#account`).
-- **Safety & Verification**: Explicit alcohol-free declaration, host approval workflows, eligibility questionnaires, and safety guardrails.
-- **Progressive Disclosure**: Secret gathering address revealed only on event day via a time-gate (simulated by demo clock).
-- **Physical Verification**: Cryptographic QR entry passes verified on-site by hosts using a live WebRTC camera scanner.
-- **Dual-Blind Reputation**: Both guest and host submit feedback privately; reviews unlock simultaneously only after both parties have submitted.
-
-### 1.2 Reference Analysis & Translation
-
-| Reference Source | Original Inspiration | Translation into Mehfil | Key Visual Mechanics |
-| :--- | :--- | :--- | :--- |
-| **Hero Reference** *(Attached Image / Editorial Gallery)* | High-fashion editorial scatter: *"Find Inspiration Wherever You Are & BE YOUR OWN MUSE"* on warm cream background with floating model photos. | **Hero Section**: *"Find Gatherings Wherever You Are & GATHER IN GOOD COMPANY"*. Pure white backdrop with floating candid photo cards (chai cups, carrom boards, vinyl turntables, morning parks, chess players). | - Massive high-contrast serif display font<br>- Subtitle with wide tracking uppercase<br>- Scattered floating photo cards at varied aspect ratios (1:1, 3:4, 16:9)<br>- Minimalist hyphenated labels (`— CHAI BY DUSK`, `— VINYL NOSTALGIA`, `— SUNRISE TRAIL`)<br>- Gentle floating parallax drift |
-| **Footer Reference** *(Pin 596375175638595665 / Bruegel Wien)* | Kunsthistorisches Museum Wien exhibition poster: *"Once in a Lifetime"* with architectural serif typography and a horizontal bottom parade of diverse characters. | **Footer Section**: Dramatic horizon line of community silhouettes/people resting along the bottom border, beneath monumental editorial serif headline *"ONCE IN A LIFETIME, EVERY WEEKEND"*. | - Architectural monument typography (`Once in a Lifetime`)<br>- Panoramic bottom-anchored crowd silhouette/parade<br>- Museum-grade bibliographic coordinates and city credits<br>- Pure white backdrop for stark graphic presence |
-| **Rest of Website Reference** *(Pin 675188169180449251 / Flowery Playground)* | Creative coding digital garden: *"Playground"* with subtle dot grid, whimsical flower cluster, retro OS-style window card (`- ×`), and organic green pill badge. | **Browse Feed, Cards, Modals, Rooms, Pass & Host Studio**: Whimsical tactile digital playground layered over a crisp dot-matrix white canvas. | - Subtle dot-matrix grid (`#E5E5E5` dots at 24px pitch on `#FFFFFF`)<br>- Retro floating window cards with `- ×` controls for house rules, host messages, and passes<br>- Organic wobbly pebble badges (e.g. *"Host approved"*, *"1 spot left"*)<br>- Floral asterisk motifs (`✳`) & scattered geometric blooms<br>- Italicized serif headings paired with clean modern body sans |
-
-### 1.3 The Pure White Canvas Transformation
-In all three references, the designers utilized vintage cream/beige tones (`#F5EFEB`, `#F4EFEA`, `#EFECE6`). In accordance with the project specification:
-- **Canvas Base**: Shifted strictly to `#FFFFFF` (Pure Crisp White) and `#FAFAFA` (Soft White for card surfaces).
-- **Contrast Strategy**: Since pure white lacks the natural warm tint of beige, depth is achieved through:
-  1. **Subtle Dot Matrix**: A micro dot grid pattern (`radial-gradient`) in faint mist gray (`#E8E8E8`) at 24px intervals.
-  2. **Hairline Precision**: 1px crisp borders in `#EAEAEA` and `#E0E0E0`, paired with solid ink lines (`#1A1A1A`) on active/interactive elements.
-  3. **Rich Ink Typography**: High-density neutral blacks (`#111111`) rather than washed-out grays, giving crisp editorial authority.
-  4. **Cultural Warm Accents**: Warm terracotta (`#C85A32`), chai clay (`#B26744`), marigold (`#E59B2B`), and forest sage (`#2E4732`) provide warmth on the white background.
+> **Document status:** Updated visual direction and implementation specification  
+> **Product:** Mehfil — small, curated, alcohol-free gatherings across Indian neighbourhoods  
+> **Target platform:** Next.js 16 · React 19 · Static Export  
+> **Primary visual direction:** Warm editorial scrapbook / living moodboard  
+> **Design reference:** The latest Mehfil hero moodboard generated for this project  
+> **Core principle:** The website should feel like a thoughtfully assembled community moodboard: warm paper, candid photographs, loose purple threads, handwritten notes, small doodles, and refined editorial typography. It must feel expressive without becoming messy or difficult to use.
 
 ---
 
-## 2. Design Tokens & Visual Foundations
+## 0. Design Direction at a Glance
 
-### 2.1 Color Palette
+Mehfil should not look like a generic event-listing product or a conventional SaaS dashboard. It should feel like opening a beautifully kept scrapbook of people, places, and shared experiences.
+
+The latest hero direction is the source of truth for the visual language:
+
+- A warm ivory / natural-paper canvas with a very subtle paper grain.
+- Large black editorial serif typography as the visual anchor.
+- Candid gathering photographs displayed as Polaroid-style prints.
+- Photographs placed asymmetrically, at varied scales and slight rotations. They should look casually pinned onto a board, not arranged in a grid.
+- Fine violet-purple strings connecting selected photos through glossy purple pinheads.
+- Handwritten annotations, arrows, stars, hearts, small sketches, washi tape, torn paper, and occasional scraps of graph paper or printed text.
+- A restrained palette: paper, ink, muted lavender, sage, and occasional warm photographic colours.
+- Clear, modern interface controls that remain easy to understand and operate.
+
+### 0.1 The intended feeling
+
+The experience should communicate:
+
+- **Personal:** every gathering feels hosted by a real person, not generated by an event platform.
+- **Curated:** the visual presentation feels selected and arranged with care.
+- **Warm:** the interface feels inviting before a visitor has read any copy.
+- **Playful:** small imperfections, doodles, notes, and tilted cards add personality.
+- **Trustworthy:** safety information, event logistics, and actions are always structured and legible.
+- **Indian, without being stereotypical:** use familiar gathering references such as chai, board games, terraces, music, parks, and neighbourhood life. Avoid decorative clichés or excessive cultural motifs.
+
+### 0.2 The most important design rule
+
+**Randomness belongs in the composition, not in usability.**
+
+Photos and decorative elements may appear scattered, tilted, and loosely connected. Navigation, filters, forms, buttons, event information, safety notices, and transactional states must remain aligned, predictable, and easy to scan.
+
+Do not turn every section into a collage. Use the scrapbook language as a consistent visual layer, then let the actual interface remain calm and functional.
+
+---
+
+## 1. Product Context and Existing Behaviour
+
+### 1.1 Product summary
+
+Mehfil is a local-first web application for discovering, joining, hosting, and verifying intimate, alcohol-free gatherings across Indian cities and neighbourhoods.
+
+The interface should support gatherings such as:
+
+- Chai meetups and conversations.
+- Board games, carrom, chess, and tabletop games.
+- Rooftop music and acoustic sessions.
+- Reading, study, and co-working circles.
+- Walks, outdoor activities, and small hobby groups.
+- Other small, host-led experiences that encourage genuine connection.
+
+### 1.2 Existing application capabilities to preserve
+
+The visual redesign must not remove, weaken, or change the application's existing product behaviour.
+
+- **Local-first data:** reactive browser storage using `localStorage`.
+- **Hash-based navigation:** existing views include `#discover`, `#event`, `#room`, `#pass`, `#scanner`, `#reviews`, `#dashboard`, `#create`, and `#account`.
+- **Safety and verification:** alcohol-free declaration, host approval workflows, eligibility questions, and safety guardrails.
+- **Progressive disclosure:** the exact gathering address is revealed only on the event day through the existing time-gate / demo clock behaviour.
+- **Physical entry verification:** QR entry passes can be checked on-site by hosts using the existing camera scanner flow.
+- **Dual-blind reviews:** host and guest feedback stays private until both sides have submitted.
+
+The work described here is a visual and interaction-design update. Do not invent a backend, change the data model, replace existing routing, or alter safety logic as part of the redesign.
+
+### 1.3 Visual system translation
+
+| Existing idea | Updated Mehfil direction |
+|---|---|
+| Pure white, dot-grid canvas | Warm ivory paper with extremely subtle grain and occasional paper scraps |
+| High-fashion editorial photo scatter | Irregular Polaroid moodboard with candid gathering photos |
+| Floating cards | Printed photographs with white borders, paper shadows, captions, and small rotations |
+| Geometric decorative accents | Hand-drawn stars, hearts, arrows, underlines, smileys, tiny sketches, and loose marks |
+| Floral / asterisk motif | Keep the Mehfil asterisk as a small recurring brand mark; use it sparingly |
+| Retro OS-style windows | Paper note cards, taped notes, and editorial information panels; avoid fake desktop-window chrome as the default |
+| Neo-brutalist offset shadows | Soft paper shadows, layered paper edges, and occasional tactile offset details |
+| Rigid symmetric hero | Asymmetric, loosely balanced composition with an undisturbed central text area |
+| Generic footer | A closing scrapbook-like community panel with a panoramic human element and editorial typography |
+
+---
+
+## 2. Visual Foundations and Design Tokens
+
+### 2.1 Colour palette
+
+The colour palette is warm, quiet, and restrained. Purple is the identifying accent used for connection strings, pins, selected controls, and small brand flourishes. It should not become a large decorative background colour.
+
 ```css
 :root {
-  /* Canvas & Surfaces (Strictly White & Off-White) */
-  --canvas-bg: #FFFFFF;
-  --surface-primary: #FFFFFF;
-  --surface-secondary: #FAFAFA;
-  --surface-elevated: #FFFFFF;
-  --surface-tinted: #F7F7F7;
+  /* Paper and surface colours */
+  --paper: #F5F1EA;
+  --paper-light: #FAF8F4;
+  --paper-deep: #EDE6DC;
+  --surface: #FFFEFC;
+  --surface-muted: #F8F5EF;
+  --surface-raised: #FFFFFF;
 
-  /* Ink & Typography */
-  --ink-primary: #111111;       /* Main headlines, high-contrast serif */
-  --ink-secondary: #383838;     /* Subheadings, body copy */
-  --ink-muted: #6B7280;         /* Captions, metadata, helper text */
-  --ink-faint: #9CA3AF;         /* Placeholder, disabled states */
+  /* Main ink */
+  --ink: #171514;
+  --ink-soft: #393532;
+  --ink-muted: #77716B;
+  --ink-faint: #A8A19A;
 
-  /* Architectural Lines & Grid */
-  --border-hairline: #EEEEEE;
-  --border-subtle: #E2E2E2;
-  --border-strong: #1A1A1A;
-  --dot-grid: #E5E5E5;
+  /* Borders and paper details */
+  --line: #DED7CE;
+  --line-soft: #E9E3DA;
+  --line-strong: #292522;
+  --paper-grain: rgba(85, 69, 49, 0.035);
 
-  /* Cultural Accent Hues (Mehfil Gathering Palette) */
-  --accent-terracotta: #C85A32; /* Urgency, hot chai, sunset meets */
-  --accent-sage: #2E4732;       /* Nature, verified host, parks */
-  --accent-marigold: #E59B2B;   /* Celebration, open gathering, weekend */
-  --accent-indigo: #23395B;     /* Night vinyl, deep study, chess */
-  --accent-rose: #D96B82;       /* Whimsical floral details */
+  /* Mehfil signature accent */
+  --accent-purple: #8B3DDE;
+  --accent-purple-deep: #7130C4;
+  --accent-purple-soft: #EDE0FB;
+  --accent-purple-pale: #F5EEFC;
 
-  /* Status Colors */
-  --status-approved: #2E4732;
-  --status-pending: #C85A32;
-  --status-closed: #6B7280;
+  /* Supporting scrapbook colours */
+  --accent-sage: #B9CDB4;
+  --accent-sage-deep: #627B62;
+  --accent-terracotta: #B96B4C;
+  --accent-marigold: #D5A44C;
+  --accent-blue-grey: #A9B8BE;
+  --accent-rose: #C98E91;
+
+  /* Functional status colours */
+  --status-success: #557B59;
+  --status-success-bg: #EAF1E7;
+  --status-warning: #A87526;
+  --status-warning-bg: #F8F0DF;
+  --status-danger: #A94C42;
+  --status-danger-bg: #F8EAE6;
+  --status-neutral: #77716B;
+  --status-neutral-bg: #F0ECE6;
+
+  /* Shadows */
+  --shadow-paper: 0 12px 28px rgba(35, 28, 22, 0.12);
+  --shadow-paper-hover: 0 18px 36px rgba(35, 28, 22, 0.17);
+  --shadow-card: 0 5px 16px rgba(35, 28, 22, 0.07);
+  --shadow-pin: 0 3px 7px rgba(36, 20, 53, 0.30);
 }
 ```
 
-### 2.2 Typography Hierarchy
-The typographic character pairs high-contrast literary editorial serifs with crisp, hyper-legible neutral grotesque sans-serifs, punctuated by cursive italic flourishes and spaced uppercase tracking:
+#### Palette usage rules
 
-| Role | Font Family | Size (Desktop / Mobile) | Weight / Style | Letter Spacing | Use Cases |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Monument Hero** | `'Instrument Serif', Georgia, serif` | ` clamp(48px, 7vw, 104px)` | 400 Regular | `-0.035em` | Main hero title, footer monument statement |
-| **Display Title** | `'Instrument Serif', Georgia, serif` | `clamp(32px, 4.5vw, 54px)` | 400 Regular / Italic | `-0.025em` | Gathering detail titles, section headlines |
-| **Expressive Subtitle** | System Sans / `'Inter'` | `11px - 13px` | 700 Bold Caps | `+0.22em` | `& GATHER IN GOOD COMPANY`, `— CHAI BY DUSK` |
-| **Whimsical Italic** | `'Instrument Serif', Georgia, serif` | `18px - 26px` | 400 Italic | `0` | Floating window quote, handwritten notes |
-| **Body Primary** | `system-ui, -apple-system, sans-serif` | `15px / 1.65` | 400 Regular | `-0.01em` | Gathering descriptions, rules, bio |
-| **Card Data / Badges**| `system-ui, -apple-system, sans-serif` | `12px - 13px` | 600 SemiBold | `+0.01em` | Date, price, neighbourhood, capacity pills |
+- Use `--paper` or `--paper-light` for the main page canvas. Do not use pure white as the default full-page background.
+- Use `--surface` and `--surface-raised` for readable cards, menus, form fields, and dialogs.
+- Use `--ink` for headings and essential text. Avoid using muted grey for important information.
+- Use purple for the brand mark, strings, pinheads, selected states, focus rings, and occasional small highlights.
+- Use sage for pieces of tape, small decorative paper elements, and selected nature-related details. It is not a replacement for functional success green.
+- Use terracotta and marigold as occasional supporting accents. Do not give every category its own bright colour.
+- Functional status colours must remain distinguishable from decorative colours.
+- Avoid large gradients, neon colours, glassmorphism, and saturated full-screen panels.
 
-### 2.3 Dot-Matrix Canvas & Shadows
+### 2.2 Background texture
+
+The canvas should feel like lightly textured, natural paper rather than a flat beige rectangle.
+
+Use a very subtle texture. It must never reduce text contrast or make the page look dirty or noisy.
+
 ```css
-/* Subtle White Canvas Dot Matrix */
-.canvas-grid {
-  background-color: var(--canvas-bg);
-  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: 0 0;
+.paper-canvas {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(93, 77, 58, 0.045) 0.55px, transparent 0.7px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22), transparent 48%);
+  background-size: 7px 7px, 100% 100%;
+  background-position: 0 0, 0 0;
+}
+```
+
+Implementation notes:
+
+- Prefer a lightweight CSS texture or a small optimized texture asset.
+- Keep the texture opacity low. It should be noticed subconsciously, not read as a pattern.
+- Do not use the old 24px grey dot-matrix grid as the default background.
+- Decorative paper scraps may use graph lines, newspaper-like print, or handwritten marks, but only in a few selected areas.
+- Keep the background texture static. Avoid animating the entire page background.
+
+### 2.3 Typography system
+
+Typography is one of the strongest parts of the design. Use a literary display serif for brand moments, a clean sans-serif for product usability, and a handwritten face only for annotations.
+
+| Role | Typeface | Suggested size | Weight / style | Usage |
+|---|---|---:|---|---|
+| Hero display | Instrument Serif | `clamp(52px, 7.5vw, 112px)` | Regular | Main hero statement |
+| Section display | Instrument Serif | `clamp(36px, 4.5vw, 64px)` | Regular | Major section headings |
+| Card / event title | Instrument Serif | `24px–34px` | Regular | Event names and editorial card titles |
+| Body | Inter or system sans | `14px–16px` | 400 | Paragraphs, descriptions, instructions |
+| UI label | Inter or system sans | `11px–13px` | 500–650 | Labels, tabs, metadata, field captions |
+| Tracked micro-label | Inter or system sans | `9px–11px` | 600–700 | Polaroid category captions, overlines |
+| Handwritten annotation | Caveat or a similar restrained handwritten face | `17px–23px` | Regular | Short notes, arrows, and decorative writing |
+| Emphasis quote | Instrument Serif Italic | `20px–28px` | Italic | Host notes, testimonials, selected quotes |
+
+#### Typography rules
+
+- Use Instrument Serif for large headlines and short display moments. Do not use it for long paragraphs, dense tables, or form instructions.
+- Use Inter or a system sans-serif for almost every functional interface element.
+- Use handwriting sparingly. A handwritten note should feel like a personal annotation, not a second body font.
+- Keep hero headlines tightly set but not cramped: line-height around `0.92–1.02`, depending on width.
+- Uppercase tracked labels should use letter spacing around `0.16em–0.24em`.
+- Avoid all-caps body copy.
+- Keep paragraphs at a comfortable line length. Aim for 55–75 characters per line on desktop.
+
+### 2.4 Shape language
+
+The design combines straight editorial typography with imperfect physical-paper shapes.
+
+- **Photographs:** rectangular Polaroid frames, mostly square-ish or portrait. Slight rotations are encouraged.
+- **Paper notes:** rectangular or gently irregular paper shapes, sometimes with a torn edge.
+- **Buttons:** rounded capsule or softly rounded rectangles. Main actions should be easy to identify.
+- **Badges:** compact capsules or lightly irregular hand-cut shapes. Keep status badges readable.
+- **Inputs:** simple paper-white fields with a visible border and clear focus treatment.
+- **Panels:** low-radius paper cards, not excessive rounded SaaS containers.
+- **Decorations:** hand-drawn and imperfect. Avoid a large collection of unrelated icon styles.
+
+### 2.5 Elevation and layering
+
+Use shadows to suggest real paper layers, not floating glass panels.
+
+```css
+.paper-card {
+  background: var(--surface);
+  border: 1px solid rgba(52, 43, 34, 0.07);
+  box-shadow: var(--shadow-paper);
 }
 
-/* Tactile Retro Drop Shadows */
---shadow-retro-window: 6px 6px 0px rgba(17, 17, 17, 0.08);
---shadow-hover-card: 0 16px 36px -12px rgba(0, 0, 0, 0.09);
---shadow-floating-hero: 0 20px 40px -15px rgba(0, 0, 0, 0.12);
+.paper-card--subtle {
+  box-shadow: var(--shadow-card);
+}
+
+.paper-card:hover {
+  box-shadow: var(--shadow-paper-hover);
+}
 ```
+
+- Polaroids have stronger shadows than standard interface cards.
+- Functional cards use softer shadows and clearer borders.
+- Decorative scraps may overlap the background or card edges, but must not cover important content.
+- Avoid heavy black offset shadows on every card. Reserve offset shadows for a few special note cards only.
 
 ---
 
-## 3. Hero Section: Floating Editorial Gallery
+## 3. Brand Assets and Scrapbook Elements
 
-### 3.1 Inspiration & Layout Structure
-Inspired directly by the attached hero reference (`media_1793820670724_4ce2c343.jpg`), the hero section replaces the single static card with a dynamic, multi-card scatter gallery floating around a majestic, centered editorial statement.
+### 3.1 Mehfil wordmark
 
+Use the wordmark as `MEHFIL` or `mehfil`, paired with the small purple asterisk / spark symbol.
+
+- The wordmark should use the editorial serif.
+- The symbol should be purple and small enough to act as punctuation, not a competing logo.
+- The supporting descriptor may read `DESIGNING STORIES` or the approved product descriptor used in the interface.
+- Use the wordmark consistently in the navigation, footer, and entry pass.
+
+### 3.2 Polaroid photograph component
+
+Polaroid cards are a signature brand component. They should appear in the hero and selectively in editorial sections, not everywhere.
+
+Anatomy:
+
+1. White / warm-white paper frame.
+2. Photo with a fixed aspect ratio and `object-fit: cover`.
+3. Date or gathering label in a small serif face.
+4. Category / caption in uppercase tracked sans-serif.
+5. Slight rotation, with individual cards receiving different values.
+6. Soft physical-paper shadow.
+7. Optional pinhead attached near one edge.
+
+Recommended component structure:
+
+```tsx
+<figure className="polaroid polaroid--tilt-left">
+  <div className="polaroid__photo">
+    <Image src={photo.src} alt={photo.alt} fill />
+  </div>
+  <figcaption className="polaroid__caption">
+    <span className="polaroid__date">September 17th</span>
+    <span className="polaroid__category">— KULLAD CHAI</span>
+  </figcaption>
+</figure>
 ```
-+---------------------------------------------------------------------------------------+
-|  [Card 1: Butterfly/Tea]                       [Card 4: Acoustic Band]                |
-|      (top-left)                                     (top-center)       [Card 5: Solo] |
-|                                                                         (top-right)   |
-|                 [Card 2: Studio Portrait]                                             |
-|                     (upper mid-left)                                                  |
-|                                                                                       |
-|                         Find Gatherings                                [Card 6: Girl] |
-|                         Wherever You Are                                (mid-right)   |
-|                                                                                       |
-|                              & GATHER IN GOOD COMPANY                                 |
-|                                                                                       |
-|  [Card 3: Carrom Board]                                                               |
-|       (mid-left)                               [Card 8: Morning Walk]  [Card 9: Pass] |
-|                         [Card 7: Chess Match]       (lower-center)      (lower-right) |
-|                              (bottom-mid)                                             |
-+---------------------------------------------------------------------------------------+
+
+Suggested styling:
+
+```css
+.polaroid {
+  width: var(--polaroid-width, 190px);
+  padding: 9px 9px 15px;
+  background: #FFFEFC;
+  border: 1px solid rgba(35, 28, 22, 0.07);
+  box-shadow: var(--shadow-paper);
+  transform: rotate(var(--polaroid-rotation, -3deg));
+  transform-origin: center;
+}
+
+.polaroid__photo {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  background: var(--paper-deep);
+}
+
+.polaroid__caption {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  text-align: center;
+}
+
+.polaroid__date {
+  color: var(--ink);
+  font: 18px/1.1 "Instrument Serif", Georgia, serif;
+}
+
+.polaroid__category {
+  color: var(--ink-muted);
+  font: 600 9px/1.3 Inter, sans-serif;
+  letter-spacing: 0.16em;
+}
 ```
 
-### 3.2 Anatomy of the Hero Section
+Rules:
 
-1. **Central Lockup (Fixed Focal Core)**:
-   - Primary Headline:
-     ```html
-     <h1 class="hero-editorial-title">
-       Find Gatherings<br />Wherever You Are
-     </h1>
-     ```
-     Rendered in monumental serif font (`clamp(52px, 8vw, 110px)`), letter spacing `-0.035em`, line height `1.02`.
-   - Subtitle:
-     ```html
-     <p class="hero-editorial-sub">& GATHER IN GOOD COMPANY</p>
-     ```
-     Small uppercase tracked text (`12px`, tracking `0.22em`, color `#6B7280`).
-   - Quick Action Bar: A discreet floating city-switch pill nestled directly under the subtitle (`"Exploring Pune — 14 gatherings this weekend ▾"`).
+- Use real photographs of people and gathering environments wherever possible. Avoid generic stock photos that look staged.
+- Give each image a meaningful `alt` description.
+- Avoid putting essential event details only inside an image or decorative caption.
+- Keep photographs visually varied: chai, games, music, conversations, parks, and intimate indoor settings.
+- Vary aspect ratios slightly, but keep the Polaroid framing consistent enough to form a family.
+- Use 3–6 Polaroids in a section. Do not fill every available space with photos.
 
-2. **The Floating Photo Scatter Array**:
-   - 9 to 11 curated photo cards positioned at precise viewport percentage coordinates (`left`, `top`), with varying sizes and aspect ratios.
-   - Zero bulky card containers; clean photograph cuts with crisp edges and soft elevation (`box-shadow: 0 12px 30px -8px rgba(0,0,0,0.1)`).
-   - Real local images from `public/images/`:
-     - Card 1 (Top Left, 8% L, 12% T): Cutting Chai in clay cups (`pune-chai.webp`, ratio 4:5, with caption `— KULLAD CHAI`).
-     - Card 2 (Upper Left, 24% L, 20% T): Carrom night in Mumbai (`pune-carrom.webp`, ratio 1:1, caption `— BOARD & STRIKER`).
-     - Card 3 (Far Left, 4% L, 55% T): Park garden stroll in Bengaluru (`park.webp`, ratio 3:4, caption `— SUNRISE TRAIL`).
-     - Card 4 (Top Center, 54% L, 10% T): Vinyl record turntable (`vinyl.webp`, ratio 4:5, caption `— 33 RPM SESSIONS`).
-     - Card 5 (Top Right, 82% L, 8% T): Evening rooftop guitar gathering (`pune-music.webp`, ratio 16:9).
-     - Card 6 (Mid Right, 88% L, 42% T): Casual chess game in cafe (`pune-chess.webp`, ratio 3:4, caption `— CHESS ON DECK`).
-     - Card 7 (Bottom Mid-Left, 38% L, 78% T): Cozy board games table (`board-games.webp`, ratio 4:3, caption `— CATAN & CHAI`).
-     - Card 8 (Bottom Center, 60% L, 82% T): Weekend badminton meet (`pune-badminton.webp`, ratio 1:1).
-     - Card 9 (Bottom Right, 78% L, 68% T): Silent coding & study session (`pune-coding.webp`, ratio 3:4, caption `— CO-WORKING SATURDAYS`).
+### 3.3 Purple connection strings and pinheads
 
-3. **Minimalist Editorial Hyphen Annotations**:
-   - Small typography placed beneath select cards:
-     ```html
-     <div class="card-caption">
-       <span class="em-dash">—</span> BUTTERFLY
-     </div>
-     ```
-   - Font: `9px - 10px`, all-caps, tracking `0.18em`, ink gray `#71717A`.
+The connecting string is the key visual metaphor: different people and experiences are connected through small gatherings.
 
-4. **Floating Dynamics & Micro-Interactions**:
-   - **Continuous Gentle Drift**: Subtle CSS floating animation (`translateY(0px)` to `translateY(-12px)`) with staggered `animation-delay` (0s, 0.8s, 1.4s, 2.1s) and alternating durations (6s to 9s).
-   - **Mouse Parallax**: Gentle 3D gyro/mouse-move shift using CSS custom properties (`--mouse-x`, `--mouse-y`) to provide layered depth between central typography and outer images.
-   - **Interactive Hover & Click**: Hovering a card lifts it slightly (`translateY(-6px) scale(1.03)`), highlights the caption, and clicking jumps directly to that gathering or category filter.
+- Use a thin violet line, roughly `1.5px–2px` on desktop.
+- The path should be gently curved, never a rigid straight connector between every item.
+- Use SVG paths positioned behind the Polaroid cards and above the background.
+- Place glossy purple pinheads at selected connection points.
+- A pinhead may have a subtle radial highlight and a tiny shadow to create a push-pin appearance.
+- Strings should not cross the main headline, body copy, or interactive controls.
+- The number of strings should be lower than the number of cards. It is not necessary for every photo to connect to every other photo.
+- On smaller screens, reduce the number of connections or hide them if they interfere with reading.
 
-5. **Responsive Fallback (Tablet & Mobile)**:
-   - On screens `< 900px`, the floating scatter gracefully collapses into an editorial horizontal carousel with edge fade, with the monumental title centered cleanly above it.
+Suggested visual tokens:
+
+```css
+--string-color: #8B3DDE;
+--string-width: 1.7px;
+--pin-size: 13px;
+```
+
+### 3.4 Hand-drawn doodles and annotations
+
+The design may use the following small decorative elements:
+
+- Five-point stars and tiny sparkles.
+- Small hearts.
+- Curved arrows and hand-drawn underlines.
+- Simple smiley faces.
+- Tiny globe, paper plane, music note, game piece, or leaf sketches.
+- A looping scribble or hand-drawn circle.
+- Handwritten phrases near photographs.
+- Torn newspaper fragments, graph paper scraps, and muted green washi tape.
+
+Guidelines:
+
+- Use black / dark brown line art for most doodles.
+- Purple should remain reserved for strings, pins, and the brand accent.
+- Use sage or paper scraps as occasional colour interruptions.
+- Each doodle should relate to the surrounding photo or section. Avoid random decorative clutter.
+- Handwritten phrases should be short, conversational, and slightly imperfect.
+- Do not use doodles as navigation icons, form labels, or substitutes for accessible UI controls.
+- On dense pages, decorative doodles should be reduced or omitted.
+
+Example annotation copy:
+
+- `call 911, but not for me.`
+- `already smells like chai & conversations`
+- `good people, better conversations, great stories`
+- `new places, same vibe`
+- `different games, same people`
+- `same city, different stories`
+
+These are examples, not mandatory repeated copy. Do not reuse the same annotation on every page.
+
+### 3.5 Tape and paper scraps
+
+Use washi tape and paper scraps to make the visual feel physically assembled.
+
+- Tape should be muted sage, translucent cream, or faded lavender.
+- Tape may overlap a Polaroid corner or hold a note in place.
+- Torn paper may use newspaper text, graph paper, or plain paper.
+- Keep scraps near edges and corners. They should never obstruct the central content.
+- Limit decorative scraps to one or two prominent pieces in a single viewport.
+
+### 3.6 Decorative element inventory
+
+Create reusable assets or CSS/SVG components rather than drawing every decoration inline.
+
+Suggested components:
+
+- `DoodleStar`
+- `DoodleHeart`
+- `DoodleArrow`
+- `DoodleScribble`
+- `DoodleGlobe`
+- `DoodlePaperPlane`
+- `WashiTape`
+- `TornPaperScrap`
+- `PurplePin`
+- `ConnectionString`
+- `HandwrittenNote`
+- `PolaroidCard`
+
+Decorative components should be `aria-hidden="true"` unless the element conveys meaningful content. Decorative SVGs should not capture pointer events.
 
 ---
 
-## 4. Footer Section: The Horizon Crowd Parade
+## 4. Global Layout and Navigation
 
-### 4.1 Inspiration & Layout Structure
-Inspired by Pinterest Pin `596375175638595665` (Pieter Bruegel "Once in a Lifetime" exhibition poster):
-- A monumental architectural statement across the footer.
-- A distinctive horizontal bottom panorama of diverse community members, friends, and creators standing and sitting shoulder-to-shoulder along the baseline.
-- Crisp museum-grade metadata, links, and system actions arranged symmetrically on pure white.
+### 4.1 Page frame
 
-```
-+---------------------------------------------------------------------------------------+
-|  mehfil✳                     Pune · Mumbai · Bengaluru · Delhi · Hyderabad            |
-|  -----------------------------------------------------------------------------------  |
-|                                                                                       |
-|                     ONCE IN A LIFETIME,                                               |
-|                       EVERY WEEKEND.                                                  |
-|                                                                                       |
-|  [About Mehfil]            [Safety Boundaries]             [Demo Actions]             |
-|  Small curated circles     Alcohol-free environments       Reset browser demo state   |
-|  Neighbourhood hosts       Dual-blind guest reviews        Switch host / guest mode   |
-|  Photo credits archive     Address revealed on day-of      Local storage data policy  |
-|                                                                                       |
-|  ===================================================================================  |
-|  _/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_/\_  |
-|  (Horizontal silhouette montage of gathering attendees chatting, chai in hand)        |
-+---------------------------------------------------------------------------------------+
-```
+- Use a warm paper canvas for the overall site background.
+- Main content should sit within a consistent responsive max-width, approximately `1440px` for wide desktop layouts.
+- Use generous whitespace, particularly around large headings and section transitions.
+- Keep most functional content aligned to a clear layout grid even when decorative assets are scattered around it.
+- Avoid full-bleed decorative graphics behind dense forms or tables.
 
-### 4.2 Anatomy of the Footer Section
+Suggested container:
 
-1. **Top Coordinate Bar**:
-   - Left: Wordmark `mehfil` with the floral asterisk `✳`.
-   - Right: Clean typographic list of active gathering hubs: `Pune · Mumbai · Bengaluru · Delhi · Hyderabad · Kolkata · Chennai`.
-   - Styled with a fine hairline divider (`1px solid var(--border-hairline)`).
+```css
+.page-container {
+  width: min(100% - 48px, 1360px);
+  margin-inline: auto;
+}
 
-2. **Monumental Statement Headline**:
-   - Text:
-     ```html
-     <div class="footer-hero-headline">
-       Once in a Lifetime,<br />Every Weekend.
-     </div>
-     ```
-   - Font: Monumental high-contrast serif (`clamp(40px, 6.5vw, 92px)`), centered, letter spacing `-0.03em`.
-
-3. **Museum-Grade Information Architecture (3-Column Layout)**:
-   - **Column 1 — The Philosophy**: Explanation of intimate gathering culture (4-12 people per session, meaningful dialogue, no alcohol, no commercial promotions).
-   - **Column 2 — Safety & Transparency**: Clear explanation of day-of address reveals, host screening, and verifiable QR tickets. Link to `PHOTO_CREDITS.md` with full Wikimedia / Pexels attribution.
-   - **Column 3 — Local Prototype Controls**: Direct controls for demo testers:
-     - Reset demo data button (`localStorage.clear()`).
-     - Demo clock slider indicator (`"Current time: Nov 5, 2026"`).
-     - Switch between Mira (Host) and Guest profile.
-
-4. **The Bottom Horizon Line (Crowd Silhouette)**:
-   - An illustrated vector or photographic cut-out panoramic strip anchored to the very bottom of the footer (`bottom: 0`).
-   - Depicts stylized silhouettes of people sitting on benches, drinking chai, playing carrom, talking in pairs, and greeting each other.
-   - Rendered in rich charcoal ink (`#1A1A1A`) or warm duotone against the pure white background, giving an unmistakable identity to the website footer.
-
----
-
-## 5. Rest of the Website: The Tactile Playground
-
-### 5.1 Inspiration & Layout Structure
-Inspired by Pinterest Pin `675188169180449251` (Flowery Creative Coding Playground):
-- Crisp white canvas with a delicate dot-matrix background pattern.
-- Retro floating OS-style window cards with `-` and `×` window action controls.
-- Organic hand-drawn "wobbly pebble" badges with playful typography.
-- Scattered floral blooms (`✳`) and tactile micro-interactions.
-
-### 5.2 Key System Components
-
-#### 5.2.1 The Retro Window Card ("The Mehfil Note")
-Used across the site for special callouts: Host Welcome Notes, House Guidelines, Entry Passes, Address Revealer, and Scanner Viewfinder.
-
-```
-+--------------------------------------------------------+
-|                                                  —  ×  |
-|                                                        |
-|   "Gatherings should feel like finding a warm room     |
-|    full of friends you haven't met yet. Leave your     |
-|    ego at the door, grab a chai, and roll the dice."   |
-|                                                        |
-|                         — Mira, Host in Kothrud, Pune  |
-+--------------------------------------------------------+
-```
-
-- **Visual Specifications**:
-  - Background: `#FFFFFF` (Pure White).
-  - Border: `1.5px solid #111111` (Clean ink outline).
-  - Border Radius: `16px`.
-  - Drop Shadow: `5px 5px 0px rgba(17, 17, 17, 0.08)` (Tactile neo-brutalist offset shadow).
-  - Window Header: Top right holds two distinct retro buttons:
-    - Minimize `-` (toggles collapsible content).
-    - Close `×` (dismisses note or returns to feed).
-  - Body Content: Italicized editorial serif font (`'Instrument Serif', Georgia`), centered, with generous padding (`32px 24px`).
-
-#### 5.2.2 Organic Wobbly Pebble Badges
-Used for status indicators, category tags, and gathering attributes.
-
-- **Shapes & Aesthetics**: Non-geometric, hand-curved organic contours instead of generic rectangular pills.
-- **CSS Formula**:
-  ```css
-  .pebble-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; /* Organic hand-drawn contour */
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+@media (max-width: 640px) {
+  .page-container {
+    width: min(100% - 32px, 100%);
   }
-  .pebble-badge:hover {
-    transform: rotate(-1.5deg) scale(1.05);
+}
+```
+
+### 4.2 Navigation header
+
+The header should feel like a small editorial masthead, not a large app dashboard bar.
+
+Desktop:
+
+- Wordmark on the left.
+- Main links in the centre or right: `Discover`, `My Gatherings`, and `Profile`.
+- City selector / location context visible without dominating the header.
+- Optional host action as a compact outlined or purple-accented action.
+- Thin hairline divider or a small hand-drawn underline.
+
+Mobile:
+
+- Wordmark and a compact menu control.
+- City context may move into the Discover header.
+- Keep the most important action visible.
+- Do not force the full desktop navigation into a cramped row.
+
+Visual style:
+
+- Background: transparent or paper-light.
+- Height: approximately `68px–84px` on desktop.
+- Wordmark: Instrument Serif, with small purple mark.
+- Links: simple sans-serif, medium weight.
+- Active link: dark ink with a small purple underline, dot, or asterisk.
+- Avoid heavy pill navigation and thick borders.
+
+### 4.3 Section transitions
+
+Use a mix of whitespace and small editorial separators:
+
+- Thin hand-drawn line or ink divider.
+- Small purple asterisk between section labels.
+- Occasional short handwritten annotation.
+- A torn-paper strip only at selected transitions.
+
+Do not put a decorative separator between every card or every small block.
+
+---
+
+## 5. Hero Section — The Mehfil Moodboard
+
+The hero is the clearest expression of the new design system. It should look like a moodboard that has been assembled over time, with photographs, notes, and threads loosely arranged around the main message.
+
+### 5.1 Hero content
+
+Primary headline:
+
+```text
+Find Gatherings
+Wherever You Are
+```
+
+Supporting line:
+
+```text
+& GATHER IN GOOD COMPANY
+```
+
+Primary discovery control:
+
+```text
+✳  Small circles across India   ↓
+```
+
+The exact label may adapt to the existing city or discovery state, but the hero should remain short and editorial.
+
+### 5.2 Desktop composition
+
+Use a wide composition that fills most of the initial viewport below the header.
+
+- Central headline is the anchor and should occupy approximately 40–50% of the available visual attention.
+- Supporting line sits immediately below the headline.
+- Primary discovery control sits below the supporting line.
+- Place approximately 4–6 Polaroid cards around the central lockup.
+- Use intentionally irregular placement: top-left, upper-right, mid-left, lower-centre, lower-right, or similar variations.
+- Do not create a symmetrical two-column photo layout.
+- Avoid placing every photo on the same horizontal baseline.
+- Vary card dimensions and rotation slightly.
+- Leave open space around the headline so the central message remains readable.
+- Use loose curved strings to connect a subset of the Polaroids.
+- Place pins at meaningful connection points, usually near the edge of a card or a string junction.
+- Distribute notes and doodles across empty areas, not directly over important content.
+- The MEHFIL wordmark may sit near the lower-left edge of the hero as a small signature.
+
+### 5.3 Composition rules: randomised but art-directed
+
+The images should look randomly placed, but the layout must be controlled enough to work at different viewport sizes.
+
+Use one of these approaches:
+
+1. **Preferred:** define a set of hand-authored desktop layouts with varied positions and rotations, then select a layout based on viewport width or a stable seed.
+2. Use CSS custom properties for each card's `left`, `top`, `width`, `rotation`, and `z-index`.
+3. If positions are generated dynamically, use a deterministic seed so cards do not jump around on every React render.
+4. Recalculate or switch to a responsive layout only when the viewport breakpoint changes.
+5. Keep photo cards within the hero bounds and avoid accidental overlap with the headline, CTA, header, or page edges.
+
+Do not use unconstrained `Math.random()` during component render. Do not make the hero layout shift unpredictably after hydration.
+
+Example position data:
+
+```ts
+const heroLayouts = {
+  wide: [
+    { id: "chai", x: 12, y: 12, width: 190, rotate: -4, layer: 3 },
+    { id: "music", x: 76, y: 15, width: 190, rotate: 4, layer: 3 },
+    { id: "carrom", x: 7, y: 56, width: 205, rotate: -6, layer: 4 },
+    { id: "catan", x: 42, y: 70, width: 185, rotate: 5, layer: 5 },
+    { id: "chess", x: 75, y: 59, width: 205, rotate: 3, layer: 4 },
+  ],
+};
+```
+
+The values above are only a starting point. Tune positions against the actual hero container and image crops. Use percentage coordinates relative to the hero, not the browser window.
+
+### 5.4 Photo selection and caption style
+
+Recommended moodboard subjects:
+
+- Kullad chai / cutting chai by a window or outdoors.
+- Rooftop guitar or acoustic music.
+- Carrom board and hands in motion.
+- Catan or another board game around a table.
+- Chess in a casual cafe or community setting.
+- People having a conversation, reading, sketching, or walking.
+
+Example captions:
+
+- `SEPTEMBER 17TH` / `— KULLAD CHAI`
+- `SEPTEMBER 18TH` / `— ROOFTOP STRUMS`
+- `SEPTEMBER 19TH` / `— BOARD & STRIKER`
+- `SEPTEMBER 19TH` / `— CATAN & CHAI`
+- `SEPTEMBER 20TH` / `— ENDGAME TACTICS`
+
+Use real event dates where available. If the hero uses editorial sample content, make sure the dates and captions are clearly illustrative rather than misleading live event data.
+
+### 5.5 Hero background decorations
+
+Add a small selection of the following:
+
+- A hand-drawn heart near the upper-right.
+- A curved arrow or scribble near a photo.
+- A small star beside the headline.
+- A torn graph-paper corner near the lower edge.
+- Sage washi tape holding one photo corner.
+- A handwritten note such as `already smells like chai & conversations`.
+- A small globe or paper-plane doodle to suggest local connections across cities.
+
+Do not use every decorative asset at once. The hero should look collected, not crowded.
+
+### 5.6 Hero motion
+
+- Polaroids may drift vertically by only `3px–7px` over a slow `7s–11s` loop.
+- Use different animation delays so the cards do not move together.
+- Keep string and pin animations static or nearly static.
+- Hovering a card may raise it by `3px–5px` and increase its shadow slightly.
+- Avoid strong perspective transforms, fast rotation, or continuous large movement.
+- If a card is clickable, its focus and hover states must be obvious.
+- Disable nonessential movement under `prefers-reduced-motion: reduce`.
+
+### 5.7 Hero tablet and mobile behaviour
+
+Do not attempt to squeeze the full desktop moodboard into a small screen.
+
+Tablet:
+
+- Keep the hero title central and large, but reduce it to fit naturally.
+- Use 3–4 cards with lower visual overlap.
+- Hide secondary doodles and reduce string complexity.
+- Cards may form a loose diagonal around the headline.
+
+Mobile:
+
+- Use a compact masthead followed by the headline, subtitle, and discovery control.
+- Display 2–3 smaller Polaroids in a loose horizontal / diagonal collage below or around the headline, only when they do not obstruct reading.
+- An editorial horizontal photo strip is acceptable on narrow screens, but it should retain the Polaroid frame and varied tilt.
+- Keep the main CTA fully visible and comfortably tappable.
+- Hide most connecting strings, pinheads, paper scraps, and small doodles.
+- Do not position content using desktop-only absolute coordinates on mobile.
+- Avoid horizontal page overflow.
+
+---
+
+## 6. Discover View (`#discover`)
+
+The Discover view should feel like browsing a curated wall of upcoming gatherings. It is the main product interface, so clarity and scannability take priority over decoration.
+
+### 6.1 Top area
+
+- Use the global editorial masthead.
+- Show a small location context, for example `PUNE, INDIA` or `GATHERINGS NEAR YOU`.
+- Include the hero moodboard as the first major visual section.
+- Below the hero, introduce the feed with a section heading such as `Find your kind of gathering` in Instrument Serif.
+- A short sans-serif description may explain what the user can discover.
+
+### 6.2 Search and filters
+
+The filter area should look like a neat strip of paper labels, not a collection of oversized colourful chips.
+
+Controls to preserve:
+
+- Category tabs: `All Gatherings`, `Board Games`, `Music`, `Outdoors`, `Study & Coding`, `Sports`, `Chess`.
+- Search input with the existing `/` keyboard shortcut.
+- City and neighbourhood selectors.
+- Any existing radius or nearby-location controls.
+
+Styling:
+
+- Active category: dark ink text with a purple underline / small purple asterisk.
+- Inactive category: muted ink with a subtle hover state.
+- Search: warm-white surface, thin warm-grey border, clear focus ring.
+- Dropdown: paper-white panel with a soft shadow and clear selected state.
+- Avoid giving each category a different bright colour.
+- On mobile, allow the category ribbon to scroll horizontally without shrinking labels.
+
+### 6.3 Gathering cards
+
+Gathering cards should continue the paper-and-photo language without copying the hero's large scattered composition.
+
+Recommended card design:
+
+- Photo at the top, usually `4:3` or `3:2`.
+- Optional Polaroid-like white frame for selected featured cards; ordinary cards should use a simpler photo frame.
+- Small category or status label near the image edge.
+- Event title in Instrument Serif, approximately `24px–30px`.
+- Date, time, neighbourhood, and price in clean sans-serif metadata.
+- Short description, where present.
+- Host avatar and verification indicator.
+- Availability / attendee information.
+- Primary `View gathering` or `Join` action.
+
+Use a masonry-like or editorial staggered layout on desktop only if cards remain easy to scan. A clean 3-column grid is also acceptable. Do not force irregular heights that make comparison difficult.
+
+### 6.4 Featured gathering treatment
+
+A featured gathering may be called out using:
+
+- A slightly larger photo.
+- A small piece of sage tape.
+- A short handwritten annotation.
+- A gentle angle or offset from the main grid.
+
+Only one featured card should receive this treatment in a given viewport. Keep all event data and actions in the normal layout.
+
+### 6.5 Empty and loading states
+
+Empty state:
+
+- Use a small line-art doodle or a simple Polaroid illustration.
+- Heading in serif, such as `Nothing on the board just yet`.
+- Body in plain sans-serif with a helpful next step.
+- Keep the action clear: change filters, explore another neighbourhood, or host a gathering.
+
+Loading state:
+
+- Use quiet paper-coloured skeletons.
+- Avoid aggressive shimmer effects.
+- Retain the layout dimensions to prevent content jumps.
+
+---
+
+## 7. Gathering Detail View (`#event/<id>`)
+
+This page should feel like opening the full page of a gathering scrapbook entry. Use a clear editorial hierarchy, with one or two decorative details around the edges.
+
+### 7.1 Page layout
+
+- Breadcrumb or back link at the top.
+- Large event title in Instrument Serif.
+- Hero photograph or small photo gallery.
+- Date, time, city, neighbourhood, group size, and cost in a compact metadata row or stacked information block.
+- Host identity and verification.
+- Gathering description / story.
+- What to expect and what to bring.
+- House rules and safety details.
+- Eligibility requirements and RSVP action.
+
+### 7.2 Media treatment
+
+- Use one large photograph with a clean paper frame.
+- Multiple images may appear as a small uneven film strip or two-photo collage.
+- Do not put key logistics over the photograph.
+- Image rotations may be used for secondary photos, not the main detail image.
+
+### 7.3 Event metadata
+
+Use small structured blocks rather than decorative floating chips for essential information.
+
+Recommended presentation:
+
+- `WHEN` — date and time.
+- `WHERE` — city and neighbourhood; do not reveal the secret address early.
+- `GROUP` — capacity / group size.
+- `CONTRIBUTION` — free or entry fee.
+
+Labels may use uppercase tracking. Values should be dark, readable, and unambiguous.
+
+### 7.4 Host profile
+
+- Host portrait in a circular or softly rounded image frame.
+- Name in a readable serif or sans-serif, not handwritten.
+- Verification state shown with a restrained badge.
+- Short bio and host history.
+- Reviews / reputation shown only if supported by existing data.
+
+### 7.5 House rules and safety note
+
+Replace the fake operating-system window as the default style with a **Pinned Mehfil Note**:
+
+- Warm-white paper surface.
+- Thin border and soft paper shadow.
+- Small tape detail or a pin in one corner.
+- Header such as `A NOTE BEFORE YOU JOIN`.
+- Clear bullet points in sans-serif.
+- Small serif or handwritten quote only as an optional intro.
+
+The safety text itself must stay direct and literal. Do not make safety requirements look like optional decoration.
+
+Preserve the existing rules:
+
+- Alcohol-free gathering.
+- Respect privacy and boundaries.
+- No unsolicited commercial pitching.
+- Exact address revealed only to approved guests on the gathering day, according to the existing time-gate behaviour.
+
+### 7.6 RSVP area
+
+- Use a visually distinct but restrained action panel.
+- Make `Join`, `Request to Join`, or the existing action the most prominent button.
+- State the join mode and any eligibility requirements before the user commits.
+- Show validation messages inline.
+- Do not use handwritten labels for form fields.
+
+---
+
+## 8. Private Gathering Room (`#room/<id>`)
+
+The private room should feel intimate and personal, like a shared note pinned to a community board. The layout should be much calmer than the hero.
+
+### 8.1 Room header
+
+- Gathering title in Instrument Serif.
+- Date / time and neighbourhood in sans-serif metadata.
+- Compact list of approved participants, where already supported.
+- A clear back-to-gathering action.
+
+### 8.2 Secret address vault
+
+Before the address unlocks:
+
+- Present a locked paper note with a small lock illustration or hand-drawn doodle.
+- Explain the exact unlock time and the current state.
+- Keep the address hidden in the UI and preserve the existing time-gate logic.
+
+After the address unlocks:
+
+- Reveal the address in a readable paper panel.
+- Provide a clear copy action.
+- Show landmark and parking notes when present.
+- Do not obscure the address with decorative writing or textures.
+
+### 8.3 Group conversation
+
+- Message stream on a warm paper canvas.
+- Messages displayed as clean, lightly bordered surfaces.
+- Distinguish host messages with a small host mark or label.
+- Use simple timestamps and clear sender names.
+- Avoid chat bubbles that are overly rounded or brightly coloured.
+- Keep the message composer functional and visually obvious.
+
+### 8.4 Entry pass shortcut
+
+Use a compact purple-accented action such as `Open your entry pass →`. It may sit in a sticky bottom action area on mobile, as long as it does not cover the chat composer.
+
+---
+
+## 9. Digital Entry Pass (`#pass/<id>`)
+
+The entry pass should feel like a printed admission ticket tucked into a scrapbook. Its visual character can be more tactile than the rest of the interface, but the QR code must remain perfectly clear.
+
+### 9.1 Ticket layout
+
+- Warm-white ticket surface on the paper background.
+- Gathering title in Instrument Serif.
+- Date, time, guest name, and venue landmark in structured rows.
+- Dashed or perforated tear-off separator.
+- High-contrast QR code in a clean white zone.
+- Unique manual entry code.
+- Current pass status.
+
+### 9.2 Visual details
+
+- Tiny purple pin / asterisk mark.
+- Small event category label.
+- Optional subtle paper grain.
+- A restrained stamp-like status indicator.
+- Avoid placing doodles, textures, or shadows across the QR code.
+
+### 9.3 Ticket states
+
+Preserve existing states and wording, such as:
+
+- `VALID ENTRY`
+- `ALREADY CHECKED IN`
+- `REVOKED`
+
+Use colour and text together. Never rely on colour alone to communicate pass status.
+
+### 9.4 Print behaviour
+
+- Add a print stylesheet that removes background textures and decorative doodles.
+- Ensure the QR code, entry code, event details, and status remain high contrast.
+- Hide navigation and unrelated page controls when printing.
+
+---
+
+## 10. Host Door Scanner (`#scanner/<id>`)
+
+This is a functional tool, so clarity and speed are more important than the scrapbook aesthetic.
+
+### 10.1 Scanner layout
+
+- Use a clean, high-contrast paper panel.
+- Put the camera preview in a large unobstructed area.
+- Use simple corner brackets around the scan region.
+- Keep the event name and camera state visible.
+- Place manual code entry beneath the camera preview.
+
+### 10.2 Feedback states
+
+Successful scan:
+
+- Clear success icon and `Entry verified` message.
+- Guest name and pass details.
+- Short green success accent.
+
+Rejected / duplicate scan:
+
+- Clear warning or error icon.
+- Plain explanation of the failure.
+- Do not rely only on red / green colour.
+
+Camera unavailable:
+
+- Explain the issue and show the manual fallback.
+
+### 10.3 Visual restrictions
+
+- Do not place animated strings or doodles over the camera preview.
+- Do not use decorative rotations on the scanner panel.
+- Preserve accessible contrast and large tap targets.
+
+---
+
+## 11. Dual-Blind Feedback (`#reviews/<id>`)
+
+The review flow should be thoughtful, private, and calm.
+
+### 11.1 Review form
+
+- Use a compact editorial heading.
+- Show the gathering name and date as context.
+- Present qualitative prompts as simple selectable tags.
+- Include the written prompt: `What made this gathering special?`
+- Use clear helper text about the dual-blind review process.
+- Make the submit action prominent and unambiguous.
+
+Example qualitative prompts:
+
+- `Warm & Welcoming`
+- `Great Conversations`
+- `Respectful & Prompt`
+
+### 11.2 Locked review state
+
+Explain that the other party's feedback is hidden until both sides have submitted. Use a small locked note or folded-paper illustration, not a large decorative lock animation.
+
+### 11.3 Unlocked review state
+
+- Display the feedback in a lightly framed quote card.
+- Use Instrument Serif Italic for a short quote, if appropriate.
+- Keep reviewer metadata and rating readable in sans-serif.
+- Preserve the simultaneous-unlock rule.
+
+---
+
+## 12. Host Studio and Gathering Creator (`#dashboard`, `#create`)
+
+The host experience should use the same paper materials and editorial typography but should remain practical and information-dense enough for managing events.
+
+### 12.1 Host Studio dashboard
+
+- Page heading in Instrument Serif, for example `Your gatherings`.
+- A short status summary near the top.
+- Active gatherings shown as clean paper cards or compact rows.
+- Pending guest requests clearly separated from approved attendees.
+- Approve / decline controls displayed as conventional buttons.
+- Capacity indicators should be simple bars or rings with accessible text values.
+- Use small hand-drawn annotations only for occasional empty states or section introductions.
+
+### 12.2 Gathering creation wizard
+
+Preserve the existing creation flow and fields:
+
+1. Concept and title.
+2. Date, time, and capacity.
+3. Location: city, neighbourhood, secret address, and landmark.
+4. Photo selection / upload.
+5. Join mode: open RSVP or host review required.
+
+Visual treatment:
+
+- One clear step at a time.
+- A small progress indicator inspired by a stitched line or paper tabs.
+- Warm-white input surfaces.
+- Clear field labels and concise helper text.
+- Validation states immediately beside the relevant field.
+- A photo preview can use a Polaroid frame.
+- Keep the form itself aligned and consistent; do not scatter inputs across the page.
+- On mobile, actions should remain reachable without excessive scrolling.
+
+### 12.3 Demo controls
+
+If demo account controls are part of the current application:
+
+- Keep them discreet and separate from the primary product experience.
+- Use a small labelled paper tab or expandable utility panel.
+- Do not let demo controls compete visually with the host dashboard.
+- Preserve existing reset, clock, and role-switch behaviours.
+
+---
+
+## 13. Account and Profile (`#account`)
+
+Profile pages should feel personal, similar to a small biography page in a journal.
+
+- Profile portrait in a clean photo frame.
+- Name and short bio in clear hierarchy.
+- City / neighbourhood context as metadata.
+- Host and guest activity sections.
+- Reputation and reviews only where supported by existing data.
+- Edit controls should be conventional and accessible.
+- Optional small handwritten annotation may be used in an empty state, not beside every field.
+
+Avoid making user-generated profile information look like an ornamental poster. The person's information must remain easy to read and edit.
+
+---
+
+## 14. Footer — A Community Scrapbook Closing
+
+The footer should feel like the final page of the Mehfil scrapbook: a memorable closing statement, a sense of community, and practical links.
+
+### 14.1 Overall structure
+
+- Warm paper canvas continues through the footer.
+- Wordmark and a small city list appear near the top.
+- Large editorial closing statement.
+- A short product philosophy / about line.
+- Three organised information groups for product, safety, and account / demo links.
+- A bottom illustration or cut-paper panorama of people gathering.
+
+Suggested closing statement:
+
+```text
+Once in a Lifetime,
+Every Weekend.
+```
+
+### 14.2 Community panorama
+
+Retain the idea of a human horizon, but reinterpret it in the scrapbook language.
+
+- Use a cut-paper illustration, hand-drawn silhouette strip, or carefully composed duotone image.
+- Include a few recognisable gathering moments: people sitting together, sharing chai, playing a board game, talking, or greeting one another.
+- Anchor the strip along the bottom edge.
+- Use charcoal, deep brown, or a restrained warm duotone.
+- It should feel like a drawn or printed strip pasted onto paper, not a generic stock-photo footer banner.
+
+### 14.3 Footer information
+
+Organise the footer into clear groups:
+
+- **About Mehfil:** what it is, how gatherings work, and how to host.
+- **Safety:** alcohol-free principles, privacy, address reveal, entry verification, and review process.
+- **Your account:** Discover, My Gatherings, Profile, and other existing destinations.
+- **Demo / prototype controls:** retain only where relevant and clearly label them.
+
+Keep footer links readable and sufficiently spaced. Avoid tiny museum-style credits if they compromise usability.
+
+---
+
+## 15. Components and Reusable UI Patterns
+
+### 15.1 Buttons
+
+Primary button:
+
+- Purple background or dark ink background.
+- White text.
+- Medium / semibold sans-serif label.
+- Rounded capsule or soft radius.
+- Clear hover, focus, active, and disabled states.
+
+Secondary button:
+
+- Transparent or warm-white background.
+- Thin ink / warm-grey border.
+- Dark text.
+- Purple detail on hover or focus.
+
+Text action:
+
+- No heavy container.
+- Underline, arrow, or small purple mark to indicate interactivity.
+
+Buttons must not be styled as decorative labels. Every button should have a clear action and adequate touch target.
+
+### 15.2 Inputs and selects
+
+- Warm-white surface.
+- 1px warm-grey border.
+- Dark ink text.
+- Muted placeholder.
+- Clear focus outline using purple.
+- Labels above fields, not inside as the only identifier.
+- Error text directly below the relevant field.
+- Avoid paper textures inside the text-entry area.
+
+### 15.3 Badges and tags
+
+Use compact tags with a limited set of styles:
+
+- **Neutral:** paper-grey background, dark text.
+- **Selected:** pale lavender background, purple border / text.
+- **Success:** pale sage background, dark green text.
+- **Warning:** pale warm background, brown text.
+- **Error:** pale muted red background, dark red text.
+
+Organic or hand-cut shapes may be used on decorative category tags, but critical states should use conventional shapes and readable text.
+
+### 15.4 Paper note panel
+
+Use for house rules, host messages, safety reminders, address notices, and selected callouts.
+
+```css
+.paper-note {
+  position: relative;
+  padding: 24px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-card);
+}
+
+.paper-note__eyebrow {
+  font: 650 10px/1.3 Inter, sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+```
+
+Optional decoration: one small piece of tape or one pin. Do not add fake minimize / close controls unless the panel is genuinely dismissible or collapsible.
+
+### 15.5 Modal and dialog
+
+- Use a warm-white panel with a soft shadow.
+- Keep the background dimming neutral and restrained.
+- Use a clear title and close control.
+- Use normal form and action layouts.
+- Decorative scraps may appear outside the content edge, but not inside critical controls.
+
+### 15.6 Avatars and host markers
+
+- Use consistent sizes and image crops.
+- A small purple asterisk or label may mark the host.
+- Do not use decorative icons as the only explanation of a role or verification state.
+
+### 15.7 Lists and tables
+
+For dense host information, use clean lists or tables with paper surfaces and hairline dividers. Do not force a collage layout on data-heavy content.
+
+---
+
+## 16. Motion and Micro-Interactions
+
+Motion should feel slow, physical, and low intensity, like paper being gently moved on a table.
+
+| Interaction | Behaviour | Guidance |
+|---|---|---|
+| Polaroid idle | Very subtle vertical float | `3px–7px`, `7s–11s`, staggered |
+| Polaroid hover | Small lift and shadow increase | `translateY(-4px)`, no dramatic scale |
+| Connection string | Usually static | Optional very subtle line reveal on initial load |
+| Pinhead | Tiny highlight / shadow response | No bouncing or pulsing loop |
+| Handwritten doodle | Optional short draw-in on load | Use only for 1–2 details; avoid repeated SVG animations |
+| Button press | Slight downward movement | `translateY(1px–2px)`, fast |
+| Menu / popover | Fade and small translate | `160ms–220ms` |
+| Modal | Gentle fade / scale | `180ms–240ms` |
+| QR reveal | Short paper / ticket reveal | Keep QR immediately scannable after reveal |
+| Scanner feedback | Immediate and clear | No delayed or distracting animation |
+
+### 16.1 Motion principles
+
+- Use ease-out for entering elements and ease-in for dismissing elements.
+- Avoid bouncing, elastic spring effects, and constant parallax across the entire page.
+- Do not animate every photo, doodle, and string at once.
+- Keep interaction feedback under `250ms` where practical.
+- Avoid layout-shifting transitions.
+- Respect `prefers-reduced-motion` and disable nonessential float / parallax effects.
+
+### 16.2 Reduced motion
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  ```
-- **Palette Variants**:
-  - **Sage Pebble** (`bg: #EAF2EB; text: #2E4732; border: 1px solid #D2E4D4`): `"Verified Host"`, `"Host Approved"`.
-  - **Terracotta Pebble** (`bg: #FAEEE9; text: #C85A32; border: 1px solid #F3D7CD`): `"Only 2 spots left"`, `"Request Pending"`.
-  - **Marigold Pebble** (`bg: #FEF8EC; text: #B57512; border: 1px solid #FBE8C4`): `"Instant Join"`, `"Free Entry"`.
-  - **Indigo Pebble** (`bg: #EEF3F9; text: #23395B; border: 1px solid #D5E2F0`): `"Board games"`, `"Vinyl Listening"`.
-
-#### 5.2.3 Whimsical Floral & Starlight Accents
-- The brand symbol `✳` is styled in different sizes as an ornamental blossom.
-- Scattered micro-blooms (geometric 6-petal and 8-petal vector flowers in terracotta, marigold, and cornflower blue) appear sparingly near headings and section dividers, echoing the flower mosaic from the reference image.
+}
+```
 
 ---
 
-## 6. Detailed View-by-View Specifications
+## 17. Responsive Layout Rules
 
-### 6.1 Discover View (`#discover`)
-The heart of Mehfil, where visitors explore gatherings by city and interest:
+### 17.1 Breakpoints
 
-1. **Top Bar & Navigation**:
-   - Header with bold wordmark `mehfil✳`.
-   - Dynamic City Selector with auto-locate button and quick radius switch (`Near you`, `Pune`, `All Indian Cities`).
-   - Primary view switcher: `Discover`, `My Gatherings`, `Profile`.
-2. **Hero Scatter Section**:
-   - The full floating photo gallery detailed in Section 3.
-3. **Filter Ribbon**:
-   - Wobbly pebble category tabs (`All Gatherings`, `Board Games`, `Music`, `Outdoors`, `Study & Coding`, `Sports`, `Chess`).
-   - Clean inline search query input with keyboard shortcut `/`.
-   - Neighbourhood selector dropdown (`Kothrud`, `Koregaon Park`, `Indiranagar`, etc.).
-4. **Gathering Grid (Cards System)**:
-   - Layout: Asymmetric 3-column / 2-column masonry grid on desktop, single column on mobile.
-   - Card Architecture:
-     - Top: Photographic frame with 4:3 or 16:9 crop and subtle border radius (`12px`).
-     - Badge overlay: Organic pebble badge (`"₹150"` or `"Free"`, `"Instant Join"`).
-     - Middle: Date & Time in tracked caps (`"SAT, NOV 8 · 5:00 PM"`), Neighbourhood (`"Kothrud, Pune"`).
-     - Title: Bold serif title (`"Carrom & Chai by Sunset"`).
-     - Bottom: Host thumbnail avatar, spots remaining bar (`"4 / 6 spots filled"`), and a tactile `"Join →"` button.
+Use the project's existing responsive breakpoints where established. If none exist, use these starting points:
 
-### 6.2 Gathering Detail View (`#event/<id>`)
-1. **Hero Media Frame**: Large cinematic photography header with rounded corners and an optional photo gallery carousel.
-2. **Key Metrics Bar**:
-   - 4 organic summary cards: Date/Time, Location/Neighbourhood, Group Size Limit, Cost/Entry Fee.
-3. **Host Card & Reputation**:
-   - Host portrait, bio, verification status, and dual-blind trust score (`"Mira has hosted 12 gatherings · 100% positive reviews"`).
-4. **The Gathering Story**:
-   - Rich editorial description: what to expect, who it's for, what to bring.
-5. **House Guidelines (Retro Window Card)**:
-   - Styled as an OS window with `-` and `×` controls:
-     - 100% Alcohol-free gathering.
-     - Respect privacy: no unsolicited commercial pitching.
-     - Address revealed on gathering morning to confirmed guests.
-6. **Eligibility & RSVP Action**:
-   - Instant Join or Request to Join button.
-   - If conditions apply (e.g. age verification, neighbourhood residency), clean inline input cards prompt the guest.
+```css
+/* Small mobile */
+@media (max-width: 480px) { }
 
-### 6.3 The Private Gathering Room (`#room/<id>`)
-Accessible only to approved guests and the host:
+/* Large mobile / small tablet */
+@media (min-width: 481px) and (max-width: 767px) { }
 
-1. **Secret Address Vault (Retro Window)**:
-   - If before event day: A playful animated countdown lock:
-     *"The exact living room address in Kothrud will unlock here at 8:00 AM on gathering day."*
-   - On event day: Full address revealed with a one-click copy button, landmark directions, and parking notes.
-2. **Live Group Dialogue**:
-   - Intimate message stream between host and guests.
-   - Message bubbles in clean white cards with micro-timestamps and host crown badge.
-3. **Pass Quick-Access Button**:
-   - Floating action button: `"Open Your Entry Pass 🎟️"`.
+/* Tablet / small laptop */
+@media (min-width: 768px) and (max-width: 1023px) { }
 
-### 6.4 Digital Entry Pass (`#pass/<id>`)
-1. **Physical Ticket Aesthetic**:
-   - Shaped like an editorial admission ticket with dashed tear-off perforation line (`border-top: 2px dashed #E2E2E2`).
-   - Top section: Gathering Title, Date, Time, Venue landmark, Guest Name.
-   - Center: High-contrast scannable QR Code generated via `qrcode` with crisp error correction.
-   - Unique 6-character entrance code (`#K7-902`) for manual door check-in.
-   - Live Status Badge: `"VALID ENTRY"`, `"ALREADY CHECKED IN"`, or `"REVOKED"`.
+/* Desktop */
+@media (min-width: 1024px) { }
 
-### 6.5 Host Door Scanner (`#scanner/<id>`)
-1. **Retro OS Window Viewfinder**:
-   - Live camera stream rendered inside the rounded retro window card with corner targeting brackets.
-   - Real-time decoding using `jsQR`.
-2. **Instant Feedback System**:
-   - Audio beep simulation + visual green checkmark flash when a pass is validated.
-   - Rejection alert if pass is re-scanned or unauthorized.
-3. **Manual Fallback Input**:
-   - Clean 6-character code entry input for quick keyboard verification.
+/* Wide desktop */
+@media (min-width: 1440px) { }
+```
 
-### 6.6 Dual-Blind Feedback System (`#reviews/<id>`)
-1. **Simultaneous Unlock Philosophy**:
-   - Neither host nor guest can see the other's rating until both have submitted.
-2. **Review Form**:
-   - 3 qualitative prompt tags: `"Warm & Welcoming"`, `"Great Conversations"`, `"Respectful & Prompt"`.
-   - Written note: *"What made this gathering special?"*
-3. **Unlocked Review Card**:
-   - Presented in an elegant italic serif quote card once both reviews are in.
+### 17.2 General responsive principles
 
-### 6.7 Host Studio & Gathering Creator (`#dashboard` & `#create`)
-1. **Host Studio Dashboard**:
-   - Active gatherings list, pending guest requests with one-click Approve/Decline actions.
-   - Attendee counter with capacity progress rings.
-2. **Gathering Creation Wizard**:
-   - Step 1: Concept & Title (Serif input, category selector).
-   - Step 2: Date, Time & Capacity (4 to 12 participants).
-   - Step 3: Location (City, Neighbourhood, Secret Address, Landmark).
-   - Step 4: Photo Selection (Preset cultural photos or custom upload via `PhotoUpload.tsx`).
-   - Step 5: Join Mode (Open RSVP vs. Host Review Required).
+- Keep readable text sizes; do not shrink the entire interface to preserve a desktop composition.
+- Reduce decorative density as the viewport narrows.
+- Keep form fields and buttons full-width where useful on mobile.
+- Ensure all interactive controls have a practical touch target, ideally at least `44px` tall.
+- Avoid fixed pixel positioning for essential content.
+- Preserve a consistent content gutter.
+- Prevent horizontal overflow from rotated photos, SVG strings, paper scraps, and oversized headings.
+
+### 17.3 Decoration visibility by breakpoint
+
+| Element | Desktop | Tablet | Mobile |
+|---|---|---|---|
+| Hero Polaroids | 4–6 | 3–4 | 2–3 |
+| Purple strings | Several loose paths | Reduced | Usually hidden / minimal |
+| Pinheads | Visible | Selected | Optional |
+| Handwritten notes | Several small notes | 1–2 | 0–1 |
+| Doodles | Sparse | Reduced | Mostly hidden |
+| Tape / torn scraps | 1–2 pieces | 1 piece | Usually hidden |
+| Paper grain | Visible subtly | Visible subtly | Visible subtly |
 
 ---
 
-## 7. Animation, Motion & Micro-Interactions
+## 18. Accessibility and Usability Requirements
 
-| Interaction | Trigger | Animation Physics | Visual Feedback |
-| :--- | :--- | :--- | :--- |
-| **Hero Card Float** | Continuous | `ease-in-out`, 6s–9s loop | Gentle vertical drift (`0px` to `-12px`), out of sync |
-| **Hero Parallax** | Mouse move | `cubic-bezier(0.16, 1, 0.3, 1)` | Foreground cards shift 12px, background 4px |
-| **Pebble Hover** | Cursor hover | `cubic-bezier(0.34, 1.56, 0.64, 1)`, 0.2s | Slight tilt (`-1.5deg`), scale `1.05`, border darken |
-| **Retro Window Close** | Click `×` button | `ease-in`, 0.25s | Scale down `0.95` and fade out |
-| **QR Code Reveal** | Room enter | Spring ease, 0.4s | Unfurls from perforated ticket edge |
-| **Scanner Target Pulse** | Camera active | Pulse ease, 1.8s loop | Green targeting brackets breathe gently |
-| **Button Click** | Active press | `ease-out`, 0.1s | `transform: translateY(2px)`, tactile press feeling |
+The moodboard treatment must never reduce the site's usability.
 
----
-
-## 8. Implementation Blueprint & Codebase Mapping
-
-When ready to apply this design system to the codebase, the following files will be refactored:
-
-1. **`app/globals.css`**:
-   - Update `:root` variables: set `--canvas-bg: #FFFFFF;`, define new dot-matrix background, import Google Fonts (`Instrument Serif` or `Playfair Display`).
-   - Add `.canvas-grid`, `.hero-scatter-container`, `.hero-card-floating`, `.pebble-badge`, `.retro-window`, `.footer-horizon`.
-2. **`app/page.tsx`**:
-   - **Hero Replacement**: Replace existing `.feature-hero` with the new scattered floating gallery layout using `punePhotos` and curated event images.
-   - **Footer Replacement**: Replace default `<footer>` with the architectural monument statement, 3-column information grid, and bottom horizon line.
-   - **Components Styling**: Wrap guidelines, passes, and alerts into the `.retro-window` format.
-   - **Pill Badges**: Update category navigation and event badges with `.pebble-badge` styling.
-3. **`app/CityPicker.tsx`**:
-   - Polish input field with crisp hairline borders, tactile hover states, and clear typography.
-4. **`app/DemoAccount.tsx`**:
-   - House demo toggles in a discreet floating retro widget in the bottom-left corner.
+- Maintain WCAG-conscious contrast for all text and controls.
+- Do not use handwriting for essential instructions, field labels, or status messages.
+- Provide visible keyboard focus styles using a clear purple outline.
+- Ensure all clickable Polaroids and cards can be reached and activated by keyboard.
+- Do not communicate state through colour alone.
+- Give meaningful photographs descriptive alt text.
+- Mark decorative SVGs and doodles as hidden from assistive technology.
+- Keep the document heading hierarchy logical: one page-level `h1`, followed by section headings.
+- Ensure buttons have descriptive accessible names.
+- Do not place text directly over busy photos unless a readable surface is provided.
+- Preserve adequate spacing between overlapping visual elements and controls.
+- Avoid using rotation on text-heavy or interactive components.
+- Make sure the interface remains understandable with images disabled.
 
 ---
 
-## 9. Conclusion & Design Sign-off
+## 19. Asset Direction and Image Treatment
 
-This design system elevates Mehfil from a plain prototype to a distinguished, culturally rich, and visually captivating digital gathering space. By synthesizing the **high-fashion editorial scatter gallery**, the **architectural monument and horizon crowd silhouette**, and the **tactile, whimsical digital playground**—all over a pristine, high-contrast **white canvas**—Mehfil achieves a timeless aesthetic that celebrates warmth, community, and human connection across India.
+### 19.1 Photography
 
+Photos should feel candid, lived-in, and human.
+
+Preferred qualities:
+
+- Natural light, slightly warm colour temperature.
+- Real environments: homes, terraces, cafés, parks, community spaces.
+- Hands, objects, tables, and people in conversation.
+- A mix of wide environmental photographs and closer activity details.
+- Slight grain is acceptable if the image remains clear.
+
+Avoid:
+
+- Overly polished corporate stock photography.
+- Obvious staged handshake / networking images.
+- Excessive AI-looking faces or hands.
+- Images with text baked into them.
+- Repeating the same subject too many times.
+
+### 19.2 Image crops
+
+- Use `object-fit: cover` for Polaroid photography.
+- Keep focal points visible when cropping.
+- Use consistent `object-position` values where the same image appears in multiple components.
+- Use a neutral paper placeholder while an image loads.
+- Reserve image dimensions to avoid layout shift.
+
+### 19.3 Image asset organisation
+
+Keep assets in the project's established public asset structure. Use descriptive filenames, for example:
+
+```text
+public/images/
+  mehfil-chai-gathering.webp
+  mehfil-rooftop-music.webp
+  mehfil-carrom-evening.webp
+  mehfil-board-games.webp
+  mehfil-chess-session.webp
+  mehfil-community-walk.webp
+  mehfil-study-circle.webp
+```
+
+These names are suggestions only. Do not create duplicate assets if suitable images already exist in the codebase.
+
+---
+
+## 20. Technical Implementation Guidance
+
+### 20.1 Preserve the application foundation
+
+- Keep Next.js 16 and React 19.
+- Keep the static export strategy.
+- Keep the existing hash routes and their behaviour.
+- Keep `localStorage` as the current data layer.
+- Keep existing QR generation and scanning functionality.
+- Keep all current safety, host approval, address reveal, and dual-blind review logic.
+- Do not introduce unnecessary component libraries or runtime dependencies solely for decorative effects.
+
+### 20.2 Global stylesheet
+
+Primary work is expected in `app/globals.css` or the project's existing global stylesheet.
+
+Update / add:
+
+- Warm paper colour tokens.
+- Paper grain background.
+- Typography imports / font declarations.
+- Polaroid component styles.
+- Purple string and pin styles.
+- Doodle and paper-scrap styles.
+- Shared button, input, badge, panel, and card styles.
+- Responsive and reduced-motion behaviour.
+
+Remove or replace outdated styles that enforce:
+
+- Strict pure-white page backgrounds.
+- The old 24px dot-matrix background as the dominant canvas.
+- Repeated neo-brutalist offset shadows.
+- Fake retro-window chrome as the default callout style.
+- Excessively colourful pebble badges.
+
+### 20.3 Hero implementation
+
+Likely work in `app/page.tsx` or the existing hero component:
+
+- Replace the current rigid hero photo arrangement with an art-directed moodboard scatter.
+- Use reusable `PolaroidCard`, `ConnectionString`, `PurplePin`, and doodle components.
+- Position string SVGs behind photos and text.
+- Keep the central hero headline and discovery action above the decorative layer.
+- Use a deterministic layout configuration rather than render-time random positions.
+- Provide responsive layouts for desktop, tablet, and mobile.
+- Keep image cards and any hero CTA connected to the existing navigation / category behaviour.
+
+### 20.4 Shared component updates
+
+Refactor shared styles without changing business logic:
+
+- Navigation and city picker.
+- Gathering cards and category filters.
+- Paper note panels.
+- Buttons, badges, forms, and dropdowns.
+- Host profile / avatar components.
+- Entry pass and scanner status panels.
+- Footer.
+
+### 20.5 Existing file references from the current specification
+
+The original specification referenced these project files. Confirm their current existence and component boundaries before editing:
+
+- `app/globals.css`
+- `app/page.tsx`
+- `app/CityPicker.tsx`
+- `app/DemoAccount.tsx`
+- `PhotoUpload.tsx`
+
+Do not assume these are the only relevant files. Inspect the actual repository structure before implementation and follow its existing conventions.
+
+### 20.6 Implementation order
+
+Recommended order:
+
+1. Establish the global paper palette, typography, and texture.
+2. Build the Polaroid, pin, string, doodle, washi tape, and paper-note components.
+3. Rebuild the hero moodboard and verify its desktop / mobile layouts.
+4. Update navigation, search, filters, and gathering cards.
+5. Update the gathering detail, room, pass, and scanner views.
+6. Update review, host dashboard, create wizard, and account views.
+7. Update footer and empty / error / loading states.
+8. Test accessibility, reduced motion, responsive behaviour, and the existing product flows.
+
+---
+
+## 21. Do / Don't Reference
+
+### Do
+
+- Use warm paper as the base canvas.
+- Keep the serif headline bold in scale but elegant in weight.
+- Use asymmetrical photo placement and varied rotations.
+- Connect selected photos using loose purple strings and pinheads.
+- Use handwritten notes and doodles as small moments of personality.
+- Use sage washi tape and occasional torn-paper scraps.
+- Make photos feel candid and human.
+- Keep functional UI aligned, legible, and consistent.
+- Reduce decorative density on mobile and data-heavy views.
+- Use purple consistently as the signature accent.
+
+### Don't
+
+- Do not revert to an all-white SaaS interface.
+- Do not arrange all hero photos in a rigid symmetrical grid.
+- Do not place random images without a composition plan.
+- Do not let string paths cross important text or buttons.
+- Do not cover every empty space with doodles.
+- Do not use handwritten fonts for functional text.
+- Do not put every component inside a Polaroid frame.
+- Do not turn dashboards, forms, and scanner tools into chaotic collages.
+- Do not use bright multi-colour badges for every category.
+- Do not sacrifice contrast, responsive behaviour, or accessibility for visual styling.
+
+---
+
+## 22. Final Design Acceptance Checklist
+
+A redesign is ready when the following are true:
+
+### Overall visual identity
+
+- [ ] The full site uses a consistent warm paper / scrapbook visual language.
+- [ ] The canvas has subtle paper texture without reducing legibility.
+- [ ] Instrument Serif and a clean sans-serif are used consistently.
+- [ ] Purple is the primary brand accent and is not overused.
+- [ ] Handwritten details, doodles, tape, and paper scraps are used selectively.
+
+### Hero
+
+- [ ] The headline reads clearly as the primary focal point.
+- [ ] Photos are asymmetrically placed and varied in rotation and size.
+- [ ] The composition feels casually assembled but intentionally balanced.
+- [ ] Purple strings and pinheads connect selected images without crossing core content.
+- [ ] The CTA is obvious, accessible, and connected to the existing discovery behaviour.
+- [ ] The desktop, tablet, and mobile compositions are individually art-directed.
+- [ ] Hero positions do not jump on re-render or after hydration.
+
+### Product views
+
+- [ ] Discover filters and cards remain easy to scan.
+- [ ] Gathering detail retains all important event and safety information.
+- [ ] The private room preserves the secret-address time gate.
+- [ ] The entry pass keeps its QR code clear and scannable.
+- [ ] The scanner remains practical and distraction-free.
+- [ ] Dual-blind review behaviour is unchanged.
+- [ ] Host dashboard and creation wizard remain functional and readable.
+- [ ] Account and profile information remains easy to edit.
+
+### Engineering and accessibility
+
+- [ ] Existing routes and local-first behaviour are preserved.
+- [ ] Existing safety, approval, verification, and review logic is unchanged.
+- [ ] No avoidable dependencies were introduced.
+- [ ] All interactive elements have keyboard focus states.
+- [ ] Decorative SVGs are hidden from assistive technology.
+- [ ] Reduced-motion preferences are respected.
+- [ ] No horizontal overflow appears on mobile.
+- [ ] Text contrast remains clear on the paper background.
+
+---
+
+## 23. Final Design Statement
+
+**Mehfil should feel like a living scrapbook of the small moments that bring people together.**
+
+The website is built from warm paper, candid photographs, ink, purple threads, pinned memories, and handwritten fragments. Its visual composition can be irregular and expressive, but its product experience must remain dependable. The hero introduces the moodboard; the rest of the site carries that same warmth into discovery, gathering details, private rooms, passes, reviews, and hosting tools—using decoration only where it adds meaning.
+
+The goal is not to make every screen look like a poster. The goal is to make every part of Mehfil feel like it belongs to the same thoughtful, human world.

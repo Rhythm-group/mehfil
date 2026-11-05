@@ -557,9 +557,9 @@ export default function GatheringDetails({
                   <div className="event-page__form-fields">
                     <label>
                       Gender <small>(for ratio balance)</small>
-                      <select name="joinGender" required defaultValue="">
-                        <option value="" disabled>
-                          Select your gender
+                      <select name="joinGender" defaultValue="">
+                        <option value="">
+                          Select your gender (optional)
                         </option>
                         <option value="female">Woman / Female</option>
                         <option value="male">Man / Male</option>
@@ -592,7 +592,7 @@ export default function GatheringDetails({
                       <label>
                         Are you a student?
                         <select name="joinStudent" required defaultValue="">
-                          <option value="" disabled>
+                          <option value="">
                             Select
                           </option>
                           <option value="yes">Yes</option>
@@ -604,7 +604,7 @@ export default function GatheringDetails({
                       <label>
                         Do you meet the women-only condition?
                         <select name="joinWoman" required defaultValue="">
-                          <option value="" disabled>
+                          <option value="">
                             Select
                           </option>
                           <option value="yes">Yes</option>

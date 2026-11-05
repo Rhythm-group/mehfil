@@ -1,45 +1,41 @@
-import type { State, DemoProfile } from "@/types";
+"use client";
+
+import React from "react";
+import type { State, Profile } from "@/types";
 import type { Point } from "@/types/location";
-import NavIcon from "@/components/layout/NavIcon";
-import CityPicker from "@/components/explore/CityPicker";
 
 export interface HeaderProps {
   city: string;
+  position: Point | null;
+  locationStatus: string;
   onChooseCity: (city: string) => void;
   onLocate: () => void;
-  locationStatus: string;
-  position: Point | null;
   displayView: string;
   mode: string;
-  profile?: DemoProfile;
-  hostAllowed: boolean;
+  profile?: Profile | null;
+  hostAllowed?: boolean;
   user: string;
   state: State;
-  notice: string;
+  notice: string | null;
   onDismissNotice: () => void;
-  onGo: (view: string, eventId?: string, mode?: string) => void;
+  onGo: (view: string, eventId?: string) => void;
   onSwitchMode: () => void;
 }
 
 export default function Header({
-  city,
-  onChooseCity,
-  onLocate,
-  locationStatus,
-  position,
-  displayView,
-  mode,
-  profile,
-  user,
-  state,
   notice,
   onDismissNotice,
-  onGo,
-  onSwitchMode,
 }: HeaderProps) {
   return (
     <>
-      <a className="skip-link" href="#main-content">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
         Skip to content
       </a>
       {notice && (

@@ -169,37 +169,7 @@ export default function DiscoveryFeed({
         onExploreClick={scrollToGatherings}
       />
 
-      <div className="discovery-content-wrap">
-        {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
-      {noteOpen && (
-        <aside className="retro-window feed-welcome-note" aria-label="Host message">
-          <div className="retro-window-header">
-            <span className="window-pill-badge">
-              <span className="dot-blink" aria-hidden="true" /> HOST NOTE
-            </span>
-            <div className="retro-window-controls">
-              <button
-                className="retro-win-btn"
-                onClick={() => setNoteOpen(false)}
-                aria-label="Close host note"
-                title="Dismiss note"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          <div className="retro-window-body">
-            <p className="retro-window-quote">
-              &ldquo;Gatherings should feel like finding a warm room full of
-              friends you haven&apos;t met yet. Leave your ego at the door, grab
-              a chai, and roll the dice.&rdquo;
-            </p>
-            <span className="retro-window-author">
-              — Mira, Host in Kothrud, Pune
-            </span>
-          </div>
-        </aside>
-      )}
+<div className="discovery-content-wrap">
 
       {/* 3. DISCOVERY FEED & SEARCH SECTION */}
       <section className="discovery" id="gatherings-feed">
@@ -576,7 +546,7 @@ export default function DiscoveryFeed({
           <button
             type="button"
             className="primary"
-            style={{ background: "#ea580c", borderColor: "#c2410c", color: "#fff", fontWeight: 700 }}
+            style={{ background: "#9a3412", borderColor: "#7c2d12", color: "#ffffff", fontWeight: 700 }}
             onClick={() => onGo("create")}
           >
             Post a gathering +
@@ -604,20 +574,88 @@ export default function DiscoveryFeed({
         )}
       </section>
 
-        {/* 4. BEFORE YOU GO CALLOUT */}
-        <section className="local-note">
-          <div className="note-inner">
-            <span className="note-star">✳</span>
-            <div>
-              <h2>Before you go</h2>
-              <p>
-                Join an open gathering instantly, or request a place for the host to
-                review. All gatherings are 100% alcohol-free with verified hosts.
-              </p>
+      {/* 2. THE RETRO WINDOW CARD: Whimsical Host Note from Reference */}
+      {noteOpen && (
+        <aside className="retro-window feed-welcome-note" aria-label="Host message">
+          <div className="retro-window-header">
+            <span className="window-pill-badge">
+              <span className="dot-blink" aria-hidden="true" /> HOST NOTE
+            </span>
+            <div className="retro-window-controls">
+              <button
+                className="retro-win-btn"
+                onClick={() => setNoteOpen(false)}
+                aria-label="Close host note"
+                title="Dismiss note"
+              >
+                ×
+              </button>
             </div>
           </div>
-        </section>
+          <div className="retro-window-body">
+            <p className="retro-window-quote">
+              &ldquo;Gatherings should feel like finding a warm room full of
+              friends you haven&apos;t met yet. Leave your ego at the door, grab
+              a chai, and roll the dice.&rdquo;
+            </p>
+            <span className="retro-window-author">
+              — Mira, Host in Kothrud, Pune
+            </span>
+          </div>
+        </aside>
+      )}
       </div>
+
+      {!position && state.events.length > 0 && (
+        <section className="hero feed-intro feature-hero">
+          <div className="feature-copy">
+            <span className="window-pill-badge">FEATURED CIRCLE</span>
+            <h2>{state.events[0].title}</h2>
+            <p>
+              {state.events[0].category} · {state.events[0].area}
+            </p>
+            <button
+              className="feature-cta"
+              onClick={() => onGo("event", state.events[0].id)}
+            >
+              View gathering <span aria-hidden="true">↗</span>
+            </button>
+            <small>Small groups · Alcohol-free</small>
+          </div>
+          <button
+            className="feature-visual"
+            aria-label={`Featured gathering: ${state.events[0].title}`}
+            onClick={() => onGo("event", state.events[0].id)}
+          >
+            <Art kind={state.events[0].symbol} event={state.events[0]} />
+            <span className="feature-caption">
+              <span>
+                {dateLabel(state.events[0].date)} · {state.events[0].area}
+              </span>
+              <strong>{state.events[0].title}</strong>
+              <span>
+                {priceLabel(state.events[0])} entry{" "}
+                <span aria-hidden="true">↗</span>
+              </span>
+            </span>
+          </button>
+        </section>
+      )}
+
+      {/* 4. BEFORE YOU GO CALLOUT */}
+      <section className="local-note">
+        <div className="note-inner">
+          <span className="note-star">✳</span>
+          <div>
+            <h2>Before you go</h2>
+            <p>
+              Join an open gathering instantly, or request a place for the host to
+              review. All gatherings are 100% alcohol-free with verified hosts.
+            </p>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
+

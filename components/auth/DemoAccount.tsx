@@ -587,7 +587,7 @@ export default function DemoAccount({
                 <dt>Trust & Safety</dt>
                 <dd>
                   {active.hostVerified ? (
-                    <span style={{ color: "#16a34a" }}>
+                    <span style={{ color: "#166534" }}>
                       ✓ {active.kycDocumentType === "pan" ? "PAN" : "Aadhaar"} Verified ({active.kycIdMasked || "Masked ID"})
                     </span>
                   ) : (
@@ -624,7 +624,7 @@ export default function DemoAccount({
                 </button>
               </div>
             ) : (
-              <p className="verification-note" style={{ color: "#16a34a" }}>
+              <p className="verification-note" style={{ color: "#166534" }}>
                 ✓ You are authorized to create and manage gatherings.
               </p>
             )}

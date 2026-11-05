@@ -124,8 +124,24 @@ export default function App() {
   }, [position]);
 
   const [shareFallback, setShareFallback] = useState("");
-  const [auth, setAuth] = useState<DemoAuth>(initialAuth);
-  const [s, setS] = useState<State>(seed),
+  const [auth, setAuth] = useState<DemoAuth>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(AUTH_KEY);
+        if (saved) return parseAuth(saved);
+      } catch {}
+    }
+    return initialAuth;
+  });
+  const [s, setS] = useState<State>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved) return parseState(saved);
+      } catch {}
+    }
+    return seed;
+  }),
     [ready, setReady] = useState(false),
     [mode, setMode] = useState("guest"),
     [view, setView] = useState("discover"),
@@ -286,6 +302,7 @@ export default function App() {
   }, [selected]);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     if (focusAfterNavigation.current) {
       document.getElementById("main-content")?.focus({ preventScroll: true });
       focusAfterNavigation.current = false;
@@ -652,6 +669,22 @@ export default function App() {
             onError={setNotice}
           />
         )}
+        {displayView === "missing" && (
+          <section className="empty">
+            <p className="eyebrow">GATHERING NOT FOUND</p>
+            <h1>This link has no gathering here.</h1>
+            <p>
+              This gathering may have been removed or is not available on this
+              device.
+            </p>
+            <button
+              className="primary"
+              onClick={() => go("discover", "sunday-table", "guest")}
+            >
+              Browse gatherings
+            </button>
+          </section>
+        )}
         {displayView === "notifications" && (
           <NotificationsView state={s} user={user} auth={auth} onGo={go} />
         )}
@@ -696,9 +729,9 @@ export default function App() {
             auth={auth}
             onGo={go}
             onShare={shareGathering}
-            onCancelRequest={() => {
+            onCancelRequest={(requestId) => {
               update(
-                (st) => cancelRequest(st, event.id, user),
+                (st) => cancelRequest(st, requestId || mine?.id || "", user),
                 "Request cancelled.",
               );
             }}
@@ -770,13 +803,10 @@ export default function App() {
               )
             }
             onRemove={(requestId) => {
-              if (
-                confirm("Remove this guest's room and entry pass access?")
-              )
-                update(
-                  (st) => decide(st, requestId, user, "removed"),
-                  "Access removed. The pass and room are now blocked.",
-                );
+              update(
+                (st) => decide(st, requestId, user, "removed"),
+                "Access removed. The pass and room are now blocked.",
+              );
             }}
           />
         )}
@@ -793,8 +823,40 @@ export default function App() {
             onSetCreatePricing={setCreatePricing}
             onSetCreatePrice={setCreatePrice}
             onSetCreateIncludes={setCreateIncludes}
-            onSetCreatePhoto={setCreatePhoto}
-            onSetCreateCity={setCreateCity}
+            onSetCreatePhoto={(value) => {
+              setCreatePhoto(value);
+              try {
+                if (createForm.current) {
+                  const data = Object.fromEntries(
+                    new FormData(createForm.current).entries(),
+                  );
+                  data.photo = value;
+                  localStorage.setItem(
+                    "mehfil-draft-" + user,
+                    JSON.stringify(data),
+                  );
+                }
+              } catch {
+                setNotice("Photo draft could not be saved. Keep this page open.");
+              }
+            }}
+            onSetCreateCity={(value) => {
+              setCreateCity(value);
+              try {
+                if (createForm.current) {
+                  const data = Object.fromEntries(
+                    new FormData(createForm.current).entries(),
+                  );
+                  data.city = value;
+                  localStorage.setItem(
+                    "mehfil-draft-" + user,
+                    JSON.stringify(data),
+                  );
+                }
+              } catch {
+                setNotice("City draft could not be saved.");
+              }
+            }}
             onFormChange={(e) => {
               try {
                 const data = Object.fromEntries(
@@ -1027,24 +1089,33 @@ export default function App() {
         onGo={go}
         onReset={() => {
           if (
-            !confirm(
-              "Reset all local gatherings, requests, reviews, and test accounts back to seed?",
-            )
+            confirm("Reset all requests, messages and events on this device?")
           ) {
-            return;
+            try {
+              localStorage.removeItem(KEY);
+              localStorage.removeItem(AUTH_KEY);
+              for (const key of Object.keys(localStorage))
+                if (key.startsWith("mehfil-draft-"))
+                  localStorage.removeItem(key);
+            } catch {
+              setNotice(
+                "Could not clear all saved activity. Reset did not finish. Try again when browser storage is available.",
+              );
+              return;
+            }
+            setS(structuredClone(seed));
+            setAuth(structuredClone(initialAuth));
+            setClock("before");
+            setFilter("All gatherings");
+            setArea("Every neighbourhood");
+            setQuery("");
+            setDateFilter("");
+            setQueueFilter("pending");
+            returnToEvent.current = null;
+            returnToHosting.current = false;
+            go("discover", "sunday-table", "guest");
+            setNotice("Activity reset.");
           }
-          setS(structuredClone(seed));
-          setAuth(structuredClone(initialAuth));
-          setClock("before");
-          setFilter("All gatherings");
-          setArea("Every neighbourhood");
-          setQuery("");
-          setDateFilter("");
-          setQueueFilter("pending");
-          returnToEvent.current = null;
-          returnToHosting.current = false;
-          go("discover", "sunday-table", "guest");
-          setNotice("Activity reset.");
         }}
       />
     </>
