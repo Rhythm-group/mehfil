@@ -420,8 +420,8 @@ export default function DiscoveryFeed({
               src="/images/events-heading.png"
               alt="Events"
               className="events-heading-img"
-              width={168}
-              height={56}
+              width={140}
+              height={46}
             />
           </h2>
           <span className="count-badge">{visible.length} plans · Free and paid</span>
@@ -474,30 +474,38 @@ export default function DiscoveryFeed({
 
                 <dl className="event-card__details">
                   <div className="event-card__detail">
-                    <dt>Date</dt>
-                    <span className="leader" aria-hidden="true" />
+                    <dt>
+                      Date
+                      <span className="leader" aria-hidden="true" />
+                    </dt>
                     <dd style={{ background: detailColors.date }}>
                       {dateLabel(e.date)}
                     </dd>
                   </div>
                   <div className="event-card__detail">
-                    <dt>Time</dt>
-                    <span className="leader" aria-hidden="true" />
+                    <dt>
+                      Time
+                      <span className="leader" aria-hidden="true" />
+                    </dt>
                     <dd style={{ background: detailColors.time }}>
                       {timeLabel(e.time)}
                     </dd>
                   </div>
                   <div className="event-card__detail">
-                    <dt>Location</dt>
-                    <span className="leader" aria-hidden="true" />
+                    <dt>
+                      Location
+                      <span className="leader" aria-hidden="true" />
+                    </dt>
                     <dd style={{ background: detailColors.location }}>
                       {e.area}
                       {e.city ? `, ${e.city}` : ""}
                     </dd>
                   </div>
                   <div className="event-card__detail">
-                    <dt>Hosted by</dt>
-                    <span className="leader" aria-hidden="true" />
+                    <dt>
+                      Hosted by
+                      <span className="leader" aria-hidden="true" />
+                    </dt>
                     <dd style={{ background: detailColors.hostedBy }}>
                       {hostName}
                     </dd>
@@ -527,8 +535,8 @@ export default function DiscoveryFeed({
                     onClick={() => onGo("event", e.id)}
                   >
                     <svg
-                      width="30"
-                      height="20"
+                      width="22"
+                      height="14"
                       viewBox="0 0 30 20"
                       fill="none"
                       stroke="#2A241C"
