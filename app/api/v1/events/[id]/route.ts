@@ -8,11 +8,10 @@ export async function GET(
   const { id } = await params;
   const viewerUserId = req.headers.get("x-user-id") || req.nextUrl.searchParams.get("userId") || undefined;
 
-  const event = EventService.getEventById(id, viewerUserId);
+  const event = await EventService.getEventByIdAsync(id, viewerUserId);
   if (!event) {
     return NextResponse.json(errorResponse("Gathering not found", 404), { status: 404 });
   }
 
   return NextResponse.json(successResponse(event));
 }
-

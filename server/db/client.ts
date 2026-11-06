@@ -1,9 +1,17 @@
 /**
- * Database Client Abstraction
+ * Database Client Abstraction for Mehfil
  *
- * Provides a unified access layer that can be connected to
- * Neon / Supabase / Prisma / Drizzle / Redis.
+ * Provides a unified access layer connected to Supabase PostgreSQL,
+ * with automatic fallback to high-performance in-memory store in demo/offline mode.
  */
+
+import {
+  getSupabaseAdminClient,
+  getSupabaseServerClient,
+  isSupabaseServerConfigured,
+} from "@/lib/supabase/server";
+import type { Database } from "@/types/supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface DbConfig {
   connectionString?: string;
@@ -14,7 +22,9 @@ export class DatabaseClient {
   private static instance: DatabaseClient;
   private connected: boolean = false;
 
-  private constructor() {}
+  private constructor() {
+    this.connected = isSupabaseServerConfigured();
+  }
 
   public static getInstance(): DatabaseClient {
     if (!DatabaseClient.instance) {
@@ -24,12 +34,25 @@ export class DatabaseClient {
   }
 
   public async connect(): Promise<void> {
-    // Teammates can initialize PrismaClient or Drizzle pool here
-    this.connected = true;
+    this.connected = isSupabaseServerConfigured();
   }
 
   public isReady(): boolean {
     return this.connected;
+  }
+
+  /**
+   * Returns Supabase Service Role client for admin/service operations, or null if unconfigured
+   */
+  public getAdmin(): SupabaseClient<Database> | null {
+    return getSupabaseAdminClient();
+  }
+
+  /**
+   * Returns standard Supabase server client (for authenticated user sessions)
+   */
+  public getClient(): SupabaseClient<Database> | null {
+    return getSupabaseServerClient();
   }
 }
 

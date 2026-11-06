@@ -3,22 +3,34 @@ import { notFound } from "next/navigation";
 import { punePhotos } from "@/lib/reference-photos";
 import { findCity } from "@/lib/cities";
 import { seed } from "@/lib/domain";
+import { DatabaseRepository } from "@/server/db/supabase-repo";
 import OpenGathering from "@/components/events/OpenGathering";
+
 type Params = { id: string; destination: string };
 const base = "https://events-district-olive.vercel.app";
-export const dynamicParams = false;
+
+// Allow dynamically loaded database gatherings to be rendered
+export const dynamicParams = true;
+
 export function generateStaticParams() {
   return seed.events.flatMap((event) =>
     ["event", "room"].map((destination) => ({ id: event.id, destination })),
   );
 }
+
+async function findEvent(id: string) {
+  const dbEvent = await DatabaseRepository.getEventById(id);
+  if (dbEvent) return dbEvent;
+  return seed.events.find((e) => e.id === id);
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { id, destination } = await params;
-  const event = seed.events.find((e) => e.id === id);
+  const event = await findEvent(id);
   if (!event || !["event", "room"].includes(destination)) return {};
   const title = `${event.title} | Mehfil`;
   const description = `${event.category} · ${event.area}${event.city ? `, ${event.city}${findCity(event.city) ? `, ${findCity(event.city)!.state}` : ""}` : ""}, India · ${event.priceInr ? `Rs ${event.priceInr} per person, pay at venue` : "Free gathering"}. ${destination === "room" ? "The room is for the host and approved guests." : event.joinMode === "open" ? "Open to all. Join instantly while places remain." : "Request a place to join."}`;
@@ -57,13 +69,14 @@ export async function generateMetadata({
     },
   };
 }
+
 export default async function GatheringPage({
   params,
 }: {
   params: Promise<Params>;
 }) {
   const { id, destination } = await params;
-  const event = seed.events.find((e) => e.id === id);
+  const event = await findEvent(id);
   if (!event || !["event", "room"].includes(destination)) notFound();
   const href = `/#${new URLSearchParams({ view: destination, event: id, mode: "guest" })}`;
   return (

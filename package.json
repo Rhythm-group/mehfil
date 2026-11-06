@@ -9,12 +9,14 @@
     "start": "next start --hostname 127.0.0.1",
     "test": "tsx --test tests/domain.test.ts",
     "test:e2e": "playwright test",
-    "tunnel": "bash scripts/tunnel.sh"
+    "tunnel": "bash scripts/tunnel.sh",
+    "db:seed": "tsx scripts/seed-db.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.0",
     "jsqr": "^1.4.0",
     "next": "^16.4.3",
     "qrcode": "^1.5.4",

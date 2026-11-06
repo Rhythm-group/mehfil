@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   const category = req.nextUrl.searchParams.get("category") || undefined;
   const city = req.nextUrl.searchParams.get("city") || undefined;
 
-  const events = EventService.listEvents({ category, city });
+  const events = await EventService.listEventsAsync({ category, city });
   return NextResponse.json(successResponse(events));
 }
 
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const res = EventService.createEvent(body);
+    const res = await EventService.createEventAsync(body);
     if (!res.success) {
       return NextResponse.json(errorResponse(res.error || "Event creation failed", 403), {
         status: 403,

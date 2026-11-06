@@ -6,6 +6,7 @@
  */
 
 import { store } from "@/server/db/store";
+import { DatabaseRepository } from "@/server/db/supabase-repo";
 import type { Event, Request } from "@/types/domain";
 import type { Gender } from "@/types/conditions";
 
@@ -149,6 +150,7 @@ export class QuotaService {
     };
 
     store.addRequest(request);
+    DatabaseRepository.saveRequest(request);
 
     if (isApprovalMode) {
       return {
@@ -193,6 +195,7 @@ export class QuotaService {
     };
 
     store.addRequest(request);
+    DatabaseRepository.saveRequest(request);
 
     return {
       status: "waitlisted",
@@ -212,6 +215,7 @@ export class QuotaService {
 
     const wasApproved = existing.status === "approved";
     store.updateRequest(existing.id, { status: "cancelled" });
+    DatabaseRepository.updateRequestStatus(existing.id, "cancelled");
 
     // If an approved spot was released, promote the first matching waitlisted candidate
     if (wasApproved) {
@@ -228,6 +232,7 @@ export class QuotaService {
           status: "approved",
           ticketCode: `MF-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
         });
+        DatabaseRepository.updateRequestStatus(candidate.id, "approved");
         return { cancelled: true, promotedUser: candidate.user };
       }
     }

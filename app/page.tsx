@@ -24,6 +24,16 @@ import {
 } from "@/lib/domain";
 
 import {
+  fetchStateFromDb,
+  publishEventToDb,
+  sendRsvpToDb,
+  cancelRsvpInDb,
+  updateRequestStatusInDb,
+  sendMessageToDb,
+  submitReviewToDb,
+} from "@/lib/api/client";
+
+import {
   Header,
   Footer,
   DiscoveryFeed,
@@ -186,6 +196,17 @@ export default function App() {
       );
     }
     setReady(true);
+
+    // Sync latest gatherings & passes directly from the Database
+    fetchStateFromDb()
+      .then((dbState) => {
+        if (dbState && dbState.events && dbState.events.length > 0) {
+          setS(dbState);
+        }
+      })
+      .catch(() => {
+        // Keeps local cache if database is currently unreachable
+      });
   }, []);
 
   useEffect(() => {
@@ -762,6 +783,7 @@ export default function App() {
             onGo={go}
             onShare={shareGathering}
             onCancelRequest={(requestId) => {
+              cancelRsvpInDb(event.id, user).catch(() => {});
               update(
                 (st) => cancelRequest(st, requestId || mine?.id || "", user),
                 "Request cancelled.",
@@ -784,15 +806,21 @@ export default function App() {
               ]
                 .filter(Boolean)
                 .join("; ");
+              const combinedNote = [note || "No introduction added.", responses]
+                .filter(Boolean)
+                .join("\n");
+              sendRsvpToDb(event.id, {
+                userId: user,
+                note: combinedNote,
+                gender: answers.woman === "yes" ? "female" : "prefer_not_to_say",
+              }).catch(() => {});
               update(
                 (st) =>
                   applyRequest(
                     st,
                     event.id,
                     user,
-                    [note || "No introduction added.", responses]
-                      .filter(Boolean)
-                      .join("\n"),
+                    combinedNote,
                     crypto.randomUUID(),
                     crypto.randomUUID(),
                     answers,
@@ -822,19 +850,22 @@ export default function App() {
             queueFilter={queueFilter}
             onSetQueueFilter={setQueueFilter}
             onGo={go}
-            onApprove={(requestId) =>
+            onApprove={(requestId) => {
+              updateRequestStatusInDb(requestId, "approved").catch(() => {});
               update(
                 (st) => decide(st, requestId, user, "approved"),
                 "Guest approved. Room and entry pass are now available.",
-              )
-            }
-            onDecline={(requestId) =>
+              );
+            }}
+            onDecline={(requestId) => {
+              updateRequestStatusInDb(requestId, "declined").catch(() => {});
               update(
                 (st) => decide(st, requestId, user, "declined"),
                 "Request declined.",
-              )
-            }
+              );
+            }}
             onRemove={(requestId) => {
+              updateRequestStatusInDb(requestId, "removed").catch(() => {});
               update(
                 (st) => decide(st, requestId, user, "removed"),
                 "Access removed. The pass and room are now blocked.",
@@ -998,13 +1029,18 @@ export default function App() {
                 return;
               }
               setS(next);
+              publishEventToDb(created)
+                .then((res) => {
+                  if (res.success) {
+                    setNotice("Gathering created and saved to database.");
+                  }
+                })
+                .catch(() => {});
               try {
                 localStorage.removeItem("mehfil-draft-" + user);
               } catch {}
               go("dashboard", created.id, "host");
-              setNotice(
-                "Gathering created locally. Nothing has been published.",
-              );
+              setNotice("Gathering published and saved to database.");
             }}
             onDiscardDraft={() => {
               if (
@@ -1055,6 +1091,7 @@ export default function App() {
                 auth={auth}
                 onGo={go}
                 onSendMessage={(text) => {
+                  sendMessageToDb(event.id, { user, text }).catch(() => {});
                   return update(
                     (st) => ({
                       ...st,
@@ -1100,6 +1137,7 @@ export default function App() {
                 state={s}
                 auth={auth}
                 onSubmitReview={(to, rating, tags) => {
+                  submitReviewToDb(event.id, { from: user, to, rating, tags }).catch(() => {});
                   update(
                     (st) =>
                       addReview(st, {

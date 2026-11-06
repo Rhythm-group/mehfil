@@ -1,0 +1,306 @@
+/**
+ * Supabase Database TypeScript Definitions for Mehfil
+ *
+ * Generated and aligned with the PostgreSQL schema in supabase/migrations/20261106_init.sql
+ */
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export interface Database {
+  public: {
+    Tables: {
+      users: {
+        Row: {
+          id: string;
+          phone: string;
+          name: string;
+          email: string;
+          dob: string | null;
+          verified: boolean;
+          host_verified: boolean;
+          avatar_url: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          phone: string;
+          name: string;
+          email: string;
+          dob?: string | null;
+          verified?: boolean;
+          host_verified?: boolean;
+          avatar_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          phone?: string;
+          name?: string;
+          email?: string;
+          dob?: string | null;
+          verified?: boolean;
+          host_verified?: boolean;
+          avatar_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
+      events: {
+        Row: {
+          id: string;
+          title: string;
+          category: string;
+          area: string;
+          city: string;
+          latitude: number | null;
+          longitude: number | null;
+          photo_url: string | null;
+          date: string;
+          time: string;
+          end_time: string;
+          capacity: number;
+          host_id: string;
+          description: string;
+          rules: string | null;
+          address: string;
+          color: string;
+          symbol: string;
+          adults_only: boolean;
+          min_age: number | null;
+          students_only: boolean;
+          women_only: boolean;
+          profile_required: boolean;
+          friends_welcome: boolean;
+          join_note: string | null;
+          join_mode: string;
+          price_inr: number | null;
+          includes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          category: string;
+          area: string;
+          city: string;
+          latitude?: number | null;
+          longitude?: number | null;
+          photo_url?: string | null;
+          date: string;
+          time: string;
+          end_time: string;
+          capacity: number;
+          host_id: string;
+          description: string;
+          rules?: string | null;
+          address: string;
+          color?: string;
+          symbol?: string;
+          adults_only?: boolean;
+          min_age?: number | null;
+          students_only?: boolean;
+          women_only?: boolean;
+          profile_required?: boolean;
+          friends_welcome?: boolean;
+          join_note?: string | null;
+          join_mode?: string;
+          price_inr?: number | null;
+          includes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          category?: string;
+          area?: string;
+          city?: string;
+          latitude?: number | null;
+          longitude?: number | null;
+          photo_url?: string | null;
+          date?: string;
+          time?: string;
+          end_time?: string;
+          capacity?: number;
+          host_id?: string;
+          description?: string;
+          rules?: string | null;
+          address?: string;
+          color?: string;
+          symbol?: string;
+          adults_only?: boolean;
+          min_age?: number | null;
+          students_only?: boolean;
+          women_only?: boolean;
+          profile_required?: boolean;
+          friends_welcome?: boolean;
+          join_note?: string | null;
+          join_mode?: string;
+          price_inr?: number | null;
+          includes?: string | null;
+          created_at?: string;
+        };
+      };
+      requests: {
+        Row: {
+          id: string;
+          event_id: string;
+          user_id: string;
+          note: string;
+          status: "pending" | "approved" | "declined" | "removed" | "cancelled";
+          token: string;
+          checked_in: boolean;
+          checked_in_at: string | null;
+          payment_status: "pay-at-venue" | "paid" | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          user_id: string;
+          note?: string;
+          status?: "pending" | "approved" | "declined" | "removed" | "cancelled";
+          token?: string;
+          checked_in?: boolean;
+          checked_in_at?: string | null;
+          payment_status?: "pay-at-venue" | "paid" | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          user_id?: string;
+          note?: string;
+          status?: "pending" | "approved" | "declined" | "removed" | "cancelled";
+          token?: string;
+          checked_in?: boolean;
+          checked_in_at?: string | null;
+          payment_status?: "pay-at-venue" | "paid" | null;
+          created_at?: string;
+        };
+      };
+      host_verifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          document_type: "aadhaar" | "pan";
+          id_masked: string;
+          id_hash: string;
+          full_name: string;
+          verified_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          document_type: "aadhaar" | "pan";
+          id_masked: string;
+          id_hash: string;
+          full_name: string;
+          verified_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          document_type?: "aadhaar" | "pan";
+          id_masked?: string;
+          id_hash?: string;
+          full_name?: string;
+          verified_at?: string;
+        };
+      };
+      messages: {
+        Row: {
+          id: string;
+          event_id: string;
+          user_id: string;
+          text: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          user_id: string;
+          text: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          user_id?: string;
+          text?: string;
+          created_at?: string;
+        };
+      };
+      reviews: {
+        Row: {
+          id: string;
+          event_id: string;
+          from_user_id: string;
+          to_user_id: string;
+          rating: number;
+          tags: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          from_user_id: string;
+          to_user_id: string;
+          rating: number;
+          tags?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          from_user_id?: string;
+          to_user_id?: string;
+          rating?: number;
+          tags?: Json;
+          created_at?: string;
+        };
+      };
+      reports: {
+        Row: {
+          id: string;
+          event_id: string;
+          user_id: string;
+          reason: string;
+          status: "pending" | "resolved" | "dismissed";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          user_id: string;
+          reason: string;
+          status?: "pending" | "resolved" | "dismissed";
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          user_id?: string;
+          reason?: string;
+          status?: "pending" | "resolved" | "dismissed";
+          created_at?: string;
+        };
+      };
+    };
+  };
+}
+
+export type Tables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Row"];
+export type InsertTables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Insert"];
+export type UpdateTables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Update"];
+
