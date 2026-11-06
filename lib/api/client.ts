@@ -118,3 +118,39 @@ export async function submitReviewToDb(
   }
 }
 
+export async function processPaymentToDb(payload: {
+  eventId: string;
+  userId: string;
+  amount: number;
+  paymentMethod: "upi" | "card" | "netbanking" | "venue";
+  paymentId?: string;
+  gender?: string;
+  note?: string;
+}): Promise<{
+  success: boolean;
+  request?: Request;
+  transactionId?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch("/api/v1/payments/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      return { success: false, error: json.error || "Payment failed to process" };
+    }
+    return {
+      success: true,
+      request: json.data?.request as Request,
+      transactionId: json.data?.transactionId as string,
+    };
+  } catch (err) {
+    console.error("[ApiClient] Error processing payment:", err);
+    return { success: false, error: (err as Error).message };
+  }
+}
+
+

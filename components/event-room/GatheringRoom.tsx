@@ -1,6 +1,7 @@
 import React from "react";
 import type { Event, Request, State, DemoAuth } from "@/types";
 import { dateLabel, timeLabel } from "@/components/layout/formatters";
+import MehfilAvatar from "@/components/avatar/MehfilAvatar";
 
 export interface GatheringRoomProps {
   event: Event;
@@ -55,16 +56,24 @@ export default function GatheringRoom({
           {state.messages
             .filter((m) => m.eventId === event.id)
             .map((m) => (
-              <div className="message" key={m.id}>
-                <strong>
-                  {auth.profiles.find((p) => p.id === m.user)?.name || m.user}
-                  {m.user === event.host
-                    ? " · Host"
-                    : m.user === user
-                      ? " · You"
-                      : ""}
-                </strong>
-                <p>{m.text}</p>
+              <div className="message message-with-avatar" key={m.id}>
+                <MehfilAvatar
+                  name={auth.profiles.find((p) => p.id === m.user)?.name || m.user}
+                  avatarConfig={auth.profiles.find((p) => p.id === m.user)?.avatar}
+                  size={32}
+                  className="chat-avatar"
+                />
+                <div className="message-bubble">
+                  <strong>
+                    {auth.profiles.find((p) => p.id === m.user)?.name || m.user}
+                    {m.user === event.host
+                      ? " · Host"
+                      : m.user === user
+                        ? " · You"
+                        : ""}
+                  </strong>
+                  <p>{m.text}</p>
+                </div>
               </div>
             ))}
           <form

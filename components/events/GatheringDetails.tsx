@@ -2,6 +2,7 @@ import React from "react";
 import type { Event, Request, State, DemoAuth, DemoProfile } from "@/types";
 import type { Gender, JoinAnswers } from "@/types/conditions";
 import Art from "@/components/layout/Art";
+import MehfilAvatar from "@/components/avatar/MehfilAvatar";
 import { dateLabel, priceLabel, joinLabel } from "@/components/layout/formatters";
 import { conditionLabels } from "@/lib/conditions";
 import { approvedCount, seed } from "@/lib/domain";
@@ -335,6 +336,12 @@ export default function GatheringDetails({
         <div className="event-page__row">
           <div className="event-page__main">
             <div className="event-page__host">
+              <MehfilAvatar
+                name={hostName}
+                avatarConfig={hostProfile?.avatar}
+                size={26}
+                className="event-host-avatar-badge"
+              />
               <span className="tag">Hosted by</span>
               <span className="hl hl--host">{hostName}</span>
             </div>
@@ -469,11 +476,24 @@ export default function GatheringDetails({
 
               <span className="registration-price sr-only">{priceLabel(event)}</span>
               {!!event.priceInr && (
-                <p className="payment-note">
-                  Pay at the venue. The host collects {priceLabel(event)} per person.
-                  Nothing is charged here.
-                  {event.includes && ` Includes: ${event.includes}.`} If you cancel, no payment is due here.
-                </p>
+                <div className="event-payment-banner">
+                  <div className="payment-price-row">
+                    <span className="price-tag-badge">₹{event.priceInr} / person</span>
+                    {mine?.paymentStatus === "paid" ? (
+                      <span className="badge-paid-pill">✓ Paid Online</span>
+                    ) : (
+                      <span className="badge-venue-pill">UPI · Card · Pay at Venue</span>
+                    )}
+                  </div>
+                  {event.includes && (
+                    <p className="payment-includes">Includes: {event.includes}</p>
+                  )}
+                  {mine?.paymentStatus !== "paid" && (
+                    <p className="payment-note">
+                      Secure checkout with UPI, Card, Net Banking, or choose to pay at the venue.
+                    </p>
+                  )}
+                </div>
               )}
 
               {mine && mine.status !== "cancelled" ? (
@@ -490,6 +510,11 @@ export default function GatheringDetails({
                         ? "Your room and pass are ready."
                         : "Request closed."}
                   </p>
+                  {mine.paymentStatus === "paid" && (
+                    <div className="paid-status-chip">
+                      ✓ Paid ₹{event.priceInr} online · Spot confirmed
+                    </div>
+                  )}
                   {["pending", "approved"].includes(mine.status) &&
                     !mine.checkedIn && (
                       <button
@@ -518,6 +543,15 @@ export default function GatheringDetails({
                       <button className="secondary" onClick={() => onGo("pass")}>
                         Your entry pass
                       </button>
+                      {!!event.priceInr && mine.paymentStatus !== "paid" && (
+                        <button
+                          className="secondary"
+                          onClick={() => onGo("payment", event.id)}
+                          style={{ borderColor: "var(--accent, #e11d48)", color: "var(--accent, #e11d48)" }}
+                        >
+                          💳 Pay ₹{event.priceInr} Online
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -544,7 +578,12 @@ export default function GatheringDetails({
                       profileComplete: !!profile?.name.trim() && !!profile?.email,
                       response: String(f.get("conditionResponse") || ""),
                     };
-                    onApplyRequest(String(f.get("note") || "").trim(), answers);
+                    const note = String(f.get("note") || "").trim();
+                    if (event.priceInr && event.priceInr > 0) {
+                      onGo("payment", event.id);
+                    } else {
+                      onApplyRequest(note, answers);
+                    }
                   }}
                 >
                   {mine?.status === "cancelled" && (
@@ -631,9 +670,15 @@ export default function GatheringDetails({
                     <button className="primary event-page__apply-btn" disabled={isFull}>
                       {event.id === "coffee-walk" && (!mine || mine.status === "cancelled")
                         ? "Count me in →"
-                        : joinLabel(event)}
+                        : event.priceInr
+                          ? `Proceed to Payment (₹${event.priceInr}) →`
+                          : joinLabel(event)}
                     </button>
-                    <span className="event-page__apply-note">{ctaNote}</span>
+                    <span className="event-page__apply-note">
+                      {event.priceInr
+                        ? "Instant UPI, Card, Net Banking or Pay at Venue"
+                        : ctaNote}
+                    </span>
                   </div>
                 </form>
               ) : (
@@ -700,9 +745,12 @@ export default function GatheringDetails({
 
             <section className="meet-host" aria-label="Meet your host">
               <div className="host-card-top">
-                <span className="host-initial" aria-hidden="true">
-                  {hostName.charAt(0)}
-                </span>
+                <MehfilAvatar
+                  name={hostName}
+                  avatarConfig={hostProfile?.avatar}
+                  size={52}
+                  className="meet-host-avatar"
+                />
                 <div>
                   <p>Meet your host</p>
                   <h2>{hostName}</h2>

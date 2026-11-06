@@ -2,6 +2,7 @@ import React from "react";
 import type { Event, State, DemoAuth, DemoProfile } from "@/types";
 import Art from "@/components/layout/Art";
 import { dateLabel, timeLabel, priceLabel } from "@/components/layout/formatters";
+import MehfilAvatar from "@/components/avatar/MehfilAvatar";
 import { approvedCount, reputation } from "@/lib/domain";
 
 export interface HostDashboardProps {
@@ -218,11 +219,12 @@ export default function HostDashboard({
                 const rep = reputation(state, r.user);
                 return (
                   <article className="applicant" key={r.id}>
-                    <span className="avatar">
-                      {(
-                        auth.profiles.find((p) => p.id === r.user)?.name || r.user
-                      ).charAt(0)}
-                    </span>
+                    <MehfilAvatar
+                      name={auth.profiles.find((p) => p.id === r.user)?.name || r.user}
+                      avatarConfig={auth.profiles.find((p) => p.id === r.user)?.avatar}
+                      size={40}
+                      className="applicant-avatar"
+                    />
                     <div>
                       <h3>
                         {auth.profiles.find((p) => p.id === r.user)?.name ||

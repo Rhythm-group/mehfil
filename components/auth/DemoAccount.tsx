@@ -9,6 +9,8 @@ import {
   verifyOtp,
 } from "@/lib/auth";
 import type { UserRole, KycDocumentType } from "@/types/auth";
+import MehfilAvatar from "@/components/avatar/MehfilAvatar";
+import AvatarPickerModal from "@/components/avatar/AvatarPickerModal";
 
 const demoSuggestedPhones = [
   { phone: "9000000001", label: "Host (Mira)", role: "host" as UserRole },
@@ -42,6 +44,7 @@ export default function DemoAccount({
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   // KYC Verification state
   const [kycDocType, setKycDocType] = useState<KycDocumentType>("aadhaar");
@@ -939,12 +942,32 @@ export default function DemoAccount({
             {/* Archival Monogram Header */}
             <div className="profile-heading-flex">
               <div className="profile-user-lockup">
-                <div className="profile-avatar-circle">
-                  {active.name ? active.name[0].toUpperCase() : "M"}
+                <div
+                  className="profile-avatar-clickable"
+                  onClick={() => setShowAvatarPicker(true)}
+                  title="Click to customize profile picture or identicon"
+                  role="button"
+                  tabIndex={0}
+                >
+                  <MehfilAvatar
+                    name={active.name}
+                    avatarConfig={active.avatar}
+                    size={56}
+                  />
+                  <span className="avatar-badge-edit">📷</span>
                 </div>
                 <div>
                   <h2 className="profile-user-name">Hello, {active.name}.</h2>
-                  <span className="profile-user-sub">Mehfil Member Dossier</span>
+                  <div className="profile-avatar-actions">
+                    <span className="profile-user-sub">Mehfil Member Dossier</span>
+                    <button
+                      type="button"
+                      className="text-button btn-change-avatar"
+                      onClick={() => setShowAvatarPicker(true)}
+                    >
+                      📷 Change Picture / Identicon
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1113,6 +1136,18 @@ export default function DemoAccount({
           </div>
         )}
       </div>
+
+      {active && (
+        <AvatarPickerModal
+          isOpen={showAvatarPicker}
+          currentAvatar={active.avatar}
+          userName={active.name}
+          onSave={(newAvatar) => {
+            save({ ...active, avatar: newAvatar });
+          }}
+          onClose={() => setShowAvatarPicker(false)}
+        />
+      )}
     </section>
   );
 }

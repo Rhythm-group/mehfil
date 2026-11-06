@@ -410,6 +410,28 @@ test("HTTP Routes: All REST API v1 endpoints respond with valid schemas", async 
     { params: Promise.resolve({ id: "sample-r" }) },
   );
   assert.equal(reqStatusRes.status, 200);
+
+  // 20. Payment Checkout Route
+  const { POST: paymentCheckoutPost } = await import(
+    "@/app/api/v1/payments/checkout/route"
+  );
+  const payRes = await paymentCheckoutPost(
+    new NextRequest("http://localhost:3000/api/v1/payments/checkout", {
+      method: "POST",
+      body: JSON.stringify({
+        eventId: "tanya-weekend-jam",
+        userId: guestUser.id,
+        amount: 350,
+        paymentMethod: "upi",
+        note: "Excited to jam!",
+      }),
+    }),
+  );
+  assert.equal(payRes.status, 200);
+  const payJson = await payRes.json();
+  assert.equal(payJson.success, true);
+  assert.equal(payJson.data.status, "paid");
+  assert.ok(payJson.data.transactionId.startsWith("MF-TXN-"));
 });
 
 

@@ -53,13 +53,15 @@ export default function MyGatheringsView({
                 {!!e.priceInr && (
                   <p className="collection-status">
                     {priceLabel(e)} per person ·{" "}
-                    {r.status === "cancelled" ||
-                    r.status === "declined" ||
-                    r.status === "removed"
-                      ? "No payment collected here"
-                      : r.status === "pending"
-                        ? "Pay host at venue if accepted"
-                        : "Pay host at venue"}
+                    {r.paymentStatus === "paid"
+                      ? "✓ Paid online"
+                      : r.status === "cancelled" ||
+                        r.status === "declined" ||
+                        r.status === "removed"
+                        ? "No payment collected here"
+                        : r.status === "pending"
+                          ? "Pay host at venue if accepted"
+                          : "Pay host at venue"}
                   </p>
                 )}
                 <p className="plan-next">
@@ -81,6 +83,15 @@ export default function MyGatheringsView({
                     onClick={() => onGo("pass", e.id)}
                   >
                     {r.checkedIn ? "Used pass" : "Entry pass"} ↗
+                  </button>
+                )}
+                {r.status === "approved" && !!e.priceInr && r.paymentStatus !== "paid" && (
+                  <button
+                    className="secondary"
+                    onClick={() => onGo("payment", e.id)}
+                    style={{ borderColor: "var(--accent, #e11d48)", color: "var(--accent, #e11d48)" }}
+                  >
+                    Pay ₹{e.priceInr} Online
                   </button>
                 )}
                 <button

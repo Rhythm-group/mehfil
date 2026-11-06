@@ -5,6 +5,8 @@ import type { Event, State, DemoAuth, DemoProfile } from "@/types";
 import type { Point } from "@/types/location";
 import Art from "@/components/layout/Art";
 import HostKycModal from "@/components/auth/HostKycModal";
+import MehfilAvatar from "@/components/avatar/MehfilAvatar";
+import AvatarPickerModal from "@/components/avatar/AvatarPickerModal";
 import RoughIndiaMapWithPin, {
   ActiveLocation,
 } from "@/components/explore/RoughIndiaMapWithPin";
@@ -85,6 +87,19 @@ export default function GuestDashboard({
 }: GuestDashboardProps) {
   const [activeTab, setActiveTab] = useState<"all" | "weekend" | "free" | "my">("all");
   const [showKycModal, setShowKycModal] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+
+  const handleSaveAvatar = (newAvatar: string) => {
+    if (onUpdateAuth && activeProfile) {
+      const updated: DemoAuth = {
+        ...auth,
+        profiles: auth.profiles.map((p) =>
+          p.id === activeProfile.id ? { ...p, avatar: newAvatar } : p,
+        ),
+      };
+      onUpdateAuth(updated);
+    }
+  };
 
   // Derived user bookings
   const myRequests = useMemo(() => {
@@ -200,8 +215,19 @@ export default function GuestDashboard({
       <header className="guest-dash-masthead">
         <div className="guest-dash-masthead-inner">
           <div className="guest-user-block">
-            <div className="guest-avatar-large" aria-hidden="true">
-              {activeProfile.name ? activeProfile.name[0].toUpperCase() : "G"}
+            <div
+              className="guest-avatar-interactive-wrapper"
+              onClick={() => setShowAvatarPicker(true)}
+              title="Click to customize profile picture or identicon"
+              role="button"
+              tabIndex={0}
+            >
+              <MehfilAvatar
+                name={activeProfile.name}
+                avatarConfig={activeProfile.avatar}
+                size={64}
+              />
+              <span className="avatar-edit-badge" aria-label="Edit avatar">📷</span>
             </div>
             <div className="guest-greeting-text">
               <div className="guest-kicker-row">
@@ -211,6 +237,13 @@ export default function GuestDashboard({
                 <span className="guest-verified-pill">
                   🛡️ Verified Guest ({activeProfile.phone ? `+91 ${activeProfile.phone.slice(-4)}` : "Active"})
                 </span>
+                <button
+                  type="button"
+                  className="avatar-change-kicker-btn"
+                  onClick={() => setShowAvatarPicker(true)}
+                >
+                  📷 Change Photo / Identicon
+                </button>
               </div>
               <h1 className="guest-greeting-title">
                 Welcome back, {activeProfile.name}.
@@ -828,6 +861,15 @@ export default function GuestDashboard({
         onError={(msg) => {
           onError?.(msg);
         }}
+      />
+
+      {/* Avatar & Photo Picker Modal */}
+      <AvatarPickerModal
+        isOpen={showAvatarPicker}
+        currentAvatar={activeProfile.avatar}
+        userName={activeProfile.name}
+        onSave={handleSaveAvatar}
+        onClose={() => setShowAvatarPicker(false)}
       />
     </div>
   );

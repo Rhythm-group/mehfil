@@ -15,6 +15,7 @@ export { default as GuestDashboard } from "./explore/GuestDashboard";
 // Events & Details
 export { default as GatheringDetails } from "./events/GatheringDetails";
 export { default as OpenGathering } from "./events/OpenGathering";
+export { default as PaymentCheckout } from "./payment/PaymentCheckout";
 
 // User Gatherings & Notifications
 export { default as MyGatheringsView } from "./my-gatherings/MyGatheringsView";
@@ -37,6 +38,10 @@ export { default as ReviewsPanel } from "./event-room/ReviewsPanel";
 // Auth & Profile
 export { default as DemoAccount } from "./auth/DemoAccount";
 export { default as HostKycModal } from "./auth/HostKycModal";
+
+// Avatars
+export { default as MehfilAvatar } from "./avatar/MehfilAvatar";
+export { default as AvatarPickerModal } from "./avatar/AvatarPickerModal";
 
 // Scrapbook Design System Assets
 export * from "./scrapbook";

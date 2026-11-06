@@ -15,6 +15,7 @@ export type DemoProfile = {
   kycDocumentType?: KycDocumentType;
   kycIdMasked?: string;
   kycVerifiedAt?: string;
+  avatar?: string;
 };
 
 export type DemoAuth = {

@@ -130,6 +130,13 @@ export function applyRequest(
   id: string,
   token: string,
   answers: JoinAnswers = {},
+  paymentInfo?: {
+    paymentStatus?: "pay-at-venue" | "paid";
+    paymentMethod?: "upi" | "card" | "netbanking" | "venue";
+    paymentId?: string;
+    paidAmount?: number;
+    paidAt?: string;
+  },
 ): State {
   const event = s.events.find((e) => e.id === eventId);
   if (!event) throw Error("Event not found.");
@@ -168,7 +175,15 @@ export function applyRequest(
         status: event.joinMode === "open" ? "approved" : "pending",
         token,
         checkedIn: false,
-        ...(event.priceInr ? { paymentStatus: "pay-at-venue" as const } : {}),
+        ...(event.priceInr
+          ? {
+              paymentStatus: paymentInfo?.paymentStatus || ("pay-at-venue" as const),
+              ...(paymentInfo?.paymentMethod ? { paymentMethod: paymentInfo.paymentMethod } : {}),
+              ...(paymentInfo?.paymentId ? { paymentId: paymentInfo.paymentId } : {}),
+              ...(paymentInfo?.paidAmount !== undefined ? { paidAmount: paymentInfo.paidAmount } : {}),
+              ...(paymentInfo?.paidAt ? { paidAt: paymentInfo.paidAt } : {}),
+            }
+          : {}),
       },
     ],
   };
@@ -477,7 +492,9 @@ export function parseState(text: string): State {
           r.status,
         ) ||
         typeof r.checkedIn !== "boolean" ||
-        (r.paymentStatus !== undefined && r.paymentStatus !== "pay-at-venue"),
+        (r.paymentStatus !== undefined &&
+          r.paymentStatus !== "pay-at-venue" &&
+          r.paymentStatus !== "paid"),
     )
   )
     throw Error("Invalid saved requests.");

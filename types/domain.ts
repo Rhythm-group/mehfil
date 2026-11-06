@@ -41,7 +41,11 @@ export type Request = {
   status: "pending" | "approved" | "declined" | "removed" | "cancelled" | "waitlisted" | "attended";
   token: string;
   checkedIn: boolean;
-  paymentStatus?: "pay-at-venue";
+  paymentStatus?: "pay-at-venue" | "paid";
+  paymentMethod?: "upi" | "card" | "netbanking" | "venue";
+  paymentId?: string;
+  paidAmount?: number;
+  paidAt?: string;
   gender?: Gender;
   ticketCode?: string;
   waitlistedAt?: string;

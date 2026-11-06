@@ -31,6 +31,7 @@ import {
   updateRequestStatusInDb,
   sendMessageToDb,
   submitReviewToDb,
+  processPaymentToDb,
 } from "@/lib/api/client";
 
 import {
@@ -38,6 +39,7 @@ import {
   Footer,
   DiscoveryFeed,
   GatheringDetails,
+  PaymentCheckout,
   NotificationsView,
   MyGatheringsView,
   HostDashboard,
@@ -141,7 +143,7 @@ export default function App() {
       try {
         const saved = localStorage.getItem(AUTH_KEY);
         if (saved) return parseAuth(saved);
-      } catch {}
+      } catch { }
     }
     return initialAuth;
   });
@@ -150,7 +152,7 @@ export default function App() {
       try {
         const saved = localStorage.getItem(KEY);
         if (saved) return parseState(saved);
-      } catch {}
+      } catch { }
     }
     return seed;
   }),
@@ -257,6 +259,7 @@ export default function App() {
         [
           "discover",
           "event",
+          "payment",
           "plans",
           "dashboard",
           "create",
@@ -292,8 +295,8 @@ export default function App() {
   const event = s.events.find((e) => e.id === selected) || s.events[0],
     user = profile?.id || "anonymous";
   const mine = s.requests.find(
-      (r) => r.eventId === event.id && r.user === user,
-    ),
+    (r) => r.eventId === event.id && r.user === user,
+  ),
     access = roomAccess(s, event.id, user);
   const token = mine?.status === "approved" ? mine.token : "";
   const protectedView = [
@@ -305,17 +308,18 @@ export default function App() {
     "scanner",
     "reviews",
     "notifications",
+    "payment",
   ].includes(view);
   const displayView =
     (protectedView && !profile) ||
-    (["create", "dashboard", "scanner"].includes(view) &&
-      !profile?.hostVerified)
+      (["create", "dashboard", "scanner"].includes(view) &&
+        !profile?.hostVerified)
       ? "account"
       : ready &&
-          ["event", "room", "pass", "scanner", "reviews", "dashboard"].includes(
-            view,
-          ) &&
-          !s.events.some((e) => e.id === selected)
+        ["event", "payment", "room", "pass", "scanner", "reviews", "dashboard"].includes(
+          view,
+        ) &&
+        !s.events.some((e) => e.id === selected)
         ? "missing"
         : view;
   const hostAllowed = !!profile?.hostVerified;
@@ -540,6 +544,7 @@ export default function App() {
         ? `Gatherings in ${city.trim()}`
         : "Gatherings everywhere",
     event: event.title,
+    payment: `Checkout · ${event.title}`,
     room: `${event.title} - Room`,
     pass: `${event.title} - Entry pass`,
     scanner: "Door check-in",
@@ -588,7 +593,7 @@ export default function App() {
     .sort((a, b) =>
       position
         ? (gatheringDistance(position, a) ?? Infinity) -
-          (gatheringDistance(position, b) ?? Infinity)
+        (gatheringDistance(position, b) ?? Infinity)
         : 0,
     );
 
@@ -783,7 +788,7 @@ export default function App() {
             onGo={go}
             onShare={shareGathering}
             onCancelRequest={(requestId) => {
-              cancelRsvpInDb(event.id, user).catch(() => {});
+              cancelRsvpInDb(event.id, user).catch(() => { });
               update(
                 (st) => cancelRequest(st, requestId || mine?.id || "", user),
                 "Request cancelled.",
@@ -813,7 +818,7 @@ export default function App() {
                 userId: user,
                 note: combinedNote,
                 gender: answers.woman === "yes" ? "female" : "prefer_not_to_say",
-              }).catch(() => {});
+              }).catch(() => { });
               update(
                 (st) =>
                   applyRequest(
@@ -837,6 +842,75 @@ export default function App() {
             }}
           />
         )}
+        {displayView === "payment" && (
+          <PaymentCheckout
+            event={event}
+            user={user}
+            profile={profile}
+            mine={mine}
+            onGo={go}
+            onBack={() => go("event", event.id)}
+            onConfirmPayment={async (details) => {
+              const { paymentMethod, paymentId, amount, note, gender } = details;
+              processPaymentToDb({
+                eventId: event.id,
+                userId: user,
+                amount,
+                paymentMethod,
+                paymentId,
+                gender,
+                note,
+              }).catch(() => { });
+
+              update((st) => {
+                const existingReq = st.requests.find(
+                  (r) =>
+                    r.eventId === event.id &&
+                    r.user === user &&
+                    r.status !== "cancelled",
+                );
+                if (existingReq) {
+                  return {
+                    ...st,
+                    requests: st.requests.map((r) =>
+                      r.id === existingReq.id
+                        ? {
+                          ...r,
+                          paymentStatus:
+                            paymentMethod === "venue"
+                              ? "pay-at-venue"
+                              : "paid",
+                          paymentMethod,
+                          paymentId,
+                          paidAmount: amount,
+                          paidAt: new Date().toISOString(),
+                        }
+                        : r,
+                    ),
+                  };
+                } else {
+                  return applyRequest(
+                    st,
+                    event.id,
+                    user,
+                    note || "No introduction added.",
+                    crypto.randomUUID(),
+                    crypto.randomUUID(),
+                    { gender },
+                    {
+                      paymentStatus:
+                        paymentMethod === "venue" ? "pay-at-venue" : "paid",
+                      paymentMethod,
+                      paymentId,
+                      paidAmount: amount,
+                      paidAt: new Date().toISOString(),
+                    },
+                  );
+                }
+              }, paymentMethod === "venue" ? "Spot reserved! Pay host at the venue." : "Payment verified! Your spot is confirmed.");
+            }}
+          />
+        )}
         {displayView === "plans" && (
           <MyGatheringsView state={s} user={user} onGo={go} />
         )}
@@ -851,21 +925,21 @@ export default function App() {
             onSetQueueFilter={setQueueFilter}
             onGo={go}
             onApprove={(requestId) => {
-              updateRequestStatusInDb(requestId, "approved").catch(() => {});
+              updateRequestStatusInDb(requestId, "approved").catch(() => { });
               update(
                 (st) => decide(st, requestId, user, "approved"),
                 "Guest approved. Room and entry pass are now available.",
               );
             }}
             onDecline={(requestId) => {
-              updateRequestStatusInDb(requestId, "declined").catch(() => {});
+              updateRequestStatusInDb(requestId, "declined").catch(() => { });
               update(
                 (st) => decide(st, requestId, user, "declined"),
                 "Request declined.",
               );
             }}
             onRemove={(requestId) => {
-              updateRequestStatusInDb(requestId, "removed").catch(() => {});
+              updateRequestStatusInDb(requestId, "removed").catch(() => { });
               update(
                 (st) => decide(st, requestId, user, "removed"),
                 "Access removed. The pass and room are now blocked.",
@@ -1035,10 +1109,10 @@ export default function App() {
                     setNotice("Gathering created and saved to database.");
                   }
                 })
-                .catch(() => {});
+                .catch(() => { });
               try {
                 localStorage.removeItem("mehfil-draft-" + user);
-              } catch {}
+              } catch { }
               go("dashboard", created.id, "host");
               setNotice("Gathering published and saved to database.");
             }}
@@ -1091,7 +1165,7 @@ export default function App() {
                 auth={auth}
                 onGo={go}
                 onSendMessage={(text) => {
-                  sendMessageToDb(event.id, { user, text }).catch(() => {});
+                  sendMessageToDb(event.id, { user, text }).catch(() => { });
                   return update(
                     (st) => ({
                       ...st,
@@ -1137,7 +1211,7 @@ export default function App() {
                 state={s}
                 auth={auth}
                 onSubmitReview={(to, rating, tags) => {
-                  submitReviewToDb(event.id, { from: user, to, rating, tags }).catch(() => {});
+                  submitReviewToDb(event.id, { from: user, to, rating, tags }).catch(() => { });
                   update(
                     (st) =>
                       addReview(st, {

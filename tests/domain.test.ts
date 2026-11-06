@@ -538,7 +538,7 @@ test("paid last-seat cancellation releases capacity and rejoining never records 
         JSON.stringify({
           ...again,
           requests: again.requests.map((r) =>
-            r.id === request.id ? { ...r, paymentStatus: "paid" } : r,
+            r.id === request.id ? { ...r, paymentStatus: "unsupported_crypto" as any } : r,
           ),
         }),
       ),

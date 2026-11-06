@@ -99,7 +99,12 @@ export function dbRequestToDomain(row: DbRequest): Request {
     status: row.status,
     token: row.token,
     checkedIn: row.checked_in,
-    paymentStatus: row.payment_status === "pay-at-venue" ? "pay-at-venue" : undefined,
+    paymentStatus:
+      row.payment_status === "paid"
+        ? "paid"
+        : row.payment_status === "pay-at-venue"
+          ? "pay-at-venue"
+          : undefined,
   };
 }
 

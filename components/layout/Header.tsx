@@ -5,6 +5,7 @@ import type { State, Profile } from "@/types";
 import type { Point } from "@/types/location";
 import CityPicker from "@/components/explore/CityPicker";
 import NavIcon from "@/components/layout/NavIcon";
+import MehfilAvatar from "@/components/avatar/MehfilAvatar";
 
 export interface HeaderProps {
   city: string;
@@ -161,7 +162,12 @@ export default function Header({
               >
                 {profile ? (
                   <>
-                    <span className="user-avatar-initial">{profile.name[0]}</span>
+                    <MehfilAvatar
+                      name={profile.name}
+                      size={28}
+                      avatarConfig={profile.avatar}
+                      className="header-user-avatar"
+                    />
                     <span className="user-name-text">{profile.name}</span>
                   </>
                 ) : (
