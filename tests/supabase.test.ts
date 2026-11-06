@@ -113,5 +113,19 @@ describe("Supabase Integration Suite", () => {
     };
     assert.strictEqual(mockVerification.document_type, "aadhaar");
   });
+
+  test("Database repository serves 10 events across all categories", async () => {
+    const { DatabaseRepository } = await import("../server/db/supabase-repo");
+    const events = await DatabaseRepository.getAllEvents();
+    assert.strictEqual(events.length, 10, "Database must contain exactly 10 initial events");
+
+    const categories = new Set(events.map((e) => e.category));
+    assert.ok(categories.has("Board games"), "Missing Board games");
+    assert.ok(categories.has("Music"), "Missing Music");
+    assert.ok(categories.has("Outdoors"), "Missing Outdoors");
+    assert.ok(categories.has("Study & coding"), "Missing Study & coding");
+    assert.ok(categories.has("Sports"), "Missing Sports");
+    assert.ok(categories.has("Chess"), "Missing Chess");
+  });
 });
 
