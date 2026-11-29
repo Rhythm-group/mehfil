@@ -10048,3 +10048,32 @@ nextjs-portal {
   border: 2px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
+/* Production experience: intentionally compact while the demo keeps its full visual system. */
+.live-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem clamp(1rem,4vw,4rem); border-bottom:1px solid #ddd5cb; background:#fffaf3; position:sticky; top:0; z-index:20; }
+.live-header nav { display:flex; flex-wrap:wrap; gap:.4rem; }
+.live-header nav button { border:0; background:transparent; padding:.6rem .75rem; cursor:pointer; font:inherit; }
+.live-header nav button:hover,.live-header nav button:focus-visible { text-decoration:underline; }
+.live-app { max-width:1100px; min-height:75vh; margin:auto; padding:2rem clamp(1rem,4vw,3rem) 5rem; }
+.live-app .page-heading { margin-bottom:2rem; }
+.live-notice { padding:.9rem 1rem; border:1px solid #b9ab90; background:#fff5db; border-radius:.6rem; margin-bottom:1.5rem; }
+.live-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:1rem; margin-top:1.5rem; }
+.live-event-card { border:1px solid #d8cfc2; border-radius:.8rem; background:#fffaf3; padding:1rem; text-align:left; display:grid; gap:.5rem; cursor:pointer; font:inherit; color:inherit; }
+.live-event-card:hover,.live-event-card:focus-visible { outline:2px solid #6d4a8d; }
+.live-event-card .art { min-height:145px; }
+.live-event-card strong { font-size:1.25rem; }
+.live-panel { max-width:760px; margin:auto; }
+.live-panel h1 { margin:.6rem 0 1rem; }
+.live-panel h2 { margin:1.5rem 0 .5rem; }
+.live-panel form { display:grid; gap:1rem; margin:1.5rem 0; }
+.live-panel label { display:grid; gap:.35rem; font-weight:600; }
+.live-panel input,.live-panel textarea,.live-panel select,.live-app>label input { width:100%; border:1px solid #9d9285; border-radius:.35rem; padding:.7rem; background:#fff; color:#24201e; font:inherit; }
+.live-panel textarea { min-height:90px; resize:vertical; }
+.live-panel button { width:fit-content; margin:.25rem .5rem .25rem 0; }
+.live-event-hero { max-height:320px; overflow:hidden; border-radius:.7rem; margin:1rem 0; }
+.live-event-hero .art { min-height:280px; }
+.live-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%; text-align:left; border:1px solid #ddd5cb; background:#fffaf3; border-radius:.45rem; padding:.8rem; margin:.5rem 0; font:inherit; color:inherit; }
+.live-host-event { border-top:1px solid #d8cfc2; padding:1.5rem 0; margin-top:1.5rem; }
+.live-messages { border:1px solid #ddd5cb; border-radius:.5rem; padding:1rem; max-height:340px; overflow:auto; }
+.live-messages p { margin:.5rem 0; }
+.live-video { width:min(100%,420px); display:block; margin:1rem 0; }
+@media(max-width:650px) { .live-header { align-items:flex-start; flex-direction:column; } .live-header nav button { padding:.4rem; } .live-row { flex-wrap:wrap; } }

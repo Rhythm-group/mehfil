@@ -31,6 +31,7 @@ export type Event = {
   maleCap?: number;
   femaleCap?: number;
   otherCap?: number;
+  status?: "published" | "cancelled";
 };
 
 export type Request = {
@@ -49,6 +50,7 @@ export type Request = {
   gender?: Gender;
   ticketCode?: string;
   waitlistedAt?: string;
+  guestName?: string;
 };
 
 export type Message = {
@@ -56,6 +58,8 @@ export type Message = {
   eventId: string;
   user: string;
   text: string;
+  senderName?: string;
+  createdAt?: string;
 };
 
 export type Review = {

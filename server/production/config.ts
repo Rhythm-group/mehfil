@@ -1,0 +1,59 @@
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
+
+export const isProductionMode = () => true;
+
+export class ApiFailure extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+  }
+}
+
+export function adminDb() {
+  const client = getSupabaseAdminClient();
+  if (!client) throw new ApiFailure("Production database is not configured", 503);
+  // The checked-in Supabase type file predates the production migration and
+  // lacks the Relationships metadata required for PostgREST inference.
+  return client as any;
+}
+
+export function safeError(error: unknown) {
+  if (error instanceof ApiFailure) return error;
+  console.error("[production-api]", error);
+  return new ApiFailure("The request could not be completed", 503);
+}
+
+export function requireText(value: unknown, field: string, max: number, allowEmpty = false) {
+  if (typeof value !== "string" || value.length > max || (!allowEmpty && !value.trim())) {
+    throw new ApiFailure(`Invalid ${field}`, 400);
+  }
+  return value.trim();
+}
+
+export function dbResult(result: { data: any; error: { message: string; code?: string } | null }): any {
+  if (result.error) {
+    const message = result.error.message;
+    const expected: Record<string, number> = {
+      "Event not found": 404,
+      "Reservation not found": 404,
+      "Active reservation not found": 404,
+      "Only the host may decide": 403,
+      "Only the host may check in": 403,
+      "Only the host may cancel": 403,
+      "Host cannot reserve own event": 403,
+      "Paid reservations are unavailable": 403,
+      "Invalid note": 400,
+      "Invalid pass": 400,
+      "Event is closed": 409,
+      "Invalid reservation transition": 409,
+      "Checked-in reservation cannot be cancelled": 409,
+      "Pass already used": 409,
+      "Check-in is available only on the event day": 409,
+      "Started event cannot be cancelled here": 409,
+    };
+    if (expected[message]) throw new ApiFailure(message, expected[message]);
+    if (result.error.code === "23505") throw new ApiFailure("This action was already completed", 409);
+    console.error("[production-db]", result.error);
+    throw new ApiFailure("Database operation failed", 503);
+  }
+  return result.data;
+}

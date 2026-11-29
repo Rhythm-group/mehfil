@@ -18,3 +18,5 @@ playwright-report/
 
 # Project Context
 context.md
+.vercel
+.vercel.bak/

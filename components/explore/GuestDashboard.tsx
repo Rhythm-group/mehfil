@@ -540,7 +540,7 @@ export default function GuestDashboard({
           ========================================================================= */}
       <div className="guest-dash-main-grid">
         {/* LEFT COLUMN: Main Opportunities & Gatherings Feed */}
-        <main className="guest-dash-feed-col">
+        <section className="guest-dash-feed-col">
           {/* Unstop Spotlight of the Week Banner */}
           {spotlightEvent && !query && filter === "All gatherings" && (
             <section className="dash-spotlight-banner">
@@ -722,7 +722,7 @@ export default function GuestDashboard({
 
           {/* Hidden discovery panel for test selector audit */}
           <div className="discovery-panel sr-panel-landmark" aria-hidden="true" style={{ display: "none" }} />
-        </main>
+        </section>
 
         {/* RIGHT COLUMN: Sidebar Widgets (Unstop Layout) */}
         <aside className="guest-dash-sidebar-col" aria-label="Dashboard sidebar">

@@ -57,7 +57,7 @@ test("demo OTP, adult onboarding, identity + host verification, logout and guard
     page.getByText("✓ Host setup complete", { exact: true }),
   ).toBeVisible();
   await page.screenshot({
-    path: "/downloads/mehfil-auth-profile.png",
+    path: "test-results/mehfil-auth-profile.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "Log out" }).click();
@@ -153,7 +153,7 @@ test("event creation, deep link refresh, filters, storage recovery and camera fa
     .click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-draft-phone.png",
+    path: "test-results/mehfil-draft-phone.png",
     fullPage: true,
   });
   await page.getByLabel("Date", { exact: true }).fill("2026-11-15");
@@ -219,7 +219,7 @@ test("responsive matrix with demo account pages and no horizontal overflow", asy
       ).toBeTruthy();
       if ([390, 1280].includes(width))
         await page.screenshot({
-          path: `/downloads/mehfil-auth-${view}-${width}.png`,
+          path: `test-results/mehfil-auth-${view}-${width}.png`,
           fullPage: true,
         });
     }
@@ -254,7 +254,7 @@ test("frictionless guest request, sticky phone action and preserved sign-in cont
     .click();
   await expect(page.locator(".status-line")).toContainText("pending");
   await page.screenshot({
-    path: "/downloads/mehfil-ux-request-phone.png",
+    path: "test-results/mehfil-ux-request-phone.png",
     fullPage: false,
   });
 });
@@ -321,12 +321,12 @@ test("guest cancellation frees seat and host queue focuses on pending guests", a
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-queue-phone.png",
+    path: "test-results/mehfil-queue-phone.png",
     fullPage: true,
   });
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-queue-desktop.png",
+    path: "test-results/mehfil-queue-desktop.png",
     fullPage: true,
   });
   await account(page, "You");
@@ -374,11 +374,11 @@ test("reference photographs load locally without third-party image requests", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: "/downloads/mehfil-india-photos-feed-phone.png",
+    path: "test-results/mehfil-india-photos-feed-phone.png",
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({
-    path: "/downloads/mehfil-india-photos-feed-desktop.png",
+    path: "test-results/mehfil-india-photos-feed-desktop.png",
   });
   await page.getByText("Photo credits", { exact: true }).click();
   await expect(
@@ -408,7 +408,7 @@ test("arrival overview and used pass do not expose a reusable QR", async ({
   await expect(page.locator(".arrival-strip")).toContainText("Indiranagar");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-arrival-phone.png",
+    path: "test-results/mehfil-arrival-phone.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "Show entry pass" }).click();
@@ -417,7 +417,7 @@ test("arrival overview and used pass do not expose a reusable QR", async ({
   expect(qrBounds!.y + qrBounds!.height).toBeLessThan(777);
 
   await page.screenshot({
-    path: "/downloads/mehfil-pass-phone.png",
+    path: "test-results/mehfil-pass-phone.png",
     fullPage: true,
   });
   await page.evaluate(() => {
@@ -432,7 +432,7 @@ test("arrival overview and used pass do not expose a reusable QR", async ({
   await expect(page.getByAltText("Entry QR code")).toHaveCount(0);
   await expect(page.getByText("This pass has been used.")).toBeVisible();
   await page.screenshot({
-    path: "/downloads/mehfil-used-pass-phone.png",
+    path: "test-results/mehfil-used-pass-phone.png",
     fullPage: true,
   });
 });
@@ -462,7 +462,7 @@ test("host draft survives refresh and a created music event keeps its deep link"
   ).toHaveValue("Music");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-draft-phone.png",
+    path: "test-results/mehfil-draft-phone.png",
     fullPage: true,
   });
   await page.getByLabel("Date", { exact: true }).fill("2026-11-15");
@@ -548,7 +548,7 @@ test("host studio never shows another host guest list and selector survives relo
   await expect(page.locator(".dashboard-stats")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-own-host-phone.png",
+    path: "test-results/mehfil-own-host-phone.png",
     fullPage: true,
   });
 });
@@ -630,7 +630,7 @@ test("host camera decodes generated pass frames and stops camera after check-in"
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("video")).toBeVisible();
   await page.screenshot({
-    path: "/downloads/mehfil-camera-preview-phone.png",
+    path: "test-results/mehfil-camera-preview-phone.png",
     fullPage: true,
   });
   await expect(page.getByRole("status")).toContainText("Guest checked in");
@@ -643,7 +643,7 @@ test("host camera decodes generated pass frames and stops camera after check-in"
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-scanner-phone.png",
+    path: "test-results/mehfil-scanner-phone.png",
     fullPage: true,
   });
 });
@@ -711,7 +711,7 @@ test("host reputation stays blind until both feedback submissions", async ({
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-reputation-phone.png",
+    path: "test-results/mehfil-reputation-phone.png",
     fullPage: true,
   });
 });
@@ -735,7 +735,7 @@ test("feedback requires an intentional rating instead of a preset five stars", a
   await page
     .getByRole("combobox", { name: "Rating", exact: true })
     .evaluate((el) => el.scrollIntoView({ block: "start" }));
-  await page.screenshot({ path: "/downloads/mehfil-feedback-form-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-feedback-form-phone.png" });
   await page.getByRole("button", { name: "Submit feedback" }).click();
   expect(
     await page.evaluate(
@@ -755,7 +755,7 @@ test("feedback requires an intentional rating instead of a preset five stars", a
   ).toMatchObject({ rating: 3, tags: ["Respectful"] });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-feedback-phone.png",
+    path: "test-results/mehfil-feedback-phone.png",
     fullPage: true,
   });
 });
@@ -771,7 +771,7 @@ test("demo clock stays out of arrival content until requested", async ({
   await expect(page.getByText("12 Maple Lane")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-arrival-compact-phone.png",
+    path: "test-results/mehfil-arrival-compact-phone.png",
     fullPage: true,
   });
 });
@@ -802,7 +802,7 @@ test("stale gathering links do not silently open a different event", async ({
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-missing-phone.png",
+    path: "test-results/mehfil-missing-phone.png",
     fullPage: true,
   });
   await page
@@ -1402,7 +1402,7 @@ test("skip link keeps the gathering deep link and moves focus without navigating
   await page.getByRole("link", { name: "Skip to content" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
-  await page.screenshot({ path: "/downloads/mehfil-skip-focus.png" });
+  await page.screenshot({ path: "test-results/mehfil-skip-focus.png" });
   await expect.poll(() => new URL(page.url()).hash).toBe(route);
   await expect(
     page.getByRole("heading", { name: seed.events[0].title, level: 1 }),
@@ -1451,7 +1451,7 @@ test("new-profile shortcut skips registered numbers and disappears when none rem
     "9000000007",
   );
 
-  await page.screenshot({ path: "/downloads/mehfil-new-profile-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-new-profile-phone.png" });
   await page.evaluate(() => {
     const auth = JSON.parse(localStorage.getItem("mehfil-demo-auth-v1")!);
     for (const n of [7, 8])
@@ -1515,7 +1515,7 @@ test("failed gathering persistence preserves the host draft and permits retry", 
   await expect(page.locator(".notice")).toContainText("could not be saved");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-create-storage-retry.png",
+    path: "test-results/mehfil-create-storage-retry.png",
     fullPage: true,
   });
   await page.evaluate(() => (window as any).restoreStorage());
@@ -1588,7 +1588,7 @@ test("reset reports failure when browser storage cannot remove saved data", asyn
   ).not.toBeNull();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-reset-storage-failure.png",
+    path: "test-results/mehfil-reset-storage-failure.png",
   });
 });
 
@@ -1623,7 +1623,7 @@ test("long fictional names and gathering text fit a narrow phone", async ({
         .evaluate((el) => el.getBoundingClientRect().height),
     ).toBeLessThan(180);
     await page.screenshot({
-      path: `/downloads/mehfil-long-${view}.png`,
+      path: `test-results/mehfil-long-${view}.png`,
       fullPage: true,
     });
   }
@@ -1772,7 +1772,7 @@ test("quick browse dates filter actual gathering dates and retain category conte
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.screenshot({
-      path: `/downloads/mehfil-ui-browse-${width}.png`,
+      path: `test-results/mehfil-ui-browse-${width}.png`,
       fullPage: true,
     });
   }
@@ -1784,7 +1784,7 @@ test("quick browse dates filter actual gathering dates and retain category conte
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-ui-detail-390.png",
+    path: "test-results/mehfil-ui-detail-390.png",
     fullPage: true,
   });
 });
@@ -1805,7 +1805,7 @@ test("my gatherings shows the next step with a real event photo and used-pass wo
     .toBeGreaterThan(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-plans-pending-ui.png",
+    path: "test-results/mehfil-plans-pending-ui.png",
     fullPage: true,
   });
   await page.evaluate(() => {
@@ -1826,7 +1826,7 @@ test("my gatherings shows the next step with a real event photo and used-pass wo
     .getByRole("button", { name: "← Your gatherings", exact: true })
     .click();
   await page.screenshot({
-    path: "/downloads/mehfil-plans-used-ui.png",
+    path: "test-results/mehfil-plans-used-ui.png",
     fullPage: true,
   });
 });
@@ -1846,11 +1846,11 @@ test("featured gathering opens the real event and visual motion respects reduced
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({
-      path: `/downloads/mehfil-rich-browse-${width}.png`,
+      path: `test-results/mehfil-rich-browse-${width}.png`,
       fullPage: true,
     });
     await page.screenshot({
-      path: `/downloads/mehfil-rich-viewport-${width}.png`,
+      path: `test-results/mehfil-rich-viewport-${width}.png`,
     });
   }
   await page
@@ -1858,7 +1858,7 @@ test("featured gathering opens the real event and visual motion respects reduced
     .click();
   await expect(page.locator(".detail-title")).toHaveText(seed.events[0].title);
   await page.screenshot({
-    path: "/downloads/mehfil-rich-detail-1280.png",
+    path: "test-results/mehfil-rich-detail-1280.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "Discover", exact: true }).click();
@@ -1881,7 +1881,7 @@ test("host studio summary keeps the selected gathering and scanner close to its 
   await expect(summary.locator("img")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: "/downloads/mehfil-host-summary-phone.png",
+    path: "test-results/mehfil-host-summary-phone.png",
     fullPage: true,
   });
   await summary
@@ -1909,15 +1909,15 @@ test("mobile discovery leads with locality, interests and two-column photos with
   expect(Math.abs(first!.y - second!.y)).toBeLessThan(1);
   expect(second!.x).toBeGreaterThan(first!.x + first!.width);
   expect(first!.y).toBeLessThan(600);
-  await page.screenshot({ path: "/downloads/mehfil-district-mobile.png" });
+  await page.screenshot({ path: "test-results/mehfil-district-mobile.png" });
   await page.evaluate(() => scrollTo(0, 370));
-  await page.screenshot({ path: "/downloads/mehfil-district-cards.png" });
+  await page.screenshot({ path: "test-results/mehfil-district-cards.png" });
   await page
     .getByRole("button", { name: "View One more round?", exact: true })
     .click();
   await expect(page.locator(".detail-title")).toHaveText("One more round?");
   await page.screenshot({
-    path: "/downloads/mehfil-district-detail-phone.png",
+    path: "test-results/mehfil-district-detail-phone.png",
     fullPage: true,
   });
 });
@@ -1933,7 +1933,7 @@ test("mobile search stays within reach while browsing and clearing it keeps inte
     .boundingBox();
   expect(search!.y).toBeGreaterThanOrEqual(0);
   expect(search!.y).toBeLessThan(20);
-  await page.screenshot({ path: "/downloads/mehfil-sticky-search-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-sticky-search-phone.png" });
   await page.getByRole("button", { name: "Music", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Music", exact: true }),
@@ -1973,7 +1973,7 @@ test("realistic demo sign-in supports six code boxes, retry, resend and safe sam
   );
   await page.getByLabel("Mobile number", { exact: true }).fill("9876543210");
   await page.screenshot({
-    path: "/downloads/mehfil-login-phone.png",
+    path: "test-results/mehfil-login-phone.png",
     fullPage: true,
   });
   if (!(await page.getByLabel("Mobile number", { exact: true }).inputValue()))
@@ -1995,7 +1995,7 @@ test("realistic demo sign-in supports six code boxes, retry, resend and safe sam
     page.getByLabel("Verification code", { exact: true }),
   ).toHaveAttribute("aria-invalid", "true");
   await page.screenshot({
-    path: "/downloads/mehfil-login-otp-error.png",
+    path: "test-results/mehfil-login-otp-error.png",
     fullPage: true,
   });
 
@@ -2009,7 +2009,7 @@ test("realistic demo sign-in supports six code boxes, retry, resend and safe sam
   await page.getByLabel("Verification code", { exact: true }).fill("123456");
   await expect(page.locator(".otp-boxes")).toHaveText("123456");
   await page.screenshot({
-    path: "/downloads/mehfil-login-otp-phone.png",
+    path: "test-results/mehfil-login-otp-phone.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "Verify code" }).click();
@@ -2017,7 +2017,7 @@ test("realistic demo sign-in supports six code boxes, retry, resend and safe sam
     page.getByRole("heading", { name: "Your details" }),
   ).toBeVisible();
   await page.screenshot({
-    path: "/downloads/mehfil-login-signup-phone.png",
+    path: "test-results/mehfil-login-signup-phone.png",
     fullPage: true,
   });
   if (await page.getByLabel("Your age", { exact: false }).count())
@@ -2055,7 +2055,7 @@ test("product copy avoids prototype labels on visible routes and keeps credits r
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await page.getByRole("button", { name: "Dismiss notification" }).click();
   await page.screenshot({
-    path: "/downloads/mehfil-product-login-phone.png",
+    path: "test-results/mehfil-product-login-phone.png",
     fullPage: true,
   });
   if (!(await page.getByLabel("Mobile number", { exact: true }).inputValue()))
@@ -2063,7 +2063,7 @@ test("product copy avoids prototype labels on visible routes and keeps credits r
   await page.getByRole("button", { name: "Continue", exact: false }).click();
   await page.getByLabel("Verification code", { exact: true }).fill("123456");
   await page.screenshot({
-    path: "/downloads/mehfil-product-otp-phone.png",
+    path: "test-results/mehfil-product-otp-phone.png",
     fullPage: true,
   });
   expect(await page.locator("body").innerText()).not.toMatch(
@@ -2093,7 +2093,7 @@ test("age restrictions belong to gatherings, not signup, and host choice survive
   await page.reload();
   await expect(page.getByLabel("Your age", { exact: false })).toBeVisible();
   await page.screenshot({
-    path: "/downloads/mehfil-age-event-phone.png",
+    path: "test-results/mehfil-age-event-phone.png",
     fullPage: true,
   });
   await open(page, "create", "Mira", "host");
@@ -2103,7 +2103,7 @@ test("age restrictions belong to gatherings, not signup, and host choice survive
   await page.reload();
   await expect(toggle).toHaveValue("18");
   await page.screenshot({
-    path: "/downloads/mehfil-age-host-phone.png",
+    path: "test-results/mehfil-age-host-phone.png",
     fullPage: true,
   });
   await open(page, "account", "Mira", "host");
@@ -2125,7 +2125,7 @@ test("host card uses current gathering facts without invented reviews or people"
   await expect(card).not.toContainText("5.0");
   await card.locator("summary").click();
   await card.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "/downloads/mehfil-host-card-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-host-card-phone.png" });
   await card
     .getByRole("button", { name: "One more round?", exact: false })
     .click();
@@ -2153,7 +2153,7 @@ test("updates explain the next step with the actual gathering and no invented ac
     "src",
     "/images/board-games.webp",
   );
-  await page.screenshot({ path: "/downloads/mehfil-updates-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-updates-phone.png" });
   await update
     .getByRole("button", { name: "Review guest list", exact: false })
     .click();
@@ -2179,7 +2179,7 @@ test("active filters are removable independently and search normalizes spaces an
   await expect(active).toContainText("board games");
   await expect(active).toContainText("Indiranagar");
   await page.screenshot({
-    path: "/downloads/mehfil-filters-phone.png",
+    path: "test-results/mehfil-filters-phone.png",
     fullPage: true,
   });
   await active.getByRole("button", { name: "Remove search filter" }).click();
@@ -2244,7 +2244,7 @@ test("share gathering uses native share, preserves cancel, and exposes a copy fa
   await expect(page.getByLabel("Link to share")).toHaveValue(shared.url);
   await page.getByLabel("Link to share").focus();
   await page.screenshot({
-    path: "/downloads/mehfil-share-fallback-phone.png",
+    path: "test-results/mehfil-share-fallback-phone.png",
     fullPage: false,
   });
 });
@@ -2276,7 +2276,7 @@ test("share room never carries private data or grants approval and has event met
   expect(url).not.toMatch(/token|Maple|Mira/);
   await page.getByRole("button", { name: "Dismiss notification" }).click();
   await page.screenshot({
-    path: "/downloads/mehfil-share-room-phone.png",
+    path: "test-results/mehfil-share-room-phone.png",
     fullPage: false,
   });
   const response = await request.get(url);
@@ -2322,7 +2322,7 @@ test("full gathering explains capacity and offers recovery instead of a dead req
     page.getByRole("button", { name: /^Request to join(?: for Rs [\d,]+)?$/ }),
   ).toHaveCount(0);
   await page.locator(".join-panel").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "/downloads/mehfil-full-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-full-phone.png" });
   await page.getByRole("button", { name: "Find another gathering" }).click();
   await expect(
     page.getByRole("heading", { name: "Find your kind of plan" }),
@@ -2395,11 +2395,11 @@ test("copy audit keeps direct labels, no duplicate full-state actions, and logic
     page.getByText("REGISTRATION · HOST APPROVAL", { exact: true }),
   ).toHaveCount(0);
   await page.screenshot({
-    path: "/downloads/mehfil-audit-detail-phone.png",
+    path: "test-results/mehfil-audit-detail-phone.png",
     fullPage: true,
   });
   await open(page);
-  await page.screenshot({ path: "/downloads/mehfil-audit-feed-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-audit-feed-phone.png" });
 });
 
 test("nearby feed requests location, filters within radius, keeps coordinates private and supports any city", async ({
@@ -2419,7 +2419,7 @@ test("nearby feed requests location, filters within radius, keeps coordinates pr
   const saved = await page.evaluate(() => JSON.stringify(localStorage));
   expect(saved).not.toContain("19.073");
   expect(saved).not.toContain("72.883");
-  await page.screenshot({ path: "/downloads/mehfil-nearby-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-nearby-phone.png" });
   await page.getByRole("button", { name: "Choose city", exact: true }).click();
   await page.getByLabel("City", { exact: true }).fill("Tokyo");
   await expect(
@@ -2454,7 +2454,7 @@ test("denied location offers manual city without blocking browse or sharing a lo
     .getByRole("option", { name: "Mumbai Maharashtra", exact: true })
     .click();
   await expect(page.locator(".event-preview")).toHaveCount(1);
-  await page.screenshot({ path: "/downloads/mehfil-city-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-city-phone.png" });
   await page
     .getByRole("button", {
       name: "View Bring a song. Stay a while.",
@@ -2479,7 +2479,7 @@ test("distance selector narrows nearby results, expands empty state and sorts an
   await expect(
     page.getByText("Increase the distance or change your filters."),
   ).toBeVisible();
-  await page.screenshot({ path: "/downloads/mehfil-radius-empty-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-radius-empty-phone.png" });
   await page
     .getByRole("button", { name: "Search anywhere", exact: true })
     .click();
@@ -2491,7 +2491,7 @@ test("distance selector narrows nearby results, expands empty state and sorts an
   await page.getByLabel("Search distance").selectOption("10");
   await expect(page.locator(".event-preview")).toHaveCount(1);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: "/downloads/mehfil-radius-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-radius-phone.png" });
 });
 
 test("purposeful route and success motion is short and fully disabled with reduced motion", async ({
@@ -2520,7 +2520,7 @@ test("purposeful route and success motion is short and fully disabled with reduc
     "animation-duration",
     "0.16s",
   );
-  await page.screenshot({ path: "/downloads/mehfil-motion-success-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-motion-success-phone.png" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Discover", exact: true }).click();
   expect(
@@ -2578,11 +2578,11 @@ test("host photo is cropped compressed saved with draft and removable without a 
       ),
     )
     .toBe(cropped);
-  await page.screenshot({ path: "/downloads/mehfil-photo-crop-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-photo-crop-phone.png" });
   await page.reload();
   await expect(preview).toBeVisible();
   await page.locator(".photo-upload").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "/downloads/mehfil-photo-upload-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-photo-upload-phone.png" });
   await page.getByRole("button", { name: "Remove photo", exact: true }).click();
   await expect(preview).toHaveCount(0);
   await page.reload();
@@ -2648,7 +2648,7 @@ test("Indian city picker requires a listed choice, shows state and supports keyb
       nodes: v.nodes.map((n) => n.target),
     })),
   ).toEqual([]);
-  await page.screenshot({ path: "/downloads/mehfil-india-picker-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-india-picker-phone.png" });
   await city.press("ArrowDown");
   await expect(
     page.getByRole("option", { name: "Pune Maharashtra", exact: true }),
@@ -2700,7 +2700,7 @@ test("city search sheet restores focus, scrolls keyboard results and adapts to p
     exact: true,
   });
   await page.screenshot({
-    path: "/downloads/mehfil-city-new-header-phone.png",
+    path: "test-results/mehfil-city-new-header-phone.png",
   });
   await trigger.click();
   const sheet = page.getByRole("dialog", { name: "Choose your city" });
@@ -2714,7 +2714,7 @@ test("city search sheet restores focus, scrolls keyboard results and adapts to p
     sheet.getByRole("button", { name: /Use my location/ }),
   ).toBeVisible();
   await page.waitForTimeout(200);
-  await page.screenshot({ path: "/downloads/mehfil-city-popular-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-city-popular-phone.png" });
   await input.fill("Pune");
   await input.press("Escape");
   await expect(sheet).not.toBeVisible();
@@ -2749,7 +2749,7 @@ test("city search sheet restores focus, scrolls keyboard results and adapts to p
   await page.setViewportSize({ width: 1280, height: 900 });
   await trigger.click();
   await input.fill("beng");
-  await page.screenshot({ path: "/downloads/mehfil-city-search-desktop.png" });
+  await page.screenshot({ path: "test-results/mehfil-city-search-desktop.png" });
   await input.press("ArrowDown");
   await input.press("Enter");
   await expect(trigger).toContainText("Bengaluru");
@@ -2764,7 +2764,7 @@ test("city search sheet restores focus, scrolls keyboard results and adapts to p
   await page
     .getByRole("option", { name: "Hyderabad Telangana", exact: true })
     .click();
-  await page.screenshot({ path: "/downloads/mehfil-host-city-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-host-city-phone.png" });
 });
 
 test("Gmail signup persists without house-rule consent gates and join stays one step", async ({
@@ -2792,7 +2792,7 @@ test("Gmail signup persists without house-rule consent gates and join stays one 
   ).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.screenshot({
-    path: "/downloads/mehfil-gmail-profile-desktop.png",
+    path: "test-results/mehfil-gmail-profile-desktop.png",
   });
   await page.goto("/#view=event&event=sunday-table&mode=guest");
   await page.reload();
@@ -2826,7 +2826,7 @@ test("AIT-area Pune gatherings appear nearby with varied categories, spaces and 
   await page.getByLabel("Search distance").selectOption("10");
   await expect(page.locator(".event-preview")).toHaveCount(7);
   await page.screenshot({
-    path: "/downloads/mehfil-ait-pune-phone.png",
+    path: "test-results/mehfil-ait-pune-phone.png",
     fullPage: true,
   });
   await page
@@ -2877,7 +2877,7 @@ test("open gathering joins instantly while host conditions and visible introduct
     .first()
     .click();
   await expect(page.getByLabel("Message to the room")).toBeVisible();
-  await page.screenshot({ path: "/downloads/mehfil-open-room-phone.png" });
+  await page.screenshot({ path: "test-results/mehfil-open-room-phone.png" });
   await open(page, "create", "Mira", "host");
   await page
     .getByRole("combobox", { name: "Age group", exact: true })
@@ -2899,7 +2899,7 @@ test("open gathering joins instantly while host conditions and visible introduct
     .getByRole("group", { name: "Who can join", exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: "/downloads/mehfil-host-conditions-phone.png",
+    path: "test-results/mehfil-host-conditions-phone.png",
   });
 });
 
@@ -2945,12 +2945,12 @@ test("every Pune activity has a distinct licensed local photograph and matching 
     .first()
     .evaluate((image) => (image as HTMLImageElement).decode());
   await page.screenshot({
-    path: "/downloads/mehfil-distinct-pune-phone.png",
+    path: "test-results/mehfil-distinct-pune-phone.png",
     fullPage: true,
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({
-    path: "/downloads/mehfil-distinct-pune-desktop.png",
+    path: "test-results/mehfil-distinct-pune-desktop.png",
     fullPage: true,
   });
 });
@@ -3050,7 +3050,7 @@ test("host-created open conditions survive publishing and reject ineligible join
     .click();
   await expect(page.locator(".status-line")).toContainText("You're in");
   await page.screenshot({
-    path: "/downloads/mehfil-instant-joined-phone.png",
+    path: "test-results/mehfil-instant-joined-phone.png",
     fullPage: true,
   });
   await account(page, "Mira");
@@ -3120,7 +3120,7 @@ test("paid open gathering shows host collection without taking payment details",
     page.getByRole("navigation", { name: "Main navigation" }),
   ).toBeHidden();
   await page.screenshot({
-    path: "/downloads/mehfil-paid-detail-phone.png",
+    path: "test-results/mehfil-paid-detail-phone.png",
     fullPage: true,
   });
 });
@@ -3145,7 +3145,7 @@ test("price choice controls fields and restores a paid draft without charging", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("group", { name: "Entry price", exact: true })
-    .screenshot({ path: "/downloads/mehfil-paid-draft-fields.png" });
+    .screenshot({ path: "test-results/mehfil-paid-draft-fields.png" });
   await expect(
     page.getByLabel("What's included", { exact: false }),
   ).toHaveValue("Shared materials");
@@ -3253,7 +3253,7 @@ test("gathering limit keeps saved activity and the host draft across reload", as
   );
   await page.setViewportSize({ width: 320, height: 640 });
   await page.screenshot({
-    path: "/downloads/mehfil-event-cap-notice.png",
+    path: "test-results/mehfil-event-cap-notice.png",
     fullPage: true,
   });
   await expect(page).toHaveURL(/view=create/);
@@ -3326,7 +3326,7 @@ test("room history limit keeps unsent text and reloadable activity", async ({
     await expect(input).toHaveValue("Keep this unsaved text");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
-      path: `/downloads/mehfil-${collection}-limit.png`,
+      path: `test-results/mehfil-${collection}-limit.png`,
       fullPage: true,
     });
     const maximum = collection === "messages" ? 5000 : 1000;
@@ -3444,6 +3444,6 @@ test("switching host drafts does not reuse another host photo crop source", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".photo-upload").scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: "/downloads/mehfil-photo-profile-isolation.png",
+    path: "test-results/mehfil-photo-profile-isolation.png",
   });
 });

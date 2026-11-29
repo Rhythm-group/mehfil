@@ -51,6 +51,7 @@ export function dbEventToDomain(row: DbEvent): Event {
     joinMode: (row.join_mode as "open" | "approval") ?? "approval",
     priceInr: row.price_inr ?? undefined,
     includes: row.includes ?? undefined,
+    status: row.status ?? "published",
   };
 }
 
@@ -135,6 +136,7 @@ export function dbMessageToDomain(row: DbMessage): Message {
     eventId: row.event_id,
     user: row.user_id,
     text: row.text,
+    createdAt: row.created_at,
   };
 }
 

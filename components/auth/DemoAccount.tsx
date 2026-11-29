@@ -12,12 +12,7 @@ import type { UserRole, KycDocumentType } from "@/types/auth";
 import MehfilAvatar from "@/components/avatar/MehfilAvatar";
 import AvatarPickerModal from "@/components/avatar/AvatarPickerModal";
 
-const demoSuggestedPhones = [
-  { phone: "9000000001", label: "Host (Mira)", role: "host" as UserRole },
-  { phone: "9000000002", label: "Host (Dev)", role: "host" as UserRole },
-  { phone: "9000000003", label: "Host (Arjun)", role: "host" as UserRole },
-  { phone: "9000000006", label: "Guest (Alex)", role: "guest" as UserRole },
-];
+
 
 export default function DemoAccount({
   auth,
@@ -92,7 +87,7 @@ export default function DemoAccount({
     try {
       const verified = verifyOtp(codeToVerify);
       if (!verified) {
-        setError("That code isn't right. Check it and try again. (Demo: 123456)");
+        setError("That code isn't right. Check it and try again.");
         otpInput.current?.focus();
         return;
       }
@@ -510,26 +505,7 @@ export default function DemoAccount({
                 </p>
               )}
 
-              {/* Demo Fast-Fill Chips */}
-              <div className="demo-chip-section">
-                <span className="demo-chip-title">Demo accounts:</span>
-                <div className="demo-chip-row">
-                  {demoSuggestedPhones.map((d) => (
-                    <button
-                      key={d.phone}
-                      type="button"
-                      className={`demo-chip ${phone === d.phone ? "is-active" : ""}`}
-                      onClick={() => {
-                        setPhone(d.phone);
-                        setSelectedRole(d.role);
-                        setError("");
-                      }}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+
 
               <button type="submit" className="primary auth-submit-btn">
                 Continue
@@ -606,26 +582,11 @@ export default function DemoAccount({
                         handleVerifyOtp(next);
                       }
                     }}
-                    placeholder="123456"
+                    placeholder="······"
                     required
                   />
                 </div>
               </label>
-
-              {/* Demo Helper Badge */}
-              <div className="otp-demo-helper">
-                <button
-                  type="button"
-                  className="otp-autofill-btn"
-                  onClick={() => {
-                    setOtp("123456");
-                    setError("");
-                    handleVerifyOtp("123456");
-                  }}
-                >
-                  ⚡ Demo code: <strong>123456</strong> (click to auto-verify)
-                </button>
-              </div>
 
               {error && (
                 <p className="auth-error" role="alert">
@@ -809,10 +770,10 @@ export default function DemoAccount({
                     }
                     setKycOtpSent(true);
                     setError("");
-                    onError("UIDAI OTP sent to Aadhaar-linked mobile (Use demo: 123456).");
+                    onError("UIDAI OTP sent to Aadhaar-linked mobile.");
                   } else {
-                    if (kycOtp !== "123456") {
-                      setError("Invalid Aadhaar OTP. Enter demo code 123456.");
+                    if (!/^\d{6}$/.test(kycOtp)) {
+                      setError("Invalid Aadhaar OTP.");
                       return;
                     }
                     const masked = `XXXX-XXXX-${idNumber.slice(-4)}`;
@@ -856,7 +817,7 @@ export default function DemoAccount({
                       maxLength={6}
                       value={kycOtp}
                       onChange={(e) => setKycOtp(e.target.value.replace(/\D/g, ""))}
-                      placeholder="123456"
+                      placeholder="······"
                       required
                     />
                   </label>
@@ -1099,28 +1060,7 @@ export default function DemoAccount({
               </button>
             </div>
 
-            <hr className="auth-hr" />
 
-            <div className="auth-account-switch-wrap">
-              <label htmlFor="switch-demo-account-select">
-                <span className="label-caption">Switch demo account</span>
-                <select
-                  id="switch-demo-account-select"
-                  aria-label="Switch account"
-                  value={active.id}
-                  onChange={(e) => {
-                    onChange({ ...auth, activeId: e.target.value });
-                    onError("Account switched.");
-                  }}
-                >
-                  {auth.profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {p.hostVerified ? "Host (Verified)" : "Guest"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
 
             <button
               type="button"

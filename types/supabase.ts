@@ -83,6 +83,7 @@ export interface Database {
           join_mode: string;
           price_inr: number | null;
           includes: string | null;
+          status: "published" | "cancelled";
           created_at: string;
         };
         Insert: {
@@ -114,6 +115,7 @@ export interface Database {
           join_mode?: string;
           price_inr?: number | null;
           includes?: string | null;
+          status?: "published" | "cancelled";
           created_at?: string;
         };
         Update: {
@@ -145,6 +147,7 @@ export interface Database {
           join_mode?: string;
           price_inr?: number | null;
           includes?: string | null;
+          status?: "published" | "cancelled";
           created_at?: string;
         };
       };
@@ -154,36 +157,42 @@ export interface Database {
           event_id: string;
           user_id: string;
           note: string;
-          status: "pending" | "approved" | "declined" | "removed" | "cancelled";
+          status: "pending" | "approved" | "waitlisted" | "declined" | "removed" | "cancelled";
           token: string;
+          ticket_code: string | null;
           checked_in: boolean;
           checked_in_at: string | null;
           payment_status: "pay-at-venue" | "paid" | null;
           created_at: string;
+          updated_at: string;
         };
         Insert: {
           id?: string;
           event_id: string;
           user_id: string;
           note?: string;
-          status?: "pending" | "approved" | "declined" | "removed" | "cancelled";
+          status?: "pending" | "approved" | "waitlisted" | "declined" | "removed" | "cancelled";
           token?: string;
+          ticket_code?: string | null;
           checked_in?: boolean;
           checked_in_at?: string | null;
           payment_status?: "pay-at-venue" | "paid" | null;
           created_at?: string;
+          updated_at?: string;
         };
         Update: {
           id?: string;
           event_id?: string;
           user_id?: string;
           note?: string;
-          status?: "pending" | "approved" | "declined" | "removed" | "cancelled";
+          status?: "pending" | "approved" | "waitlisted" | "declined" | "removed" | "cancelled";
           token?: string;
+          ticket_code?: string | null;
           checked_in?: boolean;
           checked_in_at?: string | null;
           payment_status?: "pay-at-venue" | "paid" | null;
           created_at?: string;
+          updated_at?: string;
         };
       };
       host_verifications: {

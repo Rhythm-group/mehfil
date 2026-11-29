@@ -1,22 +1,27 @@
 # Mehfil
 
-A local-only Next.js prototype for small, free and paid gatherings across India. Working name for the Events + District concept, not a cleared trademark.
+A Next.js event platform with a live, free-event backend path and a separate browser-local demo. Working name for the Events + District concept, not a cleared trademark.
 
-## Run
+## Live backend work
+
+The repository now has a production mode for authenticated free gatherings, database-backed reservations, host review, room messages, reports, and one-use check-in. Follow [backend operations](docs/backend-operations.md) before deployment. Development defaults to the demo; production builds default to the live path unless `NEXT_PUBLIC_MEHFIL_MODE=demo` is explicitly set. The release plan and remaining launch gates are in [backend production readiness](docs/backend-production-readiness.md).
+
+Production mode needs a Next.js server runtime. Online payments and automated host KYC remain disabled in production mode. The historical static deployment notes further down are retained for reference and are not valid deployment instructions for the current app.
+
+## Run the demo locally
 
 Requires Node.js 22+ and npm.
 
 ```sh
 npm ci
-npm run dev
+NEXT_PUBLIC_MEHFIL_MODE=demo npm run dev
 ```
 
 Open http://127.0.0.1:3000 in your own browser. No account, API key or paid service needed.
 
 ```sh
 npm test
-npm run build
-python3 -m http.server 3000 --directory out
+NEXT_PUBLIC_MEHFIL_MODE=production npm run build
 ```
 
 Browser tests use Playwright and a Chrome executable. Set `CHROME_BIN` if Chrome is not at the default Linux path, or install Playwright Chromium and point it there.
@@ -25,7 +30,11 @@ Browser tests use Playwright and a Chrome executable. Set `CHROME_BIN` if Chrome
 npm run test:e2e
 ```
 
-## Try the full flow
+## Historical demo notes
+
+The following sections document the original browser-local prototype. They describe simulated authentication, local storage, and static hosting. Use [backend operations](docs/backend-operations.md) for the live deployment.
+
+### Try the full demo flow
 
 1. Browse a gathering, sign in using any fictional ten-digit phone and OTP 123456, optionally add an introduction and join an open gathering or request host approval. Age/eligibility answers appear only when the host sets conditions.
 2. In Profile, log out and sign in with the matching fictional host number (Mira: 9000000002 for the board-game gathering). Open Host studio and approve the request.

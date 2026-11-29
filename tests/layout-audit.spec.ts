@@ -70,7 +70,7 @@ for (const [width, height] of [
       expect(overflow, `${view} clipped elements`).toEqual([]);
       if ([320, 390, 768, 1440, 844].includes(width))
         await page.screenshot({
-          path: `/downloads/layout-${width}-${view}.png`,
+          path: `test-results/layout-${width}-${view}.png`,
           fullPage: true,
         });
     }
@@ -84,7 +84,7 @@ for (const [width, height] of [
       ),
     ).toBeTruthy();
     await page.screenshot({
-      path: `/downloads/layout-${width}-picker.png`,
+      path: `test-results/layout-${width}-picker.png`,
       fullPage: true,
     });
   });
@@ -125,7 +125,7 @@ test("large fonts and reduced-height focused forms remain reachable", async ({
       await field.scrollIntoViewIfNeeded();
     }
     await page.screenshot({
-      path: `/downloads/layout-large-${view}.png`,
+      path: `test-results/layout-large-${view}.png`,
       fullPage: true,
     });
   }
@@ -160,7 +160,7 @@ test("every selected category ring fits inside its scrollport on phone and deskt
     await buttons.first().click();
     await rail.evaluate((el) => el.scrollTo(0, 0));
     await rail.screenshot({
-      path: `/downloads/category-ring-fixed-${width}.png`,
+      path: `test-results/category-ring-fixed-${width}.png`,
     });
   }
 });
@@ -193,7 +193,7 @@ for (const width of [320, 390, 768, 1440])
       .click();
     await expect(page.getByAltText("Entry QR code")).toBeVisible();
     await page.screenshot({
-      path: `/downloads/layout-guest-pass-${width}.png`,
+      path: `test-results/layout-guest-pass-${width}.png`,
       fullPage: true,
     });
     await page.goto("/#view=room&event=bhosari-badminton&mode=guest");
@@ -207,7 +207,7 @@ for (const width of [320, 390, 768, 1440])
       "room long word",
     ).toBeTruthy();
     await page.screenshot({
-      path: `/downloads/layout-guest-room-${width}.png`,
+      path: `test-results/layout-guest-room-${width}.png`,
       fullPage: true,
     });
     await page.goto("/");
@@ -215,7 +215,7 @@ for (const width of [320, 390, 768, 1440])
     await page.getByLabel("Search gatherings").fill("zzzzzzzzzznotfound");
     await expect(page.getByText("No gatherings match just yet.")).toBeVisible();
     await page.screenshot({
-      path: `/downloads/layout-guest-empty-${width}.png`,
+      path: `test-results/layout-guest-empty-${width}.png`,
       fullPage: true,
     });
     await page.goto("/#view=event&event=missing&mode=guest");
@@ -227,7 +227,7 @@ for (const width of [320, 390, 768, 1440])
       "missing event",
     ).toBeTruthy();
     await page.screenshot({
-      path: `/downloads/layout-guest-error-${width}.png`,
+      path: `test-results/layout-guest-error-${width}.png`,
       fullPage: true,
     });
   });
@@ -264,6 +264,6 @@ test("status banner stays in flow without masking content and dismisses itself",
     main: document.querySelector("main")!.getBoundingClientRect().top,
   }));
   expect(bounds.notice).toBeLessThanOrEqual(bounds.main + 1);
-  await page.screenshot({ path: "/downloads/status-banner-flow-phone.png" });
+  await page.screenshot({ path: "test-results/status-banner-flow-phone.png" });
   await expect(notice).toHaveCount(0, { timeout: 12000 });
 });

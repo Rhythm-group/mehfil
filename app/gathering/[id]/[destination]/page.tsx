@@ -2,26 +2,34 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { punePhotos } from "@/lib/reference-photos";
 import { findCity } from "@/lib/cities";
+import { adminDb, dbResult } from "@/server/production/config";
 import { seed } from "@/lib/domain";
-import { DatabaseRepository } from "@/server/db/supabase-repo";
+import { isDemoMode } from "@/lib/mode";
 import OpenGathering from "@/components/events/OpenGathering";
 
 type Params = { id: string; destination: string };
 const base = "https://events-district-olive.vercel.app";
 
-// Allow dynamically loaded database gatherings to be rendered
 export const dynamicParams = true;
 
 export function generateStaticParams() {
-  return seed.events.flatMap((event) =>
-    ["event", "room"].map((destination) => ({ id: event.id, destination })),
-  );
+  return isDemoMode()
+    ? seed.events.flatMap((event) => ["event", "room"].map((destination) => ({ id: event.id, destination })))
+    : [];
 }
 
 async function findEvent(id: string) {
-  const dbEvent = await DatabaseRepository.getEventById(id);
-  if (dbEvent) return dbEvent;
-  return seed.events.find((e) => e.id === id);
+  if (isDemoMode()) {
+    return seed.events.find((event) => event.id === id);
+  }
+  try {
+    const { data, error } = await adminDb().from("events")
+      .select("*").eq("id", id).eq("status", "published").maybeSingle();
+    const row = dbResult({ data, error });
+    return row ? (await import("@/server/db/mappers")).dbEventToDomain(row) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function generateMetadata({
@@ -50,14 +58,12 @@ export async function generateMetadata({
       title,
       description,
       url,
-      type: "website",
-      siteName: "Mehfil",
       images: [
         {
           url: `${base}/share/${image}.jpg`,
           width: 1200,
           height: 630,
-          alt: `${event.category} gathering`,
+          alt: `${event.title} gathering cover`,
         },
       ],
     },
@@ -76,27 +82,9 @@ export default async function GatheringPage({
   params: Promise<Params>;
 }) {
   const { id, destination } = await params;
+  if (!["event", "room"].includes(destination)) notFound();
   const event = await findEvent(id);
-  if (!event || !["event", "room"].includes(destination)) notFound();
-  const href = `/#${new URLSearchParams({ view: destination, event: id, mode: "guest" })}`;
-  return (
-    <main className="share-landing">
-      <p className="eyebrow">MEHFIL</p>
-      <h1>{event.title}</h1>
-      <p>
-        {event.category} · {event.area}
-        {event.city ? `, ${event.city}` : ""} ·{" "}
-        {event.priceInr
-          ? `Rs ${event.priceInr} per person, pay at venue`
-          : "Free gathering"}
-      </p>
-      {destination === "room" && (
-        <p>Only the host and approved guests can enter the room.</p>
-      )}
-      <OpenGathering href={href} />
-      <noscript>
-        <p>Enable JavaScript to request a place and use the event room.</p>
-      </noscript>
-    </main>
-  );
+  if (!event) notFound();
+  const href = `/#${new URLSearchParams({ view: destination, event: id })}`;
+  return <OpenGathering href={href} />;
 }
