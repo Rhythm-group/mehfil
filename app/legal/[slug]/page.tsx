@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import SiteChrome from "@/components/live/SiteChrome";
 
 const policies = {
   guidelines: {
@@ -38,7 +39,7 @@ const policies = {
     title: "Cookies and local storage",
     sections: [
       ["Essential storage", "The sign-in provider uses browser storage to keep you signed in. Mehfil stores your light or dark theme choice in local storage on your device."],
-      ["Your control", "You can sign out and clear site data in your browser. Clearing site data removes your local theme choice and saved links and may sign you out."],
+      ["Your control", "You can sign out and clear site data in your browser. Clearing site data removes your local theme choice and may sign you out."],
     ],
   },
 } as const;
@@ -51,5 +52,5 @@ export default async function LegalPage({ params }: PageProps<"/legal/[slug]">) 
   const { slug } = await params;
   if (!(slug in policies)) notFound();
   const policy = policies[slug as PolicySlug];
-  return <div className="live-shell"><main className="live-app live-legal"><a href="/events">← Back to events</a><p className="eyebrow">MEHFIL · UPDATED 1 DECEMBER 2026</p><h1>{policy.title}</h1>{policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<p>Questions or concerns? <a href="/grievance">Contact us through the grievance form.</a></p></main></div>;
+  return <SiteChrome><div className="live-legal"><p className="eyebrow">Updated 1 December 2026</p><h1>{policy.title}</h1>{policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<p>Questions or concerns? <a href="/grievance/">Contact us through the report form.</a></p></div></SiteChrome>;
 }

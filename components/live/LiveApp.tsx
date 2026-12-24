@@ -8,8 +8,11 @@ import type { Event, Message, Review, State } from "@/types/domain";
 import { liveAuth, livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete, requestStatusText } from "@/lib/live-flow";
 import { dateLabel, timeLabel } from "@/components/layout/formatters";
-import Art from "@/components/layout/Art";
+import LiveArt from "@/components/live/LiveArt";
+import { SiteFooter, ThemeIcon, useLiveTheme } from "@/components/live/SiteChrome";
 import { LIVE_CATEGORIES, browseCategory } from "@/lib/live-categories";
+
+type CityOption = { name: string; state: string; value: string };
 
 const emptyState: State = { events: [], requests: [], messages: [], reviews: [], reports: [] };
 type View = "discover" | "event" | "plans" | "host" | "create" | "room" | "pass" | "checkin" | "reviews" | "profile";
@@ -24,6 +27,8 @@ function pathFor(view: View, id = "") {
   if (view === "discover") return "/events";
   if (view === "create") return "/create";
   if (view === "profile") return "/signin";
+  if (view === "plans") return "/my-gatherings";
+  if (view === "host" && !id) return "/host";
   if (view === "event") return `/r/${encodeURIComponent(id)}`;
   return `/#${new URLSearchParams({ view, event: id })}`;
 }
@@ -33,6 +38,8 @@ function routeFromPath(pathname: string): { view: View; id: string } | null {
   if (pathname === "/events" || pathname === "/") return { view: "discover", id: "" };
   if (pathname === "/create") return { view: "create", id: "" };
   if (pathname === "/signin") return { view: "profile", id: "" };
+  if (pathname === "/my-gatherings") return { view: "plans", id: "" };
+  if (pathname === "/host") return { view: "host", id: "" };
   const invite = pathname.match(/^\/r\/([^/]+)\/?$/);
   if (invite) return { view: "event", id: decodeURIComponent(invite[1]) };
   return null;
@@ -68,11 +75,13 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
   const [category, setCategory] = useState("All gatherings");
   const [dateFilter, setDateFilter] = useState("any");
   const [eventLoading, setEventLoading] = useState(Boolean(initialId));
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, toggleTheme] = useLiveTheme();
   const [inviteJoin, setInviteJoin] = useState(false);
   const [createStep, setCreateStep] = useState(0);
   const [createDraft, setCreateDraft] = useState<Record<string, FormDataEntryValue>>({});
   const createFormRef = useRef<HTMLFormElement>(null);
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const cityLookup = useRef(0);
   const [quota, setQuota] = useState<{ totalCapacity: number; totalTaken: number; availableSpots: number } | null>(null);
   const [passQr, setPassQr] = useState("");
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -123,9 +132,6 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
         if (url.origin === window.location.origin) setReturnTo(routeFromPath(url.pathname));
       } catch { /* Ignore invalid return paths. */ }
     }
-    const savedTheme = window.localStorage.getItem("mehfil-theme");
-    setTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme
-      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     reload().catch((error) => setNotice((error as Error).message)).finally(() => setReady(true));
     const onRoute = () => { setRoute(initialRoute()); setInviteJoin(new URLSearchParams(window.location.search).get("join") === "1"); };
     const onVisible = () => {
@@ -154,8 +160,10 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     };
   }, [reload, clearPrivateData]);
 
-  const go = (view: View, id = route.id, next = "") => {
+  /** Pass keepNotice when the message describes what just happened (e.g. "Profile saved.") and should follow the user. */
+  const go = (view: View, id = route.id, next = "", keepNotice = false) => {
     setRoute({ view, id });
+    if (!keepNotice) setNotice("");
     if (view !== "create") { setCreateStep(0); setCreateDraft({}); }
     const path = pathFor(view, id);
     window.history.pushState(null, "", next ? `${path}?next=${encodeURIComponent(next)}` : path);
@@ -179,7 +187,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
         await reload();
         setNotice(successMessage);
       } catch {
-        setNotice(`${successMessage} The latest information could not be loaded. Use Refresh to try again.`);
+        setNotice(`${successMessage} The latest information could not be loaded. Reload the page to try again.`);
       }
       return true;
     } catch (error) {
@@ -213,11 +221,34 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     (!search || `${item.title} ${item.description} ${item.area} ${item.city}`.toLowerCase().includes(search.toLowerCase())));
 
 
-  const advanceCreate = () => {
+  const suggestCities = (value: string) => {
+    const version = ++cityLookup.current;
+    if (value.trim().length < 2) { setCityOptions([]); return; }
+    liveRequest<CityOption[]>(`/cities?${new URLSearchParams({ q: value })}`)
+      .then((items) => { if (version === cityLookup.current) setCityOptions(items); })
+      .catch(() => { /* Suggestions are optional; the step check still validates the city. */ });
+  };
+
+  const advanceCreate = async () => {
     const form = createFormRef.current;
     if (!form) return;
     const fields = form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`[data-create-step="${createStep}"] input, [data-create-step="${createStep}"] textarea, [data-create-step="${createStep}"] select`);
+    const cityInput = form.elements.namedItem("city") as HTMLInputElement | null;
+    cityInput?.setCustomValidity("");
     for (const field of fields) if (!field.reportValidity()) return;
+    if (createStep === 1 && cityInput) {
+      try {
+        const [match] = await liveRequest<CityOption[]>(`/cities?${new URLSearchParams({ q: cityInput.value, exact: "1" })}`);
+        if (!match) {
+          cityInput.setCustomValidity("Choose a city from the suggestions, for example Bengaluru or Pune.");
+          cityInput.reportValidity();
+          return;
+        }
+        cityInput.value = match.value;
+      } catch {
+        // If the lookup is unavailable, the server still validates the city on publish.
+      }
+    }
     const data = Object.fromEntries(new FormData(form));
     if (createStep === 1 && String(data.end) <= String(data.time)) {
       setNotice("End time must be after the start time.");
@@ -227,6 +258,16 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     setCreateDraft(data);
     setCreateStep((step) => Math.min(step + 1, 2));
   };
+
+  // When a step changes, the button that had focus is hidden; move focus to the new step's first field.
+  const createStepMounted = useRef(false);
+  useEffect(() => {
+    if (!createStepMounted.current) { createStepMounted.current = true; return; }
+    const frame = window.requestAnimationFrame(() => {
+      createFormRef.current?.querySelector<HTMLElement>(`[data-create-step="${createStep}"] input, [data-create-step="${createStep}"] select, [data-create-step="${createStep}"] textarea`)?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [createStep]);
 
   useEffect(() => {
     if (!inviteJoin || route.view !== "event" || !event) return;
@@ -251,7 +292,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
           events: [...current.events.filter((item) => item.id !== detail.id), detail],
         }));
       })
-      .catch((error) => { if (active && !state.events.some((item) => item.id === route.id)) setNotice((error as Error).message); })
+      .catch(() => { /* The page itself shows the not-found state; avoid a duplicate banner. */ })
       .finally(() => { if (active) setEventLoading(false); });
     return () => { active = false; };
   }, [ready, route.id, route.view, profile?.id]);
@@ -380,7 +421,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
       setOtpSent(false);
       setOtp("");
       if (returnTo && profileIsComplete(signedInProfile)) {
-        go(returnTo.view, returnTo.id);
+        go(returnTo.view, returnTo.id, "", true);
         setReturnTo(null);
         setNotice("Signed in. You can continue where you left off.");
       } else {
@@ -398,21 +439,20 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     <div className="live-shell" data-theme={theme}>
       <button className="live-skip" onClick={() => document.getElementById("main-content")?.focus()}>Skip to content</button>
       <header className="live-header">
-        <button className="wordmark" onClick={() => go("discover")}>mehfil<span className="flower-glyph">✳</span></button>
+        <button className="wordmark" onClick={() => go("discover", "")}>mehfil<span className="flower-glyph">✳</span></button>
         <nav aria-label="Main navigation">
-          <button aria-current={route.view === "discover" || route.view === "event" ? "page" : undefined} onClick={() => go("discover")}>Discover</button>
-          <button aria-current={route.view === "plans" || ["room", "pass", "reviews"].includes(route.view) ? "page" : undefined} onClick={() => go("plans")}>My gatherings</button>
-          <button aria-current={["host", "create", "checkin"].includes(route.view) ? "page" : undefined} onClick={() => go("create", "")}>Host a meetup</button>
-          <button aria-current={route.view === "profile" ? "page" : undefined} onClick={() => go("profile")}>{profile ? profile.name : "Sign in"}</button>
-          <button aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={() => { const next = theme === "dark" ? "light" : "dark"; setTheme(next); window.localStorage.setItem("mehfil-theme", next); }}>{theme === "dark" ? "☀" : "☾"}</button>
+          <button aria-current={route.view === "discover" || (route.view === "event" && !isHost) ? "page" : undefined} onClick={() => go("discover", "")}>Discover</button>
+          <button aria-current={route.view === "plans" || ["room", "pass", "reviews"].includes(route.view) ? "page" : undefined} onClick={() => go("plans", "")}>My gatherings</button>
+          <button aria-current={["host", "create", "checkin"].includes(route.view) || (route.view === "event" && isHost) ? "page" : undefined} onClick={() => go(profile?.hostVerified ? "host" : "create", "")}>Host</button>
+          <button aria-current={route.view === "profile" ? "page" : undefined} onClick={() => go("profile", "")}>{!profile ? "Sign in" : profileIsComplete(profile) ? profile.name.split(" ")[0] : "Account"}</button>
         </nav>
+        <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}><ThemeIcon theme={theme} /></button>
       </header>
       <main id="main-content" className="live-app" tabIndex={-1}>
         {notice && <div className="live-notice" role="status"><p>{notice}</p><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
-        <div className="live-toolbar"><span>{profile ? `Welcome, ${profile.name}` : "Find a gathering and join in"}</span><button disabled={busy} onClick={() => reload().then(() => setNotice("Gatherings refreshed.")).catch((error) => setNotice((error as Error).message))}>Refresh</button></div>
 
         {route.view === "discover" && <>
-          <section className="page-heading live-discovery-heading"><div><p className="eyebrow">MEHFIL</p><h1>Find your next gathering.</h1><p>Meet people nearby through small, free gatherings.</p></div><button className="primary" onClick={() => go("create", "")}>Host a meetup →</button></section>
+          <section className="page-heading live-discovery-heading"><div><h1>Find your next gathering.</h1><p>Meet people nearby through small, free gatherings.</p></div><button className="primary" onClick={() => go("create", "")}>Host a meetup →</button></section>
           <div className="live-filters">
             <label>Search gatherings <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Games, music, a city or neighbourhood…" /></label>
             <label>When <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}><option value="any">Any upcoming day</option><option value="today">Today</option><option value="week">Next 7 days</option></select></label>
@@ -423,7 +463,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
           <p className="live-results">{discover.length} upcoming {discover.length === 1 ? "gathering" : "gatherings"}</p>
           <div className="live-grid">
             {discover.map((item) => <button className="live-event-card" key={item.id} onClick={() => go("event", item.id)}>
-              <Art kind={item.symbol} event={item} />
+              <LiveArt event={item} />
               <span className="eyebrow">{item.category} · {item.city}</span>
               <strong>{item.title}</strong>
               <span>{dateLabel(item.date)} · {timeLabel(item.time)} IST · {item.area}</span>
@@ -437,16 +477,17 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
           <h1>{profile ? "Your profile" : "Sign in"}</h1>
           {returnTo && <p className="live-next-step">Next: {returnTo.view === "host" ? "continue to Host studio" : returnTo.view === "create" ? "host a meetup" : returnTo.view === "plans" ? "see your gatherings" : "return to your gathering"}.</p>}
           {!profile ? <>
-            <p>Use your mobile number to sign in. A real one-time code will be sent by the configured provider.</p>
-            <form onSubmit={sendOtp}><label>Mobile number <input inputMode="numeric" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} required /></label><button className="primary" disabled={busy}>Send code</button></form>
-            {otpSent && <form onSubmit={verifyOtp}><label>One-time code <input inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(e) => setOtp(e.target.value)} required /></label><button className="primary" disabled={busy}>Verify and sign in</button></form>}
+            <p>Enter your mobile number and we'll text you a code. No password needed.</p>
+            <form onSubmit={sendOtp}><label>Mobile number <span className="live-phone-field"><span aria-hidden="true">+91</span><input inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={phone} onChange={(e) => { const digits = e.target.value.replace(/\D/g, ""); setPhone((digits.length > 10 && digits.startsWith("91") ? digits.slice(2) : digits.length > 10 && digits.startsWith("0") ? digits.slice(1) : digits).slice(0, 10)); }} required /></span></label><button className="primary" disabled={busy}>{otpSent ? "Send a new code" : "Send code"}</button></form>
+            {otpSent && <form onSubmit={verifyOtp}><label>Code from the text message <input inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} required /></label><button className="primary" disabled={busy}>Verify and sign in</button></form>}
           </> : <>
             <p>{profile.phone} · {profile.hostVerified ? "Approved host" : "Guest account"}</p>
+            {!profileIsComplete(profile) && <p>Hosts see your name when you ask to join. We use your email for updates about your gatherings, and your date of birth for gatherings with an age limit.</p>}
             {returnTo && profileIsComplete(profile) && <button className="primary" onClick={() => { go(returnTo.view, returnTo.id); setReturnTo(null); }}>Continue</button>}
-            <form key={profile.id} onSubmit={(e) => { e.preventDefault(); const form = new FormData(e.currentTarget); run(() => liveRequest("/users/me", { method: "PATCH", body: JSON.stringify(Object.fromEntries(form)) }), "Profile saved.").then((saved) => { if (saved && returnTo) { go(returnTo.view, returnTo.id); setReturnTo(null); } }); }}>
+            <form key={profile.id} onSubmit={(e) => { e.preventDefault(); const form = new FormData(e.currentTarget); run(() => liveRequest("/users/me", { method: "PATCH", body: JSON.stringify(Object.fromEntries(form)) }), "Profile saved.").then((saved) => { if (saved && returnTo) { go(returnTo.view, returnTo.id, "", true); setReturnTo(null); } }); }}>
               <label>Name <input name="name" defaultValue={profile.name === "New member" ? "" : profile.name} required maxLength={80} /></label>
               <label>Email <input name="email" type="email" defaultValue={profile.email} required maxLength={160} /></label>
-              <label>Date of birth <input name="dob" type="date" defaultValue={profile.dob || ""} required /></label>
+              <label>Date of birth <input name="dob" type="date" max={today} defaultValue={profile.dob || ""} required /></label>
               <button className="primary" disabled={busy}>Save profile</button>
             </form>
             <button className="secondary" disabled={busy} onClick={() => run(async () => { const { error } = await liveAuth().auth.signOut(); if (error) throw error; clearPrivateData(); setReturnTo(null); go("discover", ""); }, "Signed out.")}>Sign out</button>
@@ -455,24 +496,26 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
 
         {route.view === "event" && (event ? <section className="live-panel">
           <button className="back" onClick={() => go("discover")}>← All gatherings</button>
-          <div className="live-event-hero"><Art kind={event.symbol} event={event} /></div>
+          <div className="live-event-hero"><LiveArt event={event} /></div>
           <p className="eyebrow">{event.category} · {event.area}, {event.city}</p>
           <h1>{event.title}</h1>
           <p>{dateLabel(event.date)} · {timeLabel(event.time)}–{timeLabel(event.end)} IST{event.status === "cancelled" ? " · Cancelled" : ""}</p>
           <p>{event.description}</p>
           <p><strong>House rules:</strong> {event.rules}</p>
           <p><strong>Address:</strong> {event.address}</p>
-          {quota && <p>{quota.availableSpots} of {quota.totalCapacity} guest places available.</p>}
-          <button className="secondary" onClick={() => {
+          <p><strong>Joining:</strong> {event.joinMode === "open" ? "Open — places are confirmed straight away." : "The host reviews each request."}</p>
+          {quota && <p className="live-spots"><strong>{quota.totalTaken} going</strong> · {quota.availableSpots > 0 ? `${quota.availableSpots} of ${quota.totalCapacity} places left` : "Full — new requests join the waitlist"}</p>}
+          {isHost && event.status !== "cancelled" && quota?.totalTaken === 0 && <div className="live-next-step"><strong>Your meetup is live.</strong><p>Share the link with friends or in your community groups to get your first guests.</p></div>}
+          <button className={isHost ? "primary" : "secondary"} onClick={() => {
             const shareUrl = `${window.location.origin}/r/${encodeURIComponent(event.id)}?join=1`;
             if (!navigator.clipboard?.writeText) { setNotice(`Share this link: ${shareUrl}`); return; }
             navigator.clipboard.writeText(shareUrl)
               .then(() => setNotice("Gathering link copied."))
               .catch(() => setNotice("Could not copy the link. You can share this page from your browser."));
-          }}>Copy gathering link</button>
+          }}>Copy invite link</button>
           {inviteJoin && <p className="live-next-step">You were invited to this meetup. Sign in or request a place below to join.</p>}
           {event.status === "cancelled" ? <p>This gathering was cancelled by the host.</p>
-            : isHost ? <button className="primary" onClick={() => go("host", event.id)}>Manage guest list</button>
+            : isHost ? <button className="secondary" onClick={() => go("host", "")}>Manage guest list</button>
             : mine && mine.status !== "cancelled" ? <>
               <p className="live-next-step"><strong>Your status:</strong> {eventHasStarted(event.date, event.time, today, nowTime) && ["pending", "waitlisted"].includes(mine.status) ? "Place was not confirmed" : requestStatusText(mine)}.</p>
               {(["pending", "waitlisted"].includes(mine.status) && eventHasStarted(event.date, event.time, today, nowTime))
@@ -492,7 +535,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
               <button className="primary" disabled={busy}>{event.joinMode === "approval" ? "Request a place" : "Reserve a place"}</button>
             </form> : <button className="primary live-invite-action" onClick={() => goThroughProfile("event", event.id)}>Sign in to join</button>}
           {profile && <details className="live-report"><summary>Report a safety concern</summary><p>Your report is stored privately for the team to review. For immediate danger, contact local emergency services.</p><form onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; const reason = String(new FormData(form).get("reason")); run(() => livePost(`/events/${event.id}/reports`, { reason }), "Report submitted.").then((saved) => { if (saved) form.reset(); }); }}><label>What happened? <textarea name="reason" maxLength={2000} required /></label><button className="secondary" disabled={busy}>Submit report</button></form></details>}
-        </section> : eventLoading ? <p>Loading gathering…</p> : <div className="live-empty"><h1>Gathering not found.</h1><button className="secondary" onClick={() => go("discover", "")}>Browse gatherings</button></div>)}
+        </section> : eventLoading ? <p>Loading gathering…</p> : <div className="live-empty"><h1>Gathering not found.</h1><p>It may have been removed, or the link may be incomplete. Ask the person who shared it, or find another gathering.</p><button className="secondary" onClick={() => go("discover", "")}>Browse gatherings</button></div>)}
 
         {route.view === "plans" && <section className="live-panel"><h1>My gatherings</h1>
           {!profile && <><p>Sign in to see your requests, confirmed places, and entry passes.</p><button className="primary" onClick={() => goThroughProfile("plans", "")}>Sign in</button></>}
@@ -518,7 +561,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
             : !profileIsComplete(profile) ? <div className="live-next-step"><p>Add your name, email, and date of birth before applying to host.</p><button className="primary" onClick={() => goThroughProfile("host", "")}>Complete profile</button></div>
             : !profile.hostVerified ? <>
               <div className="live-next-step"><p><strong>1. Apply</strong> with your gathering and venue plan. <strong>2. Our team reviews</strong> the application. <strong>3. Once approved,</strong> you can publish a free gathering.</p><p>Application status: <strong>{hostApplication?.status || "not submitted"}</strong>.</p></div>
-              {hostApplication?.status === "pending" && <p>Your application is awaiting a manual review. Refresh this page to check for an update.</p>}
+              {hostApplication?.status === "pending" && <><p>Your application is waiting for a manual review. We'll update this page once it's decided.</p><button className="secondary" disabled={busy} onClick={() => reload().then(() => setNotice("Status checked.")).catch((error) => setNotice((error as Error).message))}>Check status</button></>}
               {hostApplication?.status === "rejected" && <p>Your previous application was not approved. You can submit a revised plan below.</p>}
               {hostApplication?.status !== "pending" && <form onSubmit={(e) => { e.preventDefault(); const note = String(new FormData(e.currentTarget).get("note")); run(() => livePost("/host/application", { note }), "Application sent for review."); }}><label>Tell us about the gathering and venue you plan to host <textarea name="note" required maxLength={1000}/></label><button className="primary" disabled={busy}>Apply to host</button></form>}
             </>
@@ -542,17 +585,17 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
 
         {route.view === "create" && <section className="live-panel"><button className="back" onClick={() => go("host")}>← Host studio</button><h1>Create a free gathering</h1>
           {!profile?.hostVerified ? <div className="live-next-step"><p>To publish a meetup, complete your profile and apply to host. We review applications before publication.</p><button className="primary" onClick={() => go("host", "")}>Continue to host application</button></div> : <>
-          <ol className="live-create-progress" aria-label="Meetup creation steps">{["Meetup", "When and where", "Review"].map((name, index) => <li key={name} aria-current={createStep === index ? "step" : undefined}>{index + 1}. {name}</li>)}</ol>
+          <ol className="live-create-progress" aria-label="Meetup creation steps">{["Meetup", "When and where", "Guests and publish"].map((name, index) => <li key={name} aria-current={createStep === index ? "step" : undefined}>{index + 1}. {name}</li>)}</ol>
           <form ref={createFormRef} onSubmit={(e) => {
             e.preventDefault();
-            if (createStep !== 2) { advanceCreate(); return; }
+            if (createStep !== 2) { void advanceCreate(); return; }
             const form = Object.fromEntries(new FormData(e.currentTarget));
             const payload = { ...form, capacity: Number(form.capacity), priceInr: 0, host: userId,
               id: "server-generated", color: "orange", symbol: form.category === "Music" ? "record" : form.category === "Outdoors" ? "sun" : "dice",
               adultsOnly: false, joinMode: form.joinMode === "open" ? "open" : "approval" };
             let created: Event | null = null;
             run(async () => { created = await livePost<Event>("/events", payload); }, "Gathering published.")
-              .then((saved) => { if (saved && created) { setCreateStep(0); go("event", created.id); } });
+              .then((saved) => { if (saved && created) { setCreateStep(0); go("event", created.id, "", true); } });
           }}>
             <fieldset className="live-create-step" data-create-step="0" hidden={createStep !== 0}><legend>Meetup details</legend>
               <label>Title <input name="title" required maxLength={90} /></label>
@@ -560,7 +603,8 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
               <label>Description <textarea name="description" required maxLength={1200}/></label>
             </fieldset>
             <fieldset className="live-create-step" data-create-step="1" hidden={createStep !== 1}><legend>When and where</legend>
-              <label>City <input name="city" required maxLength={80} placeholder="e.g. Bengaluru" /></label>
+              <label>City <input name="city" required maxLength={80} placeholder="Start typing, e.g. Bengaluru" list="live-city-options" autoComplete="off" onChange={(e) => { e.currentTarget.setCustomValidity(""); suggestCities(e.currentTarget.value); }} /></label>
+              <datalist id="live-city-options">{cityOptions.map((city) => <option key={`${city.name}-${city.state}-${city.value}`} value={city.value}>{city.name}, {city.state}</option>)}</datalist>
               <label>Neighbourhood <input name="area" required maxLength={60} /></label>
               <label>Date <input name="date" type="date" min={today} required /></label>
               <label>Start time <input name="time" type="time" required /></label>
@@ -568,13 +612,19 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
               <label>Exact address <textarea name="address" required maxLength={200}/></label>
               <p>The address is shared only with approved guests on the gathering day.</p>
             </fieldset>
-            <fieldset className="live-create-step" data-create-step="2" hidden={createStep !== 2}><legend>Capacity and review</legend>
+            <fieldset className="live-create-step" data-create-step="2" hidden={createStep !== 2}><legend>Guests and publish</legend>
               <label>Total group size, including you <input name="capacity" type="number" min={2} max={20} defaultValue={8} required /></label>
-              <label>Joining <select name="joinMode"><option value="approval">Host approves</option><option value="open">Open to all</option></select></label>
-              <label>House rules <textarea name="rules" required maxLength={1000}/></label>
-              <div className="live-next-step"><strong>Review your meetup</strong><p>{String(createDraft.title || "Untitled")} · {String(createDraft.category || "Games")}</p><p>{String(createDraft.area || "Neighbourhood")}, {String(createDraft.city || "City")} · {String(createDraft.date || "No date")} · {String(createDraft.time || "")}–{String(createDraft.end || "")} IST</p><p>Free meetup. The exact address is shared with approved guests on the day.</p></div>
+              <label>Joining <select name="joinMode"><option value="approval">I approve each guest</option><option value="open">Anyone can join until it's full</option></select></label>
+              <label>House rules <textarea name="rules" required maxLength={1000} placeholder="e.g. Arrive on time, be kind to first-timers." /></label>
+              {createStep === 2 && <div className="live-next-step live-create-summary"><strong>Before you publish</strong>
+                <p><strong>{String(createDraft.title || "Untitled")}</strong> · {String(createDraft.category || "Games")}</p>
+                <p>{createDraft.date ? dateLabel(String(createDraft.date)) : "No date"}{createDraft.time ? ` · ${timeLabel(String(createDraft.time))}` : ""}{createDraft.end ? `–${timeLabel(String(createDraft.end))}` : ""} IST</p>
+                <p>{String(createDraft.area || "")}, {String(createDraft.city || "")}</p>
+                <p>{String(createDraft.description || "")}</p>
+                <p>Address (shown to approved guests on the day): {String(createDraft.address || "")}</p>
+                <p>Free meetup.</p></div>}
             </fieldset>
-            <div className="live-create-actions">{createStep > 0 && <button type="button" className="secondary" onClick={() => setCreateStep((step) => step - 1)}>Previous step</button>}{createStep < 2 ? <button type="button" className="primary" onClick={advanceCreate}>Continue</button> : <button type="submit" className="primary" disabled={busy}>Publish gathering</button>}</div>
+            <div className="live-create-actions">{createStep > 0 && <button type="button" className="secondary" onClick={() => setCreateStep((step) => step - 1)}>Previous step</button>}{createStep < 2 ? <button type="button" className="primary" onClick={() => void advanceCreate()}>Continue</button> : <button type="submit" className="primary" disabled={busy}>Publish gathering</button>}</div>
           </form></>}
         </section>}
 
@@ -629,7 +679,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
           </>}
         </section>}
       </main>
-      <footer className="live-footer"><span>Mehfil</span><nav aria-label="Policies"><a href="/legal/guidelines">Community guidelines</a><a href="/legal/host-rules">Host rules</a><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/cookies">Cookies</a><a href="/grievance">Report a concern</a></nav></footer>
+      <SiteFooter />
     </div>
   );
 }

@@ -10139,7 +10139,7 @@ nextjs-portal {
 .live-footer { display:flex; justify-content:space-between; align-items:flex-start; gap:1.5rem; padding:1.6rem clamp(1rem,4vw,4rem); border-top:1px solid var(--live-line); color:var(--live-muted); font-size:.86rem; }
 .live-footer nav { display:flex; flex-wrap:wrap; gap:.5rem 1.2rem; }
 .live-footer a { color:inherit; }
-@media(max-width:700px) { .live-discovery-heading { align-items:flex-start; flex-direction:column; } .live-shell .live-filters { grid-template-columns:1fr; } .live-footer { flex-direction:column; } .live-shell .live-header nav button:last-child { position:absolute; top:1rem; right:1rem; width:40px; height:40px; text-align:center; } }
+@media(max-width:700px) { .live-discovery-heading { align-items:flex-start; flex-direction:column; } .live-shell .live-filters { grid-template-columns:1fr; } .live-footer { flex-direction:column; } }
 .live-honeypot { position:absolute !important; left:-10000px; height:1px; width:1px; overflow:hidden; }
 .live-legal { max-width:760px; }
 .live-legal > .eyebrow { margin-top:2rem; }
@@ -10156,3 +10156,37 @@ nextjs-portal {
 .live-create-step legend { font-size:1.2rem; font-weight:700; padding:0; margin:0 0 1rem; }
 .live-create-step p { margin:0; color:var(--live-muted); }
 .live-create-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+
+/* UX pass: category art, header, mobile nav, dark-mode fixes */
+.live-art { width:100%; height:100%; min-height:135px; display:grid; place-items:center; overflow:hidden; }
+.live-art img { width:100%; height:100%; object-fit:cover; display:block; }
+.live-art--icon { --art-hue:60; background:hsl(var(--art-hue) 70% 94%); color:hsl(var(--art-hue) 45% 34%); }
+.live-art--icon svg { width:56px; height:56px; }
+.live-shell[data-theme="dark"] .live-art--icon { background:hsl(var(--art-hue) 22% 19%); color:hsl(var(--art-hue) 60% 76%); }
+.live-shell .live-event-card .live-art { min-height:135px; max-height:135px; }
+.live-shell .live-event-hero { max-height:220px; }
+.live-shell .live-event-hero .live-art { min-height:200px; }
+.live-shell .live-event-hero .live-art--icon svg { width:80px; height:80px; }
+.live-shell .live-header { display:grid; grid-template-columns:auto 1fr auto; align-items:center; }
+.live-shell .live-header nav { justify-content:flex-end; }
+.live-shell .live-header nav a { color:var(--live-ink); padding:.6rem .75rem; text-decoration:none; white-space:nowrap; }
+.live-shell .live-header nav a:hover,.live-shell .live-header nav a:focus-visible { text-decoration:underline; }
+.live-shell .live-header .wordmark { text-decoration:none; }
+.live-theme-toggle { display:grid; place-items:center; padding:0; width:40px; height:40px; border:1px solid var(--live-line); border-radius:999px; background:var(--live-surface); color:var(--live-ink); cursor:pointer; font:inherit; line-height:1; }
+.live-shell .live-notice button { color:var(--live-ink); }
+.live-shell .back { background:var(--live-surface); color:var(--live-ink); border:1px solid var(--live-line); }
+.live-phone-field { display:flex; align-items:stretch; }
+.live-phone-field > span { display:grid; place-items:center; padding:0 .8rem; border:1px solid var(--live-line); border-right:0; border-radius:.35rem 0 0 .35rem; background:var(--live-tint); color:var(--live-muted); font-weight:600; }
+.live-shell .live-phone-field input { border-radius:0 .35rem .35rem 0; }
+.live-spots { font-size:1.02rem; }
+.live-create-summary p { color:var(--live-ink); overflow-wrap:anywhere; }
+@media(max-width:650px) {
+  .live-shell .live-header { grid-template-columns:1fr auto; grid-template-areas:"brand theme" "nav nav"; gap:.5rem; padding:.75rem 1rem .25rem; align-items:center; }
+  .live-shell .live-header .wordmark { grid-area:brand; }
+  .live-shell .live-header .live-theme-toggle { grid-area:theme; }
+  .live-shell .live-header nav { grid-area:nav; display:flex; flex-wrap:nowrap; overflow-x:auto; gap:.25rem; width:auto; margin:0 -1rem; padding:0 .5rem; justify-content:flex-start; scrollbar-width:none; }
+  .live-shell .live-header nav::-webkit-scrollbar { display:none; }
+  .live-shell .live-header nav button,.live-shell .live-header nav a { padding:.55rem .6rem; text-align:center; flex:0 0 auto; }
+  .live-shell .live-app { padding-top:1.25rem; }
+}
+

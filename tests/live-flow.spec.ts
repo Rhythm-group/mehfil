@@ -34,6 +34,10 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
     const { pathname } = new URL(route.request().url());
     const method = route.request().method();
     const reply = (data: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
+    if (pathname === "/api/v1/cities") {
+      const q = (new URL(route.request().url()).searchParams.get("q") || "").toLowerCase();
+      return reply(q.startsWith("pun") ? [{ name: "Pune", state: "Maharashtra", value: "Pune" }] : []);
+    }
     if (pathname === "/api/v1/state") return reply({ events, requests, messages, reviews: [], reports: [] });
     if (pathname === "/api/v1/users/me" && method === "GET") return reply(profile);
     if (pathname === "/api/v1/users/me" && method === "PATCH") {
@@ -185,17 +189,22 @@ test("approved host can publish a free gathering and reach its management screen
   await page.getByLabel("Title").fill("Neighbourhood chess evening");
   await page.getByLabel("Description").fill("Bring a chess board and meet neighbours.");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("City").fill("Pune");
+  await page.getByLabel("City").fill("Atlantis");
   await page.getByLabel("Neighbourhood").fill("Kothrud");
   await page.getByLabel("Date", { exact: true }).fill("2099-01-02");
   await page.getByLabel("Start time").fill("18:00");
   await page.getByLabel("End time").fill("20:00");
   await page.getByLabel("Exact address").fill("Community hall, Kothrud");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByLabel("Neighbourhood")).toBeVisible();
+  expect(await page.getByLabel("City").evaluate((input: HTMLInputElement) => input.validationMessage)).toContain("Choose a city");
+  await page.getByLabel("City").fill("pune");
   await page.getByRole("button", { name: "Previous step" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("Neighbourhood chess evening");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByText("Neighbourhood chess evening · Games")).toBeVisible();
+  await expect(page.locator(".live-create-summary")).toContainText("Neighbourhood chess evening · Games");
+  await expect(page.locator(".live-create-summary")).toContainText("Kothrud, Pune");
   await page.getByLabel("House rules").fill("Be kind to new players.");
   await page.getByRole("button", { name: "Publish gathering" }).click();
   await expect(page.getByRole("heading", { name: "Neighbourhood chess evening" })).toBeVisible();
@@ -220,7 +229,7 @@ test("sign-out clears a previously revealed address even when refreshing fails",
   });
   await page.goto(`/#view=event&event=${event.id}`);
   await expect(page.getByText("Private home address, Kothrud")).toBeVisible();
-  await page.getByRole("button", { name: "New member" }).click();
+  await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.evaluate((id) => { window.location.hash = `view=event&event=${id}`; }, event.id);
   await expect(page.getByText("Private home address, Kothrud")).toHaveCount(0);
