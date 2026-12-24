@@ -1,0 +1,94 @@
+import type { Event } from "@/types/domain";
+import { LEGACY_CATEGORIES, LIVE_CATEGORIES } from "./live-categories";
+
+/** Shape and limit checks for an event submitted by a host. Throws an Error with a user-facing message. */
+export function validateEvent(e: Event) {
+  if (
+    e.priceInr !== undefined &&
+    (!Number.isInteger(e.priceInr) || e.priceInr < 0 || e.priceInr > 100000)
+  )
+    throw Error("Enter a whole-rupee price from 0 to 100000.");
+  if (
+    e.includes !== undefined &&
+    (typeof e.includes !== "string" || e.includes.length > 300)
+  )
+    throw Error("Keep what's included within 300 characters.");
+  if (
+    e.photo !== undefined &&
+    (typeof e.photo !== "string" ||
+      !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(e.photo) ||
+      e.photo.length > 360000)
+  )
+    throw Error("Choose a valid compressed photo.");
+  if (e.adultsOnly !== undefined && typeof e.adultsOnly !== "boolean")
+    throw Error("Invalid age restriction.");
+  if (
+    e.publicPoint &&
+    (!Number.isFinite(e.publicPoint.latitude) ||
+      !Number.isFinite(e.publicPoint.longitude) ||
+      Math.abs(e.publicPoint.latitude) > 90 ||
+      Math.abs(e.publicPoint.longitude) > 180)
+  )
+    throw Error("Invalid public area coordinates.");
+  if (e.joinMode !== undefined && !["open", "approval"].includes(e.joinMode))
+    throw Error("Invalid joining mode.");
+  if (e.conditions) {
+    const c = e.conditions;
+    if (
+      ![undefined, 0, 18, 21].includes(c.minAge) ||
+      [c.studentsOnly, c.womenOnly, c.profileRequired, c.friendsWelcome].some(
+        (v) => v !== undefined && typeof v !== "boolean",
+      ) ||
+      (c.note !== undefined &&
+        (typeof c.note !== "string" || c.note.length > 500))
+    )
+      throw Error("Invalid joining conditions.");
+  }
+  const strings = [
+    e.id,
+    e.title,
+    e.category,
+    e.area,
+    e.date,
+    e.time,
+    e.end,
+    e.host,
+    e.description,
+    e.rules,
+    e.address,
+    e.symbol,
+    e.color,
+  ];
+  if (
+    e.city !== undefined &&
+    (typeof e.city !== "string" || !e.city.trim() || e.city.length > 80)
+  )
+    throw Error("Enter a city, up to 80 characters.");
+  if (strings.some((v) => typeof v !== "string" || !v.trim()))
+    throw Error("Complete every event field.");
+  if (
+    e.title.length > 90 ||
+    e.area.length > 60 ||
+    e.description.length > 1200 ||
+    e.rules.length > 1000 ||
+    e.address.length > 200
+  )
+    throw Error("An event field is too long.");
+  if (
+    ![...LIVE_CATEGORIES, ...LEGACY_CATEGORIES].includes(e.category as never)
+  )
+    throw Error("Choose a supported category.");
+  if (!Number.isInteger(e.capacity) || e.capacity < 2 || e.capacity > 20)
+    throw Error("Capacity must be between 2 and 20.");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(e.date) ||
+    !Number.isFinite(Date.parse(e.date + "T00:00:00Z")) ||
+    new Date(e.date + "T00:00:00Z").toISOString().slice(0, 10) !== e.date
+  )
+    throw Error("Choose a valid date.");
+  if (
+    ![e.time, e.end].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
+    e.end <= e.time
+  )
+    throw Error("End time must be after start time on the same day.");
+}

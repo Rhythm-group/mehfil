@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test.skip(process.env.NEXT_PUBLIC_MEHFIL_MODE !== "production", "Run with the live mode and mock Supabase browser credentials.");
 
 const event = {
   id: "live-flow-event", title: "A small board game evening", category: "Board games",
@@ -97,7 +96,7 @@ test("live discovery filters and a direct gathering link keep the user oriented"
   await page.getByLabel("Search gatherings").fill("music");
   await expect(page.getByRole("heading", { name: "No gatherings match yet." })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await page.getByRole("button", { name: /A small board game evening/ }).click();
+  await page.getByRole("link", { name: /A small board game evening/ }).click();
   await expect(page.getByRole("heading", { name: event.title })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in to join" })).toBeVisible();
   await expectAccessible(page);
@@ -111,7 +110,7 @@ test("Live routes, invite join, sign-in return, and theme choice work", async ({
   await expect(page.locator(".live-shell")).toHaveAttribute("data-theme", "dark");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Games", exact: true }).click();
-  await expect(page.getByRole("button", { name: /A small board game evening/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /A small board game evening/ })).toBeVisible();
   await page.goto(`/r/${event.id}?join=1`);
   await expect(page.getByText("You were invited to this meetup.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in to join" })).toBeVisible();
@@ -150,7 +149,7 @@ test("live guest returns from profile setup to the gathering and receives a conf
   await page.getByLabel("What happened?").fill("The venue information needs review.");
   await page.getByRole("button", { name: "Submit report" }).click();
   await expect(page.getByText("Report submitted.")).toBeVisible();
-  await page.getByRole("button", { name: /My gatherings/ }).click();
+  await page.getByRole("link", { name: /My gatherings/ }).click();
   await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pass" })).toBeVisible();
   await expectAccessible(page);
@@ -229,7 +228,7 @@ test("sign-out clears a previously revealed address even when refreshing fails",
   });
   await page.goto(`/#view=event&event=${event.id}`);
   await expect(page.getByText("Private home address, Kothrud")).toBeVisible();
-  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("link", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.evaluate((id) => { window.location.hash = `view=event&event=${id}`; }, event.id);
   await expect(page.getByText("Private home address, Kothrud")).toHaveCount(0);

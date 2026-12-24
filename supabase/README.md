@@ -9,4 +9,4 @@ The migration sequence is:
 
 Apply all four migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
 
-See [backend operations](../docs/backend-operations.md) for environment variables, host approval, reports, deployment, and verification. Do not use the demo OTP or KYC routes for real users.
+See [backend operations](../docs/backend-operations.md) for environment variables, host approval, reports, deployment, and verification.

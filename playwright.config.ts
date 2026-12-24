@@ -14,11 +14,15 @@ export default defineConfig({
   webServer: process.env.TEST_URL
     ? undefined
     : {
-        command: process.env.TEST_STATIC
-          ? `python3 -m http.server ${testPort} --bind 127.0.0.1 --directory out`
-          : `npm run dev -- --port ${testPort}`,
+        command: `npm run dev -- --port ${testPort}`,
         url: `http://127.0.0.1:${testPort}`,
         reuseExistingServer: false,
-        env: { NEXT_TELEMETRY_DISABLED: "1" },
+        // The browser tests mock /api/v1, so the app gets placeholder Supabase keys and never reaches a real project.
+        env: {
+          NEXT_TELEMETRY_DISABLED: "1",
+          NEXT_PUBLIC_SUPABASE_URL: "https://mock.supabase.co",
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-public-anon-key",
+          SUPABASE_SERVICE_ROLE_KEY: "mock-service-key",
+        },
       },
 });

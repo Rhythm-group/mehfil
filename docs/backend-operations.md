@@ -1,13 +1,13 @@
 # Live backend operations
 
-The live backend is an initial free-event release path. It is separate from the browser-local demo. Online payment, automated government identity checks, image upload, automated moderation alerts, and full production load testing are still release gates. A production Next.js build defaults to the live path; set `NEXT_PUBLIC_MEHFIL_MODE=demo` only for an intentional demo deployment.
+The backend is an initial free-event release path. The browser-local demo was removed on 25 December 2026; the app now has a single production path. Online payment, automated government identity checks, image upload, automated moderation alerts, and full production load testing are still release gates.
 
 ## Setup
 
 1. Create separate staging and production Supabase projects. Enable phone OTP with an SMS provider in Supabase Auth.
 2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, then `supabase/migrations/20261201_categories_grievances.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue. Do not put real personal data in the demo environment.
-3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static export and `wrangler.jsonc` asset hosting do not serve these APIs.
-4. Set `NEXT_PUBLIC_MEHFIL_MODE=production`, `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
+3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static hosting cannot serve these APIs.
+4. Set `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
 5. Check `/api/v1/health`; it returns 503 if the production database cannot be reached. Run the authorization and last-seat concurrency tests against staging before enabling public access.
 
 The production frontend signs users in through Supabase phone OTP. Every private API call sends the Supabase access token; the server verifies it with Supabase Auth and derives the user ID. The API uses the service role only after this check. Direct browser access to application tables is revoked by the second migration.
@@ -37,10 +37,10 @@ The [official rules updated 10 February 2026](https://www.meity.gov.in/static/up
 - User profile updates are limited to name, email, and date of birth. Host verification is manual.
 - Only the event day in Asia/Kolkata reveals the address to approved guests; hosts can see their own address earlier.
 - Check-in is available from two hours before the event start until its end on the event date in Asia/Kolkata. A checked-in pass cannot be used again; a host cannot cancel an event after a guest has checked in.
-- Existing static share pages are generated only for demo mode. Production share pages are rendered by the Next.js server.
+- Share previews for `/r/:id` invite links are rendered by the Next.js server.
 
 ## Release verification
 
-Run `npm test`, `npx tsc --noEmit`, and `NEXT_PUBLIC_MEHFIL_MODE=production npm run build`. Then use a staging Supabase project to verify: two hosts cannot act on each other's events; unrelated guests cannot read passes, rooms, addresses, or reports; 100 concurrent requests for the last seat produce one confirmed guest; cancellation promotes the earliest eligible waitlisted guest; repeated scans check in once; a database outage never confirms a booking in the UI. Set up backups, alerts, and report response before public launch.
+Run `npm test`, `npx tsc --noEmit`, and `npm run build`. Then use a staging Supabase project to verify: two hosts cannot act on each other's events; unrelated guests cannot read passes, rooms, addresses, or reports; 100 concurrent requests for the last seat produce one confirmed guest; cancellation promotes the earliest eligible waitlisted guest; repeated scans check in once; a database outage never confirms a booking in the UI. Set up backups, alerts, and report response before public launch.
 
 The repository also includes disposable local PostgreSQL fixtures in `scripts/local-supabase-bootstrap.sql`, `scripts/local-reservation-smoke.sql`, `scripts/local-reservation-race.sql`, and `scripts/local-reservation-race.pgbench`. Apply all four migrations to a fresh local database, then run the smoke file. For the race check, load the race fixture and run `pgbench -n -c 25 -j 4 -t 4 -f scripts/local-reservation-race.pgbench`; assert that the count of approved requests is exactly one. The 100 attempts include idempotent retries because the fixture samples 100 guest IDs.

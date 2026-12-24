@@ -2,31 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 
-test("API: disabled mock and payment endpoints return 501 in production", async () => {
-  const { POST: sendOtp } = await import("@/app/api/v1/auth/otp/send/route");
-  const { POST: verifyOtp } = await import("@/app/api/v1/auth/otp/verify/route");
-  const { POST: checkout } = await import("@/app/api/v1/payments/checkout/route");
-  const { POST: kycAadhaar } = await import("@/app/api/v1/host/kyc/verify-aadhaar/route");
-  const { POST: kycPan } = await import("@/app/api/v1/host/kyc/verify-pan/route");
-
-  const req = (path: string) => new NextRequest(`http://localhost${path}`, { method: "POST" });
-
-  const resSendOtp = await sendOtp(req("/api/v1/auth/otp/send"));
-  assert.equal(resSendOtp.status, 501);
-
-  const resVerifyOtp = await verifyOtp(req("/api/v1/auth/otp/verify"));
-  assert.equal(resVerifyOtp.status, 501);
-
-  const resCheckout = await checkout(req("/api/v1/payments/checkout"));
-  assert.equal(resCheckout.status, 501);
-
-  const resAadhaar = await kycAadhaar(req("/api/v1/host/kyc/verify-aadhaar"));
-  assert.equal(resAadhaar.status, 501);
-
-  const resPan = await kycPan(req("/api/v1/host/kyc/verify-pan"));
-  assert.equal(resPan.status, 501);
-});
-
 test("API: protected production endpoints reject requests without bearer authentication", async () => {
   const { POST: createEvent } = await import("@/app/api/v1/events/route");
   const { POST: reserve } = await import("@/app/api/v1/events/[id]/rsvp/route");

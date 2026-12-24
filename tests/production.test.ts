@@ -2,21 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 
-process.env.NEXT_PUBLIC_MEHFIL_MODE = "production";
-
-test("production rejects demo identity and payment paths", async () => {
-  const { POST: sendOtp } = await import("@/app/api/v1/auth/otp/send/route");
-  const { POST: pay } = await import("@/app/api/v1/payments/checkout/route");
-  const otp = await sendOtp(new NextRequest("http://localhost/api/v1/auth/otp/send", {
-    method: "POST", body: JSON.stringify({ phone: "9000000002" }),
-  }));
-  const payment = await pay(new NextRequest("http://localhost/api/v1/payments/checkout", {
-    method: "POST", body: JSON.stringify({ amount: 100, paymentId: "fake" }),
-  }));
-  assert.equal(otp.status, 501);
-  assert.equal(payment.status, 501);
-});
-
 test("production mutations require a verified user session", async () => {
   const { POST: create } = await import("@/app/api/v1/events/route");
   const { POST: reserve } = await import("@/app/api/v1/events/[id]/rsvp/route");

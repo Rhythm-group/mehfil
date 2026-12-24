@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { dbEventToDomain, dbRequestToDomain, dbMessageToDomain, dbReviewToDomain } from "@/server/db/mappers";
-import { validateEvent } from "@/lib/domain";
+import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
 import type { Event, Request, State } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult, requireText } from "./config";

@@ -52,6 +52,8 @@ The existing gender quota code is not suitable for launch. The browser sends onl
 
 ## Evidence from the original code
 
+> **Update, 25 December 2026:** the demo and the files listed below (browser-local state, `server/db/supabase-repo.ts`, `server/services/*`, the payment, demo OTP and KYC routes, and the static-export setup) have been removed. The list is kept as a record of why the production path was rebuilt.
+
 - `app/page.tsx` loads and writes full state in `localStorage`, then sends RSVP, approval, payment, and creation requests without waiting for server confirmation.
 - `server/db/supabase-repo.ts` logs database failures and falls back to process memory. An empty database can display seeded events.
 - `server/services/quota.service.ts` calls an in-memory reservation “atomic”; it is not shared between server instances.
@@ -75,4 +77,4 @@ The existing gender quota code is not suitable for launch. The browser sends onl
 
 ## Rollout recommendation
 
-Release authenticated, free events first. Enable online payment, gender quotas, and automated identity checks only after their separate integrations and tests pass. Keep the demo on its own environment so its fixed OTP, seeded identities, and simulated receipts can never be mistaken for live behavior.
+Release authenticated, free events first. Enable online payment, gender quotas, and automated identity checks only after their separate integrations and tests pass. The demo, with its fixed OTP, seeded identities and simulated receipts, has been removed from the codebase.

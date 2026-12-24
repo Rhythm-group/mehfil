@@ -1,7 +1,7 @@
-import type { DemoProfile } from "@/types/auth";
+import type { Profile } from "@/types/auth";
 import type { Request } from "@/types/domain";
 
-export function profileIsComplete(profile: DemoProfile | null): boolean {
+export function profileIsComplete(profile: Profile | null): boolean {
   return Boolean(profile && profile.name.trim() && profile.name !== "New member" &&
     profile.email.trim() && profile.dob);
 }

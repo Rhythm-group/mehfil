@@ -2,7 +2,6 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { isSupabaseConfigured, createSupabaseBrowserClient } from "../lib/supabase/client";
 import { isSupabaseServerConfigured, getSupabaseServerClient, getSupabaseAdminClient } from "../lib/supabase/server";
-import { db } from "../server/db/client";
 import type { Database, Tables } from "../types/supabase";
 
 describe("Supabase Integration Suite", () => {
@@ -26,13 +25,6 @@ describe("Supabase Integration Suite", () => {
     assert.strictEqual(adminClient, null);
   });
 
-  test("DatabaseClient abstraction initializes and reports readiness", () => {
-    assert.ok(db, "DatabaseClient singleton must exist");
-    assert.strictEqual(typeof db.connect, "function");
-    assert.strictEqual(typeof db.isReady, "function");
-    assert.strictEqual(typeof db.getAdmin, "function");
-    assert.strictEqual(typeof db.getClient, "function");
-  });
 
   test("Supabase schema types match domain models structure", () => {
     // Verify TypeScript type contracts with mock data
@@ -117,18 +109,5 @@ describe("Supabase Integration Suite", () => {
     assert.strictEqual(mockVerification.document_type, "aadhaar");
   });
 
-  test("Database repository serves 10 events across all categories", async () => {
-    const { DatabaseRepository } = await import("../server/db/supabase-repo");
-    const events = await DatabaseRepository.getAllEvents();
-    assert.strictEqual(events.length, 10, "Database must contain exactly 10 initial events");
-
-    const categories = new Set(events.map((e) => e.category));
-    assert.ok(categories.has("Board games"), "Missing Board games");
-    assert.ok(categories.has("Music"), "Missing Music");
-    assert.ok(categories.has("Outdoors"), "Missing Outdoors");
-    assert.ok(categories.has("Study & coding"), "Missing Study & coding");
-    assert.ok(categories.has("Sports"), "Missing Sports");
-    assert.ok(categories.has("Chess"), "Missing Chess");
-  });
 });
 
