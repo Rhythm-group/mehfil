@@ -1,4 +1,4 @@
--- Run only against a disposable local database after both migrations.
+-- Run only against a disposable local database after all four migrations.
 INSERT INTO public.users (id, phone, name, email, verified, host_verified) VALUES
   ('local-host', '9100000001', 'Host', 'host@example.test', true, true),
   ('local-a', '9100000002', 'Guest A', 'a@example.test', true, false),
@@ -25,6 +25,7 @@ DECLARE
   b public.requests;
   c public.requests;
   duplicate_scan_failed BOOLEAN := false;
+  checked_in_cancel_failed BOOLEAN := false;
 BEGIN
   a := public.mehfil_reserve('local-open','local-a','Hello from A');
   IF a.status <> 'approved' THEN RAISE EXCEPTION 'First open seat was not confirmed'; END IF;
@@ -42,6 +43,14 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN duplicate_scan_failed := true;
   END;
   IF NOT duplicate_scan_failed THEN RAISE EXCEPTION 'Pass could be used twice'; END IF;
+  BEGIN
+    PERFORM public.mehfil_cancel_event('local-open','local-host');
+  EXCEPTION WHEN OTHERS THEN
+    checked_in_cancel_failed := SQLERRM = 'Checked-in event cannot be cancelled here';
+  END;
+  IF NOT checked_in_cancel_failed THEN
+    RAISE EXCEPTION 'Host cancelled an event after check-in';
+  END IF;
 
   a := public.mehfil_reserve('local-approval','local-a','Hello from A');
   b := public.mehfil_reserve('local-approval','local-b','Hello from B');

@@ -1,6 +1,7 @@
 import { JoinConditions, JoinAnswers, checkConditions } from "./conditions";
 import { puneGatherings } from "./pune-gatherings";
 import { findCity } from "./cities";
+import { LEGACY_CATEGORIES, LIVE_CATEGORIES } from "./live-categories";
 export type { Event, Request, Message, Review, Report, State } from "@/types/domain";
 import type { Event, Request, Review, State } from "@/types/domain";
 const MAX_EVENTS = 200;
@@ -393,14 +394,7 @@ export function validateEvent(e: Event) {
   )
     throw Error("An event field is too long.");
   if (
-    ![
-      "Board games",
-      "Music",
-      "Outdoors",
-      "Study & coding",
-      "Sports",
-      "Chess",
-    ].includes(e.category)
+    ![...LIVE_CATEGORIES, ...LEGACY_CATEGORIES].includes(e.category as never)
   )
     throw Error("Choose a supported category.");
   if (!Number.isInteger(e.capacity) || e.capacity < 2 || e.capacity > 20)

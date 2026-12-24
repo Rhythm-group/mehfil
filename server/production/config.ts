@@ -47,8 +47,9 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
       "Invalid reservation transition": 409,
       "Checked-in reservation cannot be cancelled": 409,
       "Pass already used": 409,
-      "Check-in is available only on the event day": 409,
+      "Check-in opens two hours before the gathering and closes at its end": 409,
       "Started event cannot be cancelled here": 409,
+      "Checked-in event cannot be cancelled here": 409,
     };
     if (expected[message]) throw new ApiFailure(message, expected[message]);
     if (result.error.code === "23505") throw new ApiFailure("This action was already completed", 409);

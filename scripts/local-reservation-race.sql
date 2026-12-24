@@ -1,4 +1,4 @@
--- Run only against a disposable local database after both migrations.
+-- Run only against a disposable local database after all four migrations.
 INSERT INTO public.users (id, phone, name, email, verified)
 SELECT 'local-race-' || n, '92' || lpad(n::text, 8, '0'),
   'Race guest ' || n, 'race-' || n || '@example.test', true

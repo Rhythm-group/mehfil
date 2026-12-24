@@ -2,8 +2,8 @@ import type { Viewport, Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Mehfil — Small gatherings across India",
-  description: "Find intimate, alcohol-free gatherings in your neighbourhood.",
+  title: "Mehfil — Small gatherings near you",
+  description: "Discover and host small, free meetups in your city.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

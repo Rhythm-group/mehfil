@@ -1,6 +1,14 @@
 # Mehfil backend production readiness
 
-Last reviewed: 23 November 2026
+Last reviewed: 1 December 2026
+
+## Website flow update (1 December 2026)
+
+The live product now has `/events`, `/create`, `/signin?next=...`, and `/r/:id?join=1` routes. Discovery has 14 categories, date filters, search, a mobile-friendly card grid, and persistent light/dark mode. The native reservation and host flows remain backed by the atomic database operations described below.
+
+The grievance form writes to a private database queue and returns a reference, but alerting, human response, verified email/address, and legal review remain release gates. The legal pages are product drafts and do not establish statutory compliance on their own.
+
+The live discovery state endpoint still has a 100-event cap. Server-side filtered pagination is needed before large-scale promotion. New migrations and complaint operations have not been verified against a staging Supabase project.
 
 ## Assessment
 

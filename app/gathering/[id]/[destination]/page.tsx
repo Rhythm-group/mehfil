@@ -8,7 +8,9 @@ import { isDemoMode } from "@/lib/mode";
 import OpenGathering from "@/components/events/OpenGathering";
 
 type Params = { id: string; destination: string };
-const base = "https://events-district-olive.vercel.app";
+const base = (process.env.MEHFIL_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"))
+  .replace(/\/$/, "");
 
 export const dynamicParams = true;
 

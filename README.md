@@ -8,6 +8,16 @@ The repository now has a production mode for authenticated free gatherings, data
 
 Production mode needs a Next.js server runtime. Online payments and automated host KYC remain disabled in production mode. The historical static deployment notes further down are retained for reference and are not valid deployment instructions for the current app.
 
+### Live website flow
+
+1. A guest browses meetups at `/events` with search, category, and date filters. Events use `/r/:id?join=1` invitation links.
+2. To request a place, the guest signs in with a phone code and completes their name, email, and date of birth. The site returns them to the gathering.
+3. An open gathering confirms a free place while seats remain. A host-reviewed gathering starts in the host queue; a full gathering uses the waitlist. My gatherings shows the current status, room, and entry pass.
+4. `/create` leads a prospective host through profile completion and a venue plan. A human operator reviews it before hosting is enabled. Approved hosts use a three-step free-meetup form for details, venue and time, then review before publishing. They can review requests and check guests in during the event window.
+5. Confirmed guests and hosts use the room. Feedback opens after the event day for checked-in guests and their host. Safety reports are stored privately for operator review.
+
+The browser flow is covered with mocked live API responses in `tests/live-flow.spec.ts`. Set `NEXT_PUBLIC_MEHFIL_MODE=production`, `NEXT_PUBLIC_SUPABASE_URL=https://mock.supabase.co`, and `NEXT_PUBLIC_SUPABASE_ANON_KEY=mock-public-anon-key` for the test build and server, then run `npx playwright test tests/live-flow.spec.ts`. It does not replace the staging Supabase checks in [backend operations](docs/backend-operations.md).
+
 ## Run the demo locally
 
 Requires Node.js 22+ and npm.
