@@ -1,20 +1,16 @@
-export type UserRole = "guest" | "host" | "admin";
-export type KycDocumentType = "aadhaar" | "pan";
-export type KycStatus = "unverified" | "pending" | "verified" | "rejected";
-
 export type Profile = {
   id: string;
   name: string;
   phone: string;
   dob?: string;
   email: string;
-  role?: UserRole;
   verified: boolean;
   hostVerified: boolean;
-  kycStatus?: KycStatus;
-  kycDocumentType?: KycDocumentType;
-  kycIdMasked?: string;
-  kycVerifiedAt?: string;
-  avatar?: string;
+  /** The email address has been confirmed through the link we sent. */
+  emailVerified?: boolean;
+  /** Which emails the person wants. */
+  emailPrefs?: import("@/lib/notification-copy").EmailPrefs;
+  /** Whether the site sends email at all (an email service is configured). */
+  emailDelivery?: boolean;
 };
 

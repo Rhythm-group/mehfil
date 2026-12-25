@@ -1,5 +1,6 @@
 "use client";
 
+import EmailSettings from "@/components/live/EmailSettings";
 import { openPicker } from "@/components/live/openPicker";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/auth";
@@ -98,7 +99,7 @@ export default function ProfileView() {
       </>}
     </> : <>
       <p>{profile.phone} · {profile.hostVerified ? "Approved host" : "Guest account"}</p>
-      {!profileIsComplete(profile) && <p>Hosts see your name when you ask to join. We use your email for updates about your gatherings, and your date of birth for gatherings with an age limit.</p>}
+      {!profileIsComplete(profile) && <p>Hosts see your name when you ask to join. {profile.emailDelivery ? "We email you when hosts reply and before your gatherings, and" : "We"} use your date of birth for gatherings with an age limit.</p>}
       {returnTo && profileIsComplete(profile) && <button className="primary" onClick={() => { go(returnTo.view, returnTo.id); setReturnTo(null); }}>Continue</button>}
       <form key={profile.id} onSubmit={(e) => {
         e.preventDefault();
@@ -111,6 +112,7 @@ export default function ProfileView() {
         <label>Date of birth <input name="dob" onClick={openPicker} type="date" max={today} defaultValue={profile.dob || ""} required /></label>
         <button className={returnTo && profileIsComplete(profile) ? "secondary" : "primary"} disabled={busy}>Save profile</button>
       </form>
+      {profileIsComplete(profile) && <EmailSettings key={`${profile.email}:${profile.emailVerified}`} />}
       <button className="secondary" disabled={busy} onClick={() => run(async () => {
         const { error } = await liveAuth().auth.signOut();
         if (error) throw error;

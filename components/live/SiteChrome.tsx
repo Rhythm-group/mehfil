@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export const footerLinks = [
+const footerLinks = [
   ["/legal/guidelines/", "Community guidelines"],
   ["/legal/host-rules/", "Host rules"],
   ["/legal/terms/", "Terms"],

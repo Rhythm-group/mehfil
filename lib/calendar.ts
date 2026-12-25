@@ -28,7 +28,7 @@ function location(event: CalendarInput) {
   return event.address && !event.address.startsWith("Exact address is shared") ? event.address : area;
 }
 
-function details(event: CalendarInput, url: string) {
+function details(url: string) {
   return `Your gathering on Mehfil: ${url}\nThe exact address appears in Mehfil on the day.`;
 }
 
@@ -36,7 +36,7 @@ export function googleCalendarLink(event: CalendarInput, url: string) {
   const { start, end } = gatheringTimes(event);
   const params = new URLSearchParams({
     action: "TEMPLATE", text: event.title, dates: `${stamp(start)}/${stamp(end)}`,
-    details: details(event, url), location: location(event), ctz: "Asia/Kolkata",
+    details: details(url), location: location(event), ctz: "Asia/Kolkata",
   });
   return `https://calendar.google.com/calendar/render?${params}`;
 }
@@ -68,7 +68,7 @@ export function icsFile(event: CalendarInput, url: string, now = new Date()) {
     `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
     `SUMMARY:${icsText(event.title)}`,
     `LOCATION:${icsText(location(event))}`,
-    `DESCRIPTION:${icsText(details(event, url))}`,
+    `DESCRIPTION:${icsText(details(url))}`,
     `URL:${url}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Gathering in 2 hours", "TRIGGER:-PT2H", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",

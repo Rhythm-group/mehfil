@@ -11,19 +11,6 @@ export function findCity(value: string) {
       city.name.toLowerCase() === q,
   );
 }
-export function searchCities(value: string) {
-  const q = (findCity(value)?.name || value).trim().toLowerCase();
-  return indianCities
-    .filter((city) =>
-      `${city.name} ${city.state} ${city.aliases}`.toLowerCase().includes(q),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.name.toLowerCase().startsWith(q)) -
-        Number(a.name.toLowerCase().startsWith(q)),
-    )
-    .slice(0, 12);
-}
 
 export function cityValue(city: IndianCity) {
   if (
@@ -35,9 +22,4 @@ export function cityValue(city: IndianCity) {
   return indianCities.filter((item) => item.name === city.name).length > 1
     ? `${city.name}, ${city.state}`
     : city.name;
-}
-export function sameCity(a: string, b: string) {
-  const x = findCity(a),
-    y = findCity(b);
-  return !!x && !!y && x.id === y.id;
 }

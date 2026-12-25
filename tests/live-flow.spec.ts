@@ -11,15 +11,18 @@ const event = {
   hostInfo: { name: "Mira K.", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
 };
 
-type MockOptions = { feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
-const sent: { rsvp?: Record<string, unknown>; created?: Record<string, unknown> } = {};
+type MockOptions = { email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
+const sent: { rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
   let profile = {
     id: "guest-1", phone: "+919000000001", name: approvedHost ? "Mira" : "New member",
     email: approvedHost ? "mira@example.com" : "", dob: approvedHost ? "1990-01-01" : undefined as string | undefined,
-    verified: true, hostVerified: approvedHost, role: approvedHost ? "host" : "guest", kycStatus: "unverified",
+    verified: true, hostVerified: approvedHost,
+    emailDelivery: Boolean(options.email), emailVerified: Boolean(options.email?.verified),
+    emailPrefs: { updates: true, reminders: true, hostAlerts: true } as Record<string, boolean>,
   };
+  let notifications: Array<Record<string, unknown>> = options.notifications || [];
   let events: Array<Record<string, any>> = [event, ...(options.extraEvents || [])];
   let drafts = options.drafts || [];
   let requests: Array<Record<string, unknown>> = [];
@@ -42,7 +45,13 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       const q = (new URL(route.request().url()).searchParams.get("q") || "").toLowerCase();
       return reply(q.startsWith("pun") ? [{ name: "Pune", state: "Maharashtra", value: "Pune" }] : []);
     }
-    if (pathname === "/api/v1/state") return reply({ events, requests, messages, reviews: [], reports: [] });
+    if (pathname === "/api/v1/state") return reply({ events, requests, notifications });
+    if (pathname === "/api/v1/notifications/read" && method === "POST") {
+      sent.markedRead = true;
+      notifications = notifications.map((n) => ({ ...n, read: true }));
+      return reply({ read: true });
+    }
+    if (pathname === "/api/v1/users/me/email-verification" && method === "POST") { sent.verificationRequests = (sent.verificationRequests || 0) + 1; return reply({ sent: true }); }
     if (pathname === "/api/v1/events/cities") {
       if (route.request().headers().authorization) throw new Error("The city list was requested with a sign-in token");
       const counts = new Map<string, number>();
@@ -66,7 +75,9 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
     }
     if (pathname === "/api/v1/users/me" && method === "GET") return reply(profile);
     if (pathname === "/api/v1/users/me" && method === "PATCH") {
-      profile = { ...profile, ...JSON.parse(route.request().postData() || "{}") };
+      const { emailPrefs, ...fields } = JSON.parse(route.request().postData() || "{}");
+      if (emailPrefs) sent.emailPrefs = emailPrefs;
+      profile = { ...profile, ...fields, emailPrefs: { ...profile.emailPrefs, ...(emailPrefs || {}) } };
       return reply(profile);
     }
     if (pathname === "/api/v1/host/verification" && method === "GET") {
@@ -432,7 +443,7 @@ test("guests can delete only their own messages, and a failed send can be retrie
     messages: [{ id: "m1", eventId: event.id, user: "host-1", senderName: "Mira", text: "Welcome, everyone!", createdAt: new Date().toISOString() }],
   });
   await page.route("**/api/v1/state", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: {
-    events: [event], requests: [{ id: "r1", eventId: event.id, user: "guest-1", note: "Hi", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-1" }], messages: [], reviews: [], reports: [] } }) }));
+    events: [event], requests: [{ id: "r1", eventId: event.id, user: "guest-1", note: "Hi", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-1" }], notifications: [] } }) }));
   await page.goto(`/events/#view=room&event=${event.id}`);
   await expect(page.getByRole("log").getByText("Welcome, everyone!")).toBeVisible();
   await expect(page.getByLabel("Actions for message from Mira")).toHaveCount(0); // No actions on other people's messages.
@@ -460,7 +471,7 @@ test("sign-out clears a previously revealed address even when refreshing fails",
   const privateEvent = { ...event, address: "Private home address, Kothrud", venuePoint: { latitude: 18.5074, longitude: 73.8076 } };
   await page.route("**/api/v1/state", (route) => signedOut
     ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) })
-    : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { events: [privateEvent], requests: [], messages: [], reviews: [], reports: [] } }) }));
+    : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { events: [privateEvent], requests: [], notifications: [] } }) }));
   await page.route(`**/api/v1/events/${event.id}`, (route) => signedOut
     ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) })
     : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: privateEvent }) }));
@@ -541,4 +552,68 @@ test("signing in shows where the code went, waits before resending, and allows c
   await page.getByRole("button", { name: "Change number" }).click();
   await expect(page.getByLabel("Mobile number")).toHaveValue("9876543210");
   await expectAccessible(page);
+});
+
+test("the bell shows what happened, marks it read when opened, and leads to the gathering", async ({ page }) => {
+  const now = Date.now();
+  await mockLiveBackend(page, true, false, { notifications: [
+    { id: "n1", kind: "approved", eventId: event.id, read: false, createdAt: new Date(now - 5 * 60_000).toISOString(),
+      data: { eventTitle: event.title, eventDate: event.date, eventTime: event.time, area: event.area, city: event.city } },
+    { id: "n2", kind: "waitlisted", eventId: event.id, read: true, createdAt: new Date(now - 26 * 3600_000).toISOString(), data: { eventTitle: "Poetry night" } },
+  ] });
+  sent.markedRead = false;
+  await page.goto("/my-gatherings");
+  const bell = page.getByRole("button", { name: "Notifications, 1 unread" });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const panel = page.getByRole("region", { name: "Notifications" });
+  await expect(panel).toBeFocused();
+  await expect(panel.getByRole("link", { name: /You're in: A small board game evening/ })).toContainText("5 min ago");
+  await expect(panel.getByRole("link", { name: /on the waitlist for Poetry night/ })).toContainText("Yesterday");
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible(); // Read straight away.
+  await expect.poll(() => sent.markedRead).toBe(true);
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  await panel.getByRole("link", { name: /You're in/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/r/${event.id}/?$`));
+  await expect(panel).toHaveCount(0);
+});
+
+test("the profile asks to confirm the email address and saves which emails to get", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { email: { verified: false } });
+  sent.verificationRequests = 0;
+  sent.emailPrefs = undefined;
+  await page.goto("/signin");
+  await expect(page.getByText("Confirm your email to get updates.")).toBeVisible();
+  await page.getByRole("button", { name: "Send a new link" }).click();
+  await expect(page.getByText("We sent a new link to mira@example.com.")).toBeVisible();
+  expect(sent.verificationRequests).toBe(1);
+  const reminders = page.getByRole("checkbox", { name: /Reminders/ });
+  await expect(reminders).toBeChecked();
+  await reminders.uncheck();
+  await expect(page.getByText("Email settings saved.")).toBeVisible();
+  expect(sent.emailPrefs).toEqual({ reminders: false });
+  await expect(page.getByRole("checkbox", { name: /Host alerts/ })).toBeVisible(); // Verified hosts only.
+  await expectAccessible(page);
+});
+
+test("arriving from a confirmation link says so and tidies the address bar", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { email: { verified: true } });
+  await page.goto("/signin/?email=confirmed");
+  await expect(page.getByText("Your email is confirmed.")).toBeVisible();
+  await expect(page).toHaveURL(/\/signin\/?$/);
+  await expect(page.getByText("mira@example.com is confirmed.")).toBeVisible();
+  await page.goto("/signin/?email=link-expired");
+  await expect(page.locator(".live-notice--error")).toContainText("That confirmation link has expired");
+});
+
+test("without an email service, the profile makes no email promises", async ({ page }) => {
+  await mockLiveBackend(page, true, true);
+  await page.goto("/signin");
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Email" })).toHaveCount(0);
+  await expect(page.getByText("Email me about")).toHaveCount(0);
 });

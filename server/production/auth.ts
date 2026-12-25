@@ -1,3 +1,5 @@
+import { prefsOf } from "@/lib/notification-copy";
+import { emailEnabled } from "./email";
 import type { NextRequest } from "next/server";
 import { adminDb, ApiFailure, dbResult } from "./config";
 
@@ -67,8 +69,8 @@ export function publicProfile(row: Awaited<ReturnType<typeof ensureProfile>>) {
     dob: row.dob || undefined,
     verified: row.verified,
     hostVerified: row.host_verified,
-    role: row.host_verified ? "host" : "guest",
-    kycStatus: row.host_verified ? "verified" : "unverified",
-    avatar: row.avatar_url || undefined,
+    emailVerified: Boolean(row.email_verified_at),
+    emailPrefs: prefsOf(row),
+    emailDelivery: emailEnabled(),
   };
 }

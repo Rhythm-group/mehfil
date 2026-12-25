@@ -11,7 +11,8 @@ The migration sequence is:
 7. `migrations/20261227_realtime_rooms.sql` — live room updates over Supabase Realtime: a membership check, the access policy for private `room:<id>` channels, and triggers that announce changes (without message text). Safe to run more than once.
 8. `migrations/20261228_fewer_round_trips.sql` — one-call room access (`mehfil_room_access`), one-call message sending with an atomic rate limit (`mehfil_send_message`), and an index for the paged public feed. Safe to run more than once.
 9. `migrations/20261229_guest_trust.sql` — public listing facts in one call (`mehfil_listing_facts`: places taken, host name, verification, gatherings hosted, rating) and the cities that have gatherings (`mehfil_feed_cities`). Safe to run more than once.
+10. `migrations/20261230_notifications.sql` — the notification outbox (`public.notifications`) filled by a trigger on request changes, reminders and feedback requests on a schedule, email settings on `users`, and a pg_cron job every five minutes. Enable **pg_cron** and **pg_net** (Database → Extensions) first, or run it again after enabling them. Safe to run more than once.
 
-Apply all nine migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
+Apply all ten migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
 
 See [backend operations](../docs/backend-operations.md) for environment variables, host approval, reports, deployment, and verification.

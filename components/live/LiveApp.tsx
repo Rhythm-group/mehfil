@@ -7,6 +7,7 @@ import { liveAuth, livePublic, liveRequest } from "@/lib/api/live";
 import { profileIsComplete } from "@/lib/live-flow";
 import { SiteFooter, ThemeIcon, useLiveTheme } from "./SiteChrome";
 import { LiveContext, type LiveContextValue } from "./LiveContext";
+import NotificationBell from "./NotificationBell";
 import { currentRoute, pathFor, routeFromPath, type Route, type View } from "./routes";
 import DiscoverView from "./views/DiscoverView";
 import EventView from "./views/EventView";
@@ -16,7 +17,14 @@ import ProfileView from "./views/ProfileView";
 import ReviewsView from "./views/ReviewsView";
 import RoomView from "./views/RoomView";
 
-const emptyState: State = { events: [], requests: [], messages: [], reviews: [], reports: [] };
+const emptyState: State = { events: [], requests: [], notifications: [] };
+
+/** Messages for arriving from the link in a confirmation email (/signin?email=…). */
+const EMAIL_RESULTS: Record<string, { text: string; error?: boolean }> = {
+  confirmed: { text: "Your email is confirmed. We'll let you know when hosts reply and before your gatherings." },
+  "link-expired": { text: "That confirmation link has expired or is for an older address. Send a new one from your profile.", error: true },
+  error: { text: "Your email couldn't be confirmed just now. Try the link again in a few minutes.", error: true },
+};
 const EVENT_VIEWS: View[] = ["event", "room", "pass", "reviews", "checkin"];
 
 // Screens only some people open are loaded on demand: check-in carries the QR scanner and the pass the
@@ -37,7 +45,7 @@ function indiaNow() {
   return { today: `${part("year")}-${part("month")}-${part("day")}`, nowTime: time };
 }
 
-export type Section = "discover" | "plans" | "host" | "profile";
+type Section = "discover" | "plans" | "host" | "profile";
 
 /** The header tab a screen belongs to. An event page belongs to whichever tab you opened it from. */
 function sectionOf(view: View): Section | null {
@@ -114,7 +122,8 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     ]) : [emptyState, null];
     // Ignore a slower, older reload that finishes after a newer one (e.g. after sign-out).
     if (version === reloadVersion.current) {
-      setState(nextState);
+      // Fill in any list a response leaves out (e.g. from an older server during a deploy).
+      setState({ ...emptyState, ...nextState });
       setProfile(nextProfile);
     }
   }, []);
@@ -130,6 +139,13 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
         const url = new URL(next, window.location.origin);
         if (url.origin === window.location.origin) setReturnTo(routeFromPath(url.pathname));
       } catch { /* Ignore invalid return paths. */ }
+    }
+    const emailResult = EMAIL_RESULTS[new URLSearchParams(window.location.search).get("email") || ""];
+    if (emailResult) {
+      if (emailResult.error) showError(new Error(emailResult.text)); else setNotice(emailResult.text);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("email");
+      window.history.replaceState(null, "", url);
     }
     reload().catch(showError).finally(() => setReady(true));
     const onRoute = () => { setRoute(currentRoute()); readJoin(); };
@@ -160,7 +176,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       window.removeEventListener("popstate", onRoute);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [reload, clearPrivateData, showError]);
+  }, [reload, clearPrivateData, showError, setNotice]);
 
   // The feed is filtered on the server. Typing waits a moment before searching.
   useEffect(() => {
@@ -309,7 +325,10 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
             <a aria-current={section === "host" ? "page" : undefined} {...linkTo("host")}>Host</a>
             <a aria-current={section === "profile" ? "page" : undefined} {...linkTo("profile")}>{accountLabel}</a>
           </nav>
-          <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}><ThemeIcon theme={theme} /></button>
+          <div className="live-header-tools">
+            {profile && <NotificationBell />}
+            <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}><ThemeIcon theme={theme} /></button>
+          </div>
         </header>
         <main id="main-content" className="live-app" tabIndex={-1} aria-busy={busy || undefined}>
           {notice && <div className={`live-notice${noticeTone === "error" ? " live-notice--error" : ""}`} role={noticeTone === "error" ? "alert" : "status"}>

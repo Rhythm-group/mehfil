@@ -1,7 +1,5 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-export const isProductionMode = () => true;
-
 export class ApiFailure extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);

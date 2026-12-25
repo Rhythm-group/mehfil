@@ -1,7 +1,5 @@
-import type { JoinConditions, JoinAnswers, Gender } from "./conditions";
+import type { JoinConditions } from "./conditions";
 import type { Point } from "./location";
-
-export type RatioMode = "unrestricted" | "balanced_parity" | "custom_caps";
 
 export type Event = {
   id: string;
@@ -27,11 +25,6 @@ export type Event = {
   joinMode?: "open" | "approval";
   priceInr?: number;
   includes?: string;
-  // Quota & Ratio Settings (PRD)
-  ratioMode?: RatioMode;
-  maleCap?: number;
-  femaleCap?: number;
-  otherCap?: number;
   status?: "published" | "cancelled";
   /** Public meeting spot shown to everyone (the exact address stays private). */
   meetingPoint?: string;
@@ -63,14 +56,7 @@ export type Request = {
   status: "pending" | "approved" | "declined" | "removed" | "cancelled" | "waitlisted" | "attended";
   token: string;
   checkedIn: boolean;
-  paymentStatus?: "pay-at-venue" | "paid";
-  paymentMethod?: "upi" | "card" | "netbanking" | "venue";
-  paymentId?: string;
-  paidAmount?: number;
-  paidAt?: string;
-  gender?: Gender;
   ticketCode?: string;
-  waitlistedAt?: string;
   guestName?: string;
   /** Answers to the event's questions, in the same order. Visible to the guest and the host. */
   answers?: string[];
@@ -102,18 +88,21 @@ export type Review = {
   tags: string[];
 };
 
-export type Report = {
-  eventId: string;
-  user: string;
-  reason: string;
-};
-
+/** The signed-in user's own data (GET /state). */
 export type State = {
   events: Event[];
   requests: Request[];
-  messages: Message[];
-  reviews: Review[];
-  reports: Report[];
+  notifications: AppNotification[];
+};
+
+/** A notice in the bell: news about the user's requests and gatherings. */
+export type AppNotification = {
+  id: string;
+  kind: string;
+  eventId: string;
+  data: import("@/lib/notification-copy").NoticeData;
+  read: boolean;
+  createdAt: string;
 };
 
 /** One page of the public feed (GET /events). */

@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { dbEventToDomain, dbRequestToDomain, dbReviewToDomain } from "@/server/db/mappers";
 import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
@@ -7,6 +7,9 @@ import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
 import { fail, ok, okPublic } from "./http";
 import { coverPhotoPrefix } from "./hosting";
+import { sendQueuedSoon, sendVerificationEmail, userNotifications } from "./notifications";
+import { emailEnabled } from "./email";
+import { prefsOf, type EmailPrefs } from "@/lib/notification-copy";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
 
 function ageOn(dateOfBirth: string, onDate: string) {
@@ -51,14 +54,15 @@ async function rpc(name: string, args: Record<string, unknown>) {
 export async function state(req: NextRequest) {
   try {
     const user = await optionalUser(req);
-    const empty: State = { events: [], requests: [], messages: [], reviews: [], reports: [] };
+    const empty: State = { events: [], requests: [], notifications: [] };
     if (!user) return okPublic(empty);
     const db = adminDb();
-    const [ownResult, hostedResult] = await Promise.all([
+    const [ownResult, hostedResult, notifications] = await Promise.all([
       db.from("requests").select("*, event:events(*)").eq("user_id", user.id)
         .order("created_at", { ascending: false }).limit(200),
       db.from("events").select("*, requests(*, guest:users!user_id(name))").eq("host_id", user.id)
         .order("date", { ascending: false }).limit(100),
+      userNotifications(user.id),
     ]);
     const own: any[] = dbResult({ data: ownResult.data || [], error: ownResult.error });
     const hosted: any[] = dbResult({ data: hostedResult.data || [], error: hostedResult.error });
@@ -67,7 +71,7 @@ export async function state(req: NextRequest) {
     for (const r of own) if (r.event) events.set(r.event.id, visibleEvent(r.event, user.id, approvedIds.has(r.event.id)));
     for (const e of hosted) events.set(e.id, visibleEvent(e, user.id));
     const result: State = {
-      ...empty,
+      notifications,
       events: [...events.values()],
       requests: [
         ...own.map(visibleRequest),
@@ -176,6 +180,7 @@ export async function reserve(req: NextRequest, id: string) {
     if (questions.length) {
       row = dbResult(await adminDb().from("requests").update({ answers }).eq("id", row.id).select("*").single());
     }
+    sendQueuedSoon();
     return ok({ request: visibleRequest(row), status: row.status }, row.status === "waitlisted" ? 202 : 200);
   } catch (error) { return fail(error); }
 }
@@ -184,6 +189,7 @@ export async function cancel(req: NextRequest, id: string) {
   try {
     const user = await currentUser(req);
     const row = await rpc("mehfil_cancel", { p_event_id: id, p_user_id: user.id });
+    sendQueuedSoon();
     return ok({ cancelled: true, request: visibleRequest(row) });
   } catch (error) { return fail(error); }
 }
@@ -198,6 +204,7 @@ export async function decide(req: NextRequest, id: string) {
     const row = await rpc("mehfil_decide", {
       p_request_id: id, p_host_id: user.id, p_action: body.status,
     });
+    sendQueuedSoon();
     return ok(hostRequest(row));
   } catch (error) { return fail(error); }
 }
@@ -215,30 +222,8 @@ export async function checkIn(req: NextRequest) {
   } catch (error) { return fail(error); }
 }
 
-export async function roster(req: NextRequest, id: string) {
-  try {
-    const user = await currentUser(req);
-    const db = adminDb();
-    const eventResult = await db.from("events").select("id,title,capacity,join_mode,host_id")
-      .eq("id", id).maybeSingle();
-    const event = dbResult(eventResult);
-    if (!event) throw new ApiFailure("Event not found", 404);
-    if (event.host_id !== user.id) throw new ApiFailure("Forbidden", 403);
-    const requestResult = await db.from("requests").select("*").eq("event_id", id)
-      .order("created_at", { ascending: true }).limit(500);
-    const requests: any[] = dbResult({ data: requestResult.data || [], error: requestResult.error });
-    const count = (status: string) => requests.filter((r) => r.status === status).length;
-    return ok({
-      event: { id: event.id, title: event.title, capacity: event.capacity, joinMode: event.join_mode },
-      counts: { confirmed: count("approved"), pendingReview: count("pending"), waitlisted: count("waitlisted") },
-      attendees: requests.filter((r) => r.status === "approved").map(hostRequest),
-      pending: requests.filter((r) => r.status === "pending").map(hostRequest),
-      waitlist: requests.filter((r) => r.status === "waitlisted").map(hostRequest),
-    });
-  } catch (error) { return fail(error); }
-}
 
-export async function quota(req: NextRequest, id: string) {
+export async function quota(id: string) {
   try {
     const db = adminDb();
     const eventResult = await db.from("events").select("capacity").eq("id", id).maybeSingle();
@@ -249,7 +234,7 @@ export async function quota(req: NextRequest, id: string) {
     if (countResult.error) dbResult({ data: null, error: countResult.error });
     const totalTaken = countResult.count || 0;
     return ok({ totalCapacity: event.capacity - 1, totalTaken,
-      availableSpots: Math.max(0, event.capacity - 1 - totalTaken), ratioMode: "unrestricted" });
+      availableSpots: Math.max(0, event.capacity - 1 - totalTaken) });
   } catch (error) { return fail(error); }
 }
 
@@ -263,14 +248,17 @@ export async function myProfile(req: NextRequest) {
 export async function updateProfile(req: NextRequest) {
   try {
     const user = await currentUser(req);
-    await ensureProfile(user);
+    const current = await ensureProfile(user);
     const body = await req.json();
-    const updates: { name?: string; email?: string; dob?: string | null } = {};
+    const updates: Record<string, unknown> = {};
     if (body.name !== undefined) updates.name = requireText(body.name, "name", 80);
     if (body.email !== undefined) {
       const email = requireText(body.email, "email", 160);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiFailure("Invalid email", 400);
-      updates.email = email;
+      if (email.toLowerCase() !== current.email.toLowerCase()) {
+        // A new address must be confirmed before it gets email, and earlier bounces no longer apply.
+        Object.assign(updates, { email, email_verified_at: null, email_suppressed_at: null, email_verification_sent_at: null });
+      }
     }
     if (body.dob !== undefined) {
       const dob = requireText(body.dob, "dob", 10);
@@ -280,14 +268,27 @@ export async function updateProfile(req: NextRequest) {
       }
       updates.dob = dob;
     }
-    if (!Object.keys(updates).length) throw new ApiFailure("No supported profile fields", 400);
-    const { data, error } = await adminDb().from("users").update(updates)
-      .eq("id", user.id).select("*").single();
-    return ok(publicProfile(dbResult({ data, error })));
+    if (body.emailPrefs !== undefined) {
+      const given = body.emailPrefs;
+      const keys: Array<keyof EmailPrefs> = ["updates", "reminders", "hostAlerts"];
+      if (!given || typeof given !== "object" || Object.entries(given).some(([k, v]) => !keys.includes(k as keyof EmailPrefs) || typeof v !== "boolean")) {
+        throw new ApiFailure("Invalid email settings", 400);
+      }
+      updates.email_prefs = { ...prefsOf(current), ...given };
+    }
+    if (!Object.keys(updates).length && body.email === undefined) throw new ApiFailure("No supported profile fields", 400);
+    const saved = Object.keys(updates).length
+      ? dbResult(await adminDb().from("users").update(updates).eq("id", user.id).select("*").single())
+      : current;
+    // Send the confirmation link for a new address once the response has gone out.
+    if ("email" in updates && emailEnabled()) {
+      after(async () => {
+        try { await sendVerificationEmail(saved); } catch (error) { console.error("[notifications] confirmation email not sent", error); }
+      });
+    }
+    return ok(publicProfile(saved));
   } catch (error) { return fail(error); }
 }
-
-
 
 /** The signed-in user and the event, if the user is its host or a confirmed guest. One database call. */
 export async function roomMember(req: NextRequest, eventId: string) {
@@ -359,6 +360,7 @@ export async function cancelEvent(req: NextRequest, id: string) {
   try {
     const user = await currentUser(req);
     const row = await rpc("mehfil_cancel_event", { p_event_id: id, p_host_id: user.id });
+    sendQueuedSoon();
     return ok({ event: visibleEvent(row, user.id), cancelled: true });
   } catch (error) { return fail(error); }
 }

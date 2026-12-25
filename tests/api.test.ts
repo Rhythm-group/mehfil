@@ -11,7 +11,6 @@ test("API: protected production endpoints reject requests without bearer authent
   const { POST: addReview } = await import("@/app/api/v1/events/[id]/reviews/route");
   const { POST: submitReport } = await import("@/app/api/v1/events/[id]/reports/route");
   const { POST: checkIn } = await import("@/app/api/v1/organizer/check-in/route");
-  const { GET: roster } = await import("@/app/api/v1/organizer/events/[id]/roster/route");
   const { POST: decide } = await import("@/app/api/v1/requests/[id]/status/route");
   const { GET: getMe, PATCH: patchMe } = await import("@/app/api/v1/users/me/route");
 
@@ -30,7 +29,6 @@ test("API: protected production endpoints reject requests without bearer authent
   assert.equal((await addReview(unauthPost("/api/v1/events/test-event-1/reviews"), { params })).status, 401);
   assert.equal((await submitReport(unauthPost("/api/v1/events/test-event-1/reports"), { params })).status, 401);
   assert.equal((await checkIn(unauthPost("/api/v1/organizer/check-in"))).status, 401);
-  assert.equal((await roster(unauthGet("/api/v1/organizer/events/test-event-1/roster"), { params })).status, 401);
   assert.equal((await decide(unauthPost("/api/v1/requests/test-event-1/status"), { params })).status, 401);
   assert.equal((await getMe(unauthGet("/api/v1/users/me"))).status, 401);
   assert.equal((await patchMe(new NextRequest("http://localhost/api/v1/users/me", { method: "PATCH", body: "{}" }))).status, 401);

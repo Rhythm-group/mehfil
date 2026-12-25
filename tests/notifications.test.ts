@@ -1,0 +1,158 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { NextRequest } from "next/server";
+
+const EMAIL_ENV = {
+  RESEND_API_KEY: "re_test", MEHFIL_EMAIL_FROM: "Mehfil <updates@mehfil.example>",
+  MEHFIL_EMAIL_SECRET: "a-test-secret-that-is-at-least-32-characters", MEHFIL_SITE_URL: "https://mehfil.example",
+};
+
+async function withEnv<T>(env: Record<string, string | undefined>, run: () => Promise<T> | T): Promise<T> {
+  const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.entries(env).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  try { return await run(); } finally {
+    Object.entries(saved).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  }
+}
+
+test("email stays off until every setting is present, including a long enough secret", async () => {
+  const { emailEnabled } = await import("../server/production/email");
+  await withEnv({ ...EMAIL_ENV, RESEND_API_KEY: undefined }, () => assert.equal(emailEnabled(), false));
+  await withEnv({ ...EMAIL_ENV, MEHFIL_EMAIL_SECRET: "short" }, () => assert.equal(emailEnabled(), false));
+  await withEnv(EMAIL_ENV, () => assert.equal(emailEnabled(), true));
+});
+
+test("confirmation links work once signed, stop working when expired, tampered with or for an old address", async () => {
+  const { emailVerificationToken, readVerificationToken } = await import("../server/production/email");
+  await withEnv(EMAIL_ENV, () => {
+    const now = Date.parse("2026-12-25T00:00:00Z");
+    const token = emailVerificationToken("user-1", "Aanya@Example.com", now);
+    const read = readVerificationToken(token, now + 86400_000);
+    assert.equal(read?.userId, "user-1");
+    assert.equal(read?.matches("aanya@example.com"), true, "case-insensitive");
+    assert.equal(read?.matches("someone@else.com"), false, "address changed since");
+    assert.equal(readVerificationToken(token, now + 4 * 86400_000), null, "expired after 3 days");
+    assert.equal(readVerificationToken(token.replace("user-1", "user-2"), now), null, "tampered");
+    assert.equal(readVerificationToken("nonsense", now), null);
+  });
+});
+
+test("unsubscribe links are tied to a user and one kind of email", async () => {
+  const { unsubscribeToken, readUnsubscribeToken } = await import("../server/production/email");
+  await withEnv(EMAIL_ENV, () => {
+    const token = unsubscribeToken("user-1", "reminders");
+    assert.deepEqual(readUnsubscribeToken(token), { userId: "user-1", category: "reminders" });
+    assert.equal(readUnsubscribeToken(token.replace("reminders", "updates")), null, "can't switch the category");
+    assert.equal(readUnsubscribeToken(token.replace("user-1", "user-2")), null, "can't switch the user");
+    assert.equal(readUnsubscribeToken("user-1.everything.sig"), null);
+  });
+});
+
+test("Resend webhooks are accepted only with a valid, recent Svix signature", async () => {
+  const { verifyWebhook } = await import("../server/production/email");
+  const key = Buffer.from("webhook-test-key");
+  const secret = `whsec_${key.toString("base64")}`;
+  const body = JSON.stringify({ type: "email.bounced", data: { to: ["a@example.com"] } });
+  const now = Date.parse("2026-12-25T00:00:00Z");
+  const timestamp = String(Math.floor(now / 1000));
+  const signature = createHmac("sha256", key).update(`msg_1.${timestamp}.${body}`).digest("base64");
+  await withEnv({ RESEND_WEBHOOK_SECRET: secret }, () => {
+    assert.equal(verifyWebhook(body, { id: "msg_1", timestamp, signature: `v1,${signature}` }, now), true);
+    assert.equal(verifyWebhook(body, { id: "msg_1", timestamp, signature: `v1,bad v1,${signature}` }, now), true, "any listed signature may match");
+    assert.equal(verifyWebhook(body.replace("bounced", "delivered"), { id: "msg_1", timestamp, signature: `v1,${signature}` }, now), false);
+    assert.equal(verifyWebhook(body, { id: "msg_1", timestamp, signature: `v1,${signature}` }, now + 10 * 60_000), false, "replayed late");
+  });
+  await withEnv({ RESEND_WEBHOOK_SECRET: undefined }, () =>
+    assert.equal(verifyWebhook(body, { id: "msg_1", timestamp, signature: `v1,${signature}` }, now), false));
+});
+
+test("emails go out with an idempotency key and one-click unsubscribe, and only server trouble is retried", async () => {
+  const { sendEmail } = await import("../server/production/email");
+  const realFetch = globalThis.fetch;
+  const calls: Array<{ headers: Headers; body: any }> = [];
+  let status = 200;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    calls.push({ headers: new Headers(init.headers), body: JSON.parse(String(init.body)) });
+    return new Response("{}", { status });
+  }) as typeof fetch;
+  try {
+    await withEnv(EMAIL_ENV, async () => {
+      const message = { to: "a@example.com", subject: "Hi", html: "<p>Hi</p>", text: "Hi", idempotencyKey: "notice-1", unsubscribeUrl: "https://mehfil.example/u" };
+      assert.deepEqual(await sendEmail(message), { ok: true });
+      assert.equal(calls[0].headers.get("Idempotency-Key"), "notice-1");
+      assert.equal(calls[0].body.headers["List-Unsubscribe"], "<https://mehfil.example/u>");
+      assert.equal(calls[0].body.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+      assert.equal(calls[0].body.from, EMAIL_ENV.MEHFIL_EMAIL_FROM);
+      status = 429;
+      assert.equal((await sendEmail(message) as { retry: boolean }).retry, true);
+      status = 503;
+      assert.equal((await sendEmail(message) as { retry: boolean }).retry, true);
+      status = 422;
+      assert.equal((await sendEmail(message) as { retry: boolean }).retry, false, "a rejected address is not retried");
+    });
+    await withEnv({ RESEND_API_KEY: undefined }, async () => {
+      const before = calls.length;
+      assert.equal((await sendEmail({ to: "a@example.com", subject: "s", html: "h", text: "t" })).ok, false);
+      assert.equal(calls.length, before, "nothing is sent without configuration");
+    });
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("email content is escaped, so a gathering title can't inject markup", async () => {
+  const { renderEmail } = await import("../server/production/email-templates");
+  const email = renderEmail({
+    title: `You're in: <img src=x onerror=alert(1)>`, body: "A & B", cta: { label: "View", url: "https://mehfil.example/r/1?a=1&b=2" },
+    reason: "Because.", settingsUrl: "https://mehfil.example/signin/", unsubscribe: { url: "https://mehfil.example/email/unsubscribe/?token=t", category: "reminders" },
+  });
+  assert.ok(!email.html.includes("<img"), "markup is escaped");
+  assert.ok(email.html.includes("&lt;img src=x onerror=alert(1)&gt;"));
+  assert.ok(email.html.includes("https://mehfil.example/r/1?a=1&amp;b=2"));
+  assert.ok(email.html.includes("Stop reminders before a gathering"));
+  assert.match(email.text, /View: https:\/\/mehfil\.example\/r\/1\?a=1&b=2/);
+  assert.equal(email.subject, `You're in: <img src=x onerror=alert(1)>`, "the subject is plain text");
+});
+
+test("notice wording covers bundles, summaries and where each notice leads", async () => {
+  const { noticeCopy, noticeDetails } = await import("../lib/notification-copy");
+  const data = { eventTitle: "Chess evening", eventDate: "2026-12-31", eventTime: "18:00", area: "Kothrud", city: "Pune" };
+  assert.equal(noticeCopy("host_new_request", { ...data, count: 1 }).title, "New request for Chess evening");
+  assert.equal(noticeCopy("host_new_request", { ...data, count: 3 }).title, "3 new requests for Chess evening");
+  assert.equal(noticeCopy("host_summary", { ...data, confirmed: 1, pending: 2 }).body.startsWith("1 guest confirmed, 2 requests waiting for you."), true);
+  assert.equal(noticeCopy("reminder_day", data).view, "pass");
+  assert.equal(noticeCopy("declined", data).view, "discover");
+  assert.equal(noticeCopy("reminder_eve", data).category, "reminders");
+  assert.equal(noticeCopy("host_full", data).category, "hostAlerts");
+  assert.equal(noticeCopy("approved", data).category, "updates");
+  assert.equal(noticeDetails(data), "Thu, 31 Dec · 6 pm IST · Kothrud, Pune");
+});
+
+test("notification and email routes refuse what they should, before touching the database", async () => {
+  const send = await import("../app/api/v1/notifications/send/route");
+  const read = await import("../app/api/v1/notifications/read/route");
+  const verifyRequest = await import("../app/api/v1/users/me/email-verification/route");
+  const confirm = await import("../app/api/v1/email/verify/route");
+  const unsubscribe = await import("../app/api/v1/email/unsubscribe/route");
+  const webhook = await import("../app/api/v1/email/webhook/route");
+  type Init = ConstructorParameters<typeof NextRequest>[1];
+  const post = (path: string, init: Init = {}) => new NextRequest(`http://localhost${path}`, { method: "POST", body: "{}", ...init });
+
+  await withEnv({ MEHFIL_CRON_SECRET: "cron-secret-value" }, async () => {
+    assert.equal((await send.POST(post("/api/v1/notifications/send"))).status, 401);
+    assert.equal((await send.POST(post("/api/v1/notifications/send", { headers: { authorization: "Bearer wrong-secret-val" } }))).status, 401);
+  });
+  await withEnv({ MEHFIL_CRON_SECRET: undefined }, async () => {
+    assert.equal((await send.POST(post("/api/v1/notifications/send", { headers: { authorization: "Bearer " } }))).status, 401, "no secret configured: closed");
+  });
+  assert.equal((await read.POST(post("/api/v1/notifications/read"))).status, 401);
+  assert.equal((await verifyRequest.POST(post("/api/v1/users/me/email-verification"))).status, 401);
+  await withEnv(EMAIL_ENV, async () => {
+    const res = await confirm.GET(new NextRequest("http://localhost/api/v1/email/verify?token=forged.token.1.sig"));
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get("location"), "https://mehfil.example/signin/?email=link-expired");
+    assert.equal((await unsubscribe.POST(post("/api/v1/email/unsubscribe?token=forged", { body: "List-Unsubscribe=One-Click" }))).status, 400);
+  });
+  await withEnv({ RESEND_WEBHOOK_SECRET: "whsec_dGVzdA==" }, async () => {
+    assert.equal((await webhook.POST(post("/api/v1/email/webhook", { body: '{"type":"email.bounced"}' }))).status, 401);
+  });
+});

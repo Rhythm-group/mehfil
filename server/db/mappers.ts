@@ -5,14 +5,13 @@
  * and Mehfil application domain camelCase models.
  */
 
-import type { Event, Request, Message, Review, Report } from "@/types/domain";
+import type { Event, Request, Message, Review } from "@/types/domain";
 import type { Tables, InsertTables } from "@/types/supabase";
 
 type DbEvent = Tables<"events">;
 type DbRequest = Tables<"requests">;
 type DbMessage = Tables<"messages">;
 type DbReview = Tables<"reviews">;
-type DbReport = Tables<"reports">;
 
 // ==========================================
 // EVENT MAPPERS
@@ -105,30 +104,6 @@ export function dbRequestToDomain(row: DbRequest): Request {
     token: row.token,
     checkedIn: row.checked_in,
     answers: Array.isArray(row.answers) ? row.answers : [],
-    paymentStatus:
-      row.payment_status === "paid"
-        ? "paid"
-        : row.payment_status === "pay-at-venue"
-          ? "pay-at-venue"
-          : undefined,
-  };
-}
-
-export function domainRequestToDbInsert(req: Request): InsertTables<"requests"> {
-  const allowedStatuses = ["pending", "approved", "declined", "removed", "cancelled"] as const;
-  const status = allowedStatuses.includes(req.status as any)
-    ? (req.status as (typeof allowedStatuses)[number])
-    : "pending";
-
-  return {
-    id: req.id,
-    event_id: req.eventId,
-    user_id: req.user,
-    note: req.note,
-    status,
-    token: req.token,
-    checked_in: Boolean(req.checkedIn),
-    payment_status: req.paymentStatus ?? null,
   };
 }
 
@@ -150,15 +125,6 @@ export function dbMessageToDomain(row: DbMessage): Message {
   };
 }
 
-export function domainMessageToDbInsert(msg: Message): InsertTables<"messages"> {
-  return {
-    id: msg.id,
-    event_id: msg.eventId,
-    user_id: msg.user,
-    text: msg.text,
-  };
-}
-
 // ==========================================
 // REVIEW MAPPERS
 // ==========================================
@@ -172,32 +138,3 @@ export function dbReviewToDomain(row: DbReview): Review {
   };
 }
 
-export function domainReviewToDbInsert(rev: Review): InsertTables<"reviews"> {
-  return {
-    event_id: rev.eventId,
-    from_user_id: rev.from,
-    to_user_id: rev.to,
-    rating: rev.rating,
-    tags: rev.tags as unknown as import("@/types/supabase").Json,
-  };
-}
-
-// ==========================================
-// REPORT MAPPERS
-// ==========================================
-export function dbReportToDomain(row: DbReport): Report {
-  return {
-    eventId: row.event_id,
-    user: row.user_id,
-    reason: row.reason,
-  };
-}
-
-export function domainReportToDbInsert(rep: Report): InsertTables<"reports"> {
-  return {
-    event_id: rep.eventId,
-    user_id: rep.user,
-    reason: rep.reason,
-    status: "pending",
-  };
-}

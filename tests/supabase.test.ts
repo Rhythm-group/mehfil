@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { isSupabaseConfigured, createSupabaseBrowserClient } from "../lib/supabase/client";
 import { isSupabaseServerConfigured, getSupabaseServerClient, getSupabaseAdminClient } from "../lib/supabase/server";
-import type { Database, Tables } from "../types/supabase";
+import type { Tables } from "../types/supabase";
 
 describe("Supabase Integration Suite", () => {
   test("Supabase client handles placeholder credentials safely without crashing", () => {

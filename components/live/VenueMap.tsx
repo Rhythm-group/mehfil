@@ -5,7 +5,7 @@ const coords = (p: Point) => `${p.latitude},${p.longitude}`;
 
 /** Opens the spot in Google Maps (the app on phones). Needs no API key. */
 export const mapsLink = (p: Point) => `https://www.google.com/maps/search/?api=1&query=${coords(p)}`;
-export const directionsLink = (p: Point) => `https://www.google.com/maps/dir/?api=1&destination=${coords(p)}`;
+const directionsLink = (p: Point) => `https://www.google.com/maps/dir/?api=1&destination=${coords(p)}`;
 
 /**
  * The venue pin for people who may see it (the host, and confirmed guests on the day): a small

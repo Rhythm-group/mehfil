@@ -5,7 +5,7 @@ import type { Profile } from "@/types/auth";
 import type { Event, Request, State } from "@/types/domain";
 import type { Route, View } from "./routes";
 
-export type LinkProps = { href: string; onClick: (e: React.MouseEvent) => void };
+type LinkProps = { href: string; onClick: (e: React.MouseEvent) => void };
 
 export type LiveContextValue = {
   // Navigation

@@ -5,7 +5,7 @@ The backend is an initial free-event release path. The browser-local demo was re
 ## Setup
 
 1. Create separate staging and production Supabase projects. Enable phone OTP with an SMS provider in Supabase Auth.
-2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, `supabase/migrations/20261228_fewer_round_trips.sql`, then `supabase/migrations/20261229_guest_trust.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
+2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, `supabase/migrations/20261228_fewer_round_trips.sql`, `supabase/migrations/20261229_guest_trust.sql`, then `supabase/migrations/20261230_notifications.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
 3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static hosting cannot serve these APIs.
 4. Set `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
 5. Check `/api/v1/health`; it returns 503 if the production database cannot be reached. Run the authorization and last-seat concurrency tests against staging before enabling public access.
@@ -43,6 +43,28 @@ Each gathering has a private chat room for the host and confirmed guests (`/api/
 Live updates use Supabase Realtime Broadcast on a private channel per room, `room:<event id>`. Database triggers announce that a message changed (only its id and `updated_at`), that members changed, or that the gathering was cancelled. Clients then fetch the change through the API, skipping changes they already have. A policy on `realtime.messages` lets only the host and confirmed guests subscribe, and clients cannot send on these channels. Because notices carry no text, Realtime's short-term message store never holds chat content. While connected, a client checks the API once a minute as a safety net, and catches up whenever it reconnects or the tab regains focus. If Realtime is unavailable or not enabled, the room falls back to checking every four seconds automatically.
 
 To verify after deploying: apply `20261227_realtime_rooms.sql`, open the same room in two browsers as two members, and confirm the header shows "Live" and messages appear in the other window within a second.
+
+## Notifications and email
+
+**How it works.** A trigger on `requests` queues a row in `public.notifications` for every change that someone should hear about: request received, accepted, declined, removed, waitlisted, promoted, and gatherings cancelled; and for hosts, new requests (bundled for ten minutes), a guest cancelling, and the gathering filling up. A pg_cron job (`mehfil-notifications`, every five minutes) queues reminders (19:00 IST the evening before, 09:00 on the day), the host's summary the evening before, and feedback requests at 10:00 the day after. The bell in the app reads the same rows.
+
+Emails are sent by the app through Resend: right after an action, and by the five-minute job for reminders and retries. An email is skipped when the address is unconfirmed, has bounced or reported spam, the person turned that kind off, or the notice is out of date (a reminder for a gathering that started or was cancelled, or for a guest who left). Failed sends retry with backoff, up to five times. Exact addresses are never put in emails.
+
+**Switching email on**
+
+1. In Resend, add and verify your sending domain. Resend shows the DNS records to add (SPF and DKIM); also add a DMARC record such as `_dmarc  TXT  v=DMARC1; p=none; rua=mailto:you@yourdomain`.
+2. Set `RESEND_API_KEY`, `MEHFIL_EMAIL_FROM` (e.g. `Mehfil <updates@yourdomain>`), `MEHFIL_EMAIL_SECRET` and `MEHFIL_CRON_SECRET` (each `openssl rand -base64 48`), and `MEHFIL_SITE_URL` in the deployment, and redeploy.
+3. In Supabase, enable the **pg_cron** and **pg_net** extensions, run migration 10 (again, if it ran before they were enabled), and store the site address and cron secret in Vault so the job can wake the sender:
+   ```sql
+   select vault.create_secret('https://your-site.example', 'mehfil_site_url');
+   select vault.create_secret('<the MEHFIL_CRON_SECRET value>', 'mehfil_cron_secret');
+   ```
+4. In Resend → Webhooks, add `https://your-site.example/api/v1/email/webhook` for `email.bounced` and `email.complained`, and set its signing secret as `RESEND_WEBHOOK_SECRET`.
+5. Check: confirm your own email from the profile, request a place at a test gathering, and look at `select kind, email_status, email_error from notifications order by created_at desc limit 10;`.
+
+Without these settings the app works normally: notices appear in the bell and emails are marked `skipped`. They are not kept for later, so switching email on never sends a backlog.
+
+**Local checks.** `scripts/local-notifications-smoke.sql` runs the queue end to end against a disposable PostgreSQL: apply `scripts/local-supabase-bootstrap.sql`, then every migration in order, then the smoke file.
 
 ## Host trust on listings
 
@@ -85,4 +107,4 @@ The [official rules updated 10 February 2026](https://www.meity.gov.in/static/up
 
 Run `npm test`, `npx tsc --noEmit`, and `npm run build`. Then use a staging Supabase project to verify: two hosts cannot act on each other's events; unrelated guests cannot read passes, rooms, addresses, or reports; 100 concurrent requests for the last seat produce one confirmed guest; cancellation promotes the earliest eligible waitlisted guest; repeated scans check in once; a database outage never confirms a booking in the UI. Set up backups, alerts, and report response before public launch.
 
-The repository also includes disposable local PostgreSQL fixtures in `scripts/local-supabase-bootstrap.sql`, `scripts/local-reservation-smoke.sql`, `scripts/local-reservation-race.sql`, and `scripts/local-reservation-race.pgbench`. Apply all four migrations to a fresh local database, then run the smoke file. For the race check, load the race fixture and run `pgbench -n -c 25 -j 4 -t 4 -f scripts/local-reservation-race.pgbench`; assert that the count of approved requests is exactly one. The 100 attempts include idempotent retries because the fixture samples 100 guest IDs.
+The repository also includes disposable local PostgreSQL fixtures in `scripts/local-supabase-bootstrap.sql`, `scripts/local-reservation-smoke.sql`, `scripts/local-reservation-race.sql`, and `scripts/local-reservation-race.pgbench`. Apply the bootstrap file and then every migration in order to a fresh local database, then run the smoke file. For the race check, load the race fixture and run `pgbench -n -c 25 -j 4 -t 4 -f scripts/local-reservation-race.pgbench`; assert that the count of approved requests is exactly one. The 100 attempts include idempotent retries because the fixture samples 100 guest IDs.

@@ -1,4 +1,4 @@
--- Run only against a disposable local database after all four migrations.
+-- Run only against a disposable local database, after scripts/local-supabase-bootstrap.sql and every migration.
 INSERT INTO public.users (id, phone, name, email, verified, host_verified) VALUES
   ('local-host', '9100000001', 'Host', 'host@example.test', true, true),
   ('local-a', '9100000002', 'Guest A', 'a@example.test', true, false),

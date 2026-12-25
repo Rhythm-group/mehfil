@@ -3,10 +3,10 @@ import { categoryMembers } from "@/lib/live-categories";
 import type { Event, FeedPage, HostInfo } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult } from "./config";
 
-export const FEED_PAGE = 24;
+const FEED_PAGE = 24;
 export const HIDDEN_ADDRESS = "Exact address is shared with approved guests on the gathering day";
 
-export type FeedQuery = { category?: string | null; when?: string | null; q?: string | null; city?: string | null; cursor?: string | null; limit?: number };
+type FeedQuery = { category?: string | null; when?: string | null; q?: string | null; city?: string | null; cursor?: string | null; limit?: number };
 
 export function indiaDate(offsetDays = 0) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -23,7 +23,7 @@ export function indiaTime() {
 }
 
 /** A public listing: the venue is never included. */
-export function publicEvent(row: any): Event {
+function publicEvent(row: any): Event {
   return { ...dbEventToDomain(row), address: HIDDEN_ADDRESS, venuePoint: undefined };
 }
 
