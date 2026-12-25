@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/auth";
 import type { Event, State } from "@/types/domain";
 import { liveAuth, liveRequest } from "@/lib/api/live";
@@ -8,12 +8,9 @@ import { profileIsComplete } from "@/lib/live-flow";
 import { SiteFooter, ThemeIcon, useLiveTheme } from "./SiteChrome";
 import { LiveContext, type LiveContextValue } from "./LiveContext";
 import { currentRoute, pathFor, routeFromPath, type Route, type View } from "./routes";
-import CheckinView from "./views/CheckinView";
-import CreateView from "./views/CreateView";
 import DiscoverView from "./views/DiscoverView";
 import EventView from "./views/EventView";
 import HostView from "./views/HostView";
-import PassView from "./views/PassView";
 import PlansView from "./views/PlansView";
 import ProfileView from "./views/ProfileView";
 import ReviewsView from "./views/ReviewsView";
@@ -22,7 +19,13 @@ import RoomView from "./views/RoomView";
 const emptyState: State = { events: [], requests: [], messages: [], reviews: [], reports: [] };
 const EVENT_VIEWS: View[] = ["event", "room", "pass", "reviews", "checkin"];
 
-const screens: Record<View, () => React.JSX.Element> = {
+// Screens only some people open are loaded on demand: check-in carries the QR scanner and the pass the
+// QR generator, and the create form is for hosts. Everyone else never downloads them.
+const CheckinView = lazy(() => import("./views/CheckinView"));
+const PassView = lazy(() => import("./views/PassView"));
+const CreateView = lazy(() => import("./views/CreateView"));
+
+const screens: Record<View, React.ComponentType> = {
   discover: DiscoverView, event: EventView, profile: ProfileView, plans: PlansView, host: HostView,
   create: CreateView, room: RoomView, reviews: ReviewsView, pass: PassView, checkin: CheckinView,
 };
@@ -40,7 +43,6 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
   const [inviteJoin, setInviteJoin] = useState(false);
   const [state, setState] = useState<State>(emptyState);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [hostApplication, setHostApplication] = useState<{ status: string } | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [eventLoading, setEventLoading] = useState(Boolean(initialId));
@@ -59,22 +61,19 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     reloadVersion.current++;
     setState(emptyState);
     setProfile(null);
-    setHostApplication(null);
   }, []);
 
   const reload = useCallback(async () => {
     const version = ++reloadVersion.current;
     const { data: { session } } = await liveAuth().auth.getSession();
-    const [nextState, nextProfile, nextApplication] = await Promise.all([
+    const [nextState, nextProfile] = await Promise.all([
       liveRequest<State>("/state"),
       session ? liveRequest<Profile>("/users/me") : Promise.resolve(null),
-      session ? liveRequest<{ status: string } | null>("/host/application") : Promise.resolve(null),
     ]);
     // Ignore a slower, older reload that finishes after a newer one (e.g. after sign-out).
     if (version === reloadVersion.current) {
       setState(nextState);
       setProfile(nextProfile);
-      setHostApplication(nextApplication);
     }
   }, []);
 
@@ -92,7 +91,12 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     }
     reload().catch(showError).finally(() => setReady(true));
     const onRoute = () => { setRoute(currentRoute()); readJoin(); };
-    const onVisible = () => { if (document.visibilityState === "visible") reload().catch(showError); };
+    let lastReload = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastReload < 30000) return;
+      lastReload = Date.now();
+      reload().catch(showError);
+    };
     let unsubscribe = () => {};
     try {
       const { data: { subscription } } = liveAuth().auth.onAuthStateChange((authEvent) => {
@@ -197,7 +201,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
 
   const value: LiveContextValue = {
     route, go, linkTo, goThroughProfile, returnTo, setReturnTo, inviteJoin,
-    state, setState, profile, hostApplication, userId, reload, clearPrivateData,
+    state, setState, profile, userId, reload, clearPrivateData,
     busy, setBusy, run, setNotice, showError,
     today, nowTime,
     event, eventLoading, mine, isHost, hasRoom,
@@ -215,7 +219,7 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
           <nav aria-label="Main navigation">
             <a aria-current={route.view === "discover" || (route.view === "event" && !isHost) ? "page" : undefined} {...linkTo("discover")}>Discover</a>
             <a aria-current={["plans", "room", "pass", "reviews"].includes(route.view) ? "page" : undefined} {...linkTo("plans")}>My gatherings</a>
-            <a aria-current={["host", "create", "checkin"].includes(route.view) || (route.view === "event" && isHost) ? "page" : undefined} {...linkTo(profile?.hostVerified ? "host" : "create")}>Host</a>
+            <a aria-current={["host", "create", "checkin"].includes(route.view) || (route.view === "event" && isHost) ? "page" : undefined} {...linkTo("host")}>Host</a>
             <a aria-current={route.view === "profile" ? "page" : undefined} {...linkTo("profile")}>{accountLabel}</a>
           </nav>
           <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}><ThemeIcon theme={theme} /></button>
@@ -227,7 +231,9 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
             <button onClick={() => setNotice("")} aria-label="Dismiss message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </div>}
           {/* Keyed by route so each screen starts fresh (form steps, chat, camera) when you arrive. */}
-          <Screen key={`${route.view}:${route.id}`} />
+          <Suspense fallback={<p role="status" className="live-hint">Loading…</p>}>
+            <Screen key={`${route.view}:${route.id}`} />
+          </Suspense>
         </main>
         <SiteFooter />
       </div>

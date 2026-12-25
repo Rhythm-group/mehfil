@@ -13,7 +13,7 @@ const policies = {
   "host-rules": {
     title: "Host rules",
     sections: [
-      ["Before publishing", "Hosts must complete their profile and have their hosting application reviewed. Publish accurate times, locations, capacity, costs, and house rules. The current Mehfil flow supports free meetups only."],
+      ["Before publishing", "Hosts must complete their profile and verify their identity with Aadhaar through DigiLocker before publishing. Publish accurate times, locations, capacity, price and house rules. If you charge a price, you collect it from guests yourself at the venue."],
       ["During the meetup", "Choose a suitable venue, respect its capacity and permissions, communicate changes promptly, and treat guests fairly. Do not promote illegal drugs, unsafe conduct, harassment, or pressure to drink alcohol."],
       ["Guest information", "Use guest details only to run the meetup. Do not publish private addresses, phone numbers, or private room messages elsewhere. Remove a guest only for a legitimate event or safety reason."],
     ],
@@ -23,14 +23,14 @@ const policies = {
     sections: [
       ["Using Mehfil", "Mehfil helps people discover and host small meetups. Meetups are created by hosts; hosts decide whether to approve requests when approval is enabled. You must provide accurate account information and follow our community guidelines."],
       ["Changes and safety", "A host may cancel a meetup, and we may remove content or restrict access when needed for safety or rule enforcement. Attending an in-person event involves personal judgment; report concerns through our grievance page."],
-      ["Current pricing", "The current Mehfil flow supports free meetups. No payment is collected through this flow."],
+      ["Prices and payments", "Gatherings are free unless the host shows a price. Priced gatherings are paid directly to the host at the venue. Mehfil does not collect or process payments and is not responsible for refunds between guests and hosts."],
     ],
   },
   privacy: {
     title: "Privacy notice",
     sections: [
-      ["What we collect", "Account sign-in uses your phone number. Your profile may include your name, email, and date of birth. For meetups we store hosting applications, event details, requests, messages, attendance, reviews, and safety reports. The grievance form stores the contact details and description you submit."],
-      ["How information is shared", "Hosts see guest names and introductions for their meetups. Approved guests and hosts can use the private event room. Exact venue details are shown to an approved guest on the meetup day."],
+      ["What we collect", "Account sign-in uses your phone number. Your profile may include your name, email, and date of birth. For meetups we store hosting applications, event details, requests, messages, attendance, reviews, and safety reports. The grievance form stores the contact details and description you submit. If you become a host, we verify your identity with Aadhaar through DigiLocker, with your consent. We keep only your name as it appears on Aadhaar, the last four digits of your Aadhaar number and a one-way code that stops the same Aadhaar being used for two host accounts. We never store your full Aadhaar number or the document. Cover photos you upload are public."],
+      ["How information is shared", "Hosts see guest names and introductions for their meetups. Approved guests and hosts can use the private event room. Exact venue details are shown to an approved guest on the meetup day. Hosts also see your answers to their questions. Your Aadhaar details are never shown to guests or other hosts."],
       ["Why we use it", "We use this information to operate account access, event reservations, hosting, safety review, and support. Our hosting and authentication providers process data needed to deliver the service."],
       ["Your choices", "You can edit your profile and submit a privacy or deletion request through the grievance form. Records may need to be retained while a safety issue or legal obligation is being handled."],
     ],
@@ -52,5 +52,5 @@ export default async function LegalPage({ params }: PageProps<"/legal/[slug]">) 
   const { slug } = await params;
   if (!(slug in policies)) notFound();
   const policy = policies[slug as PolicySlug];
-  return <SiteChrome><div className="live-legal"><p className="eyebrow">Updated 1 December 2026</p><h1>{policy.title}</h1>{policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<p>Questions or concerns? <a href="/grievance/">Contact us through the report form.</a></p></div></SiteChrome>;
+  return <SiteChrome><div className="live-legal"><p className="eyebrow">Updated 25 December 2026</p><h1>{policy.title}</h1>{policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<p>Questions or concerns? <a href="/grievance/">Contact us through the report form.</a></p></div></SiteChrome>;
 }

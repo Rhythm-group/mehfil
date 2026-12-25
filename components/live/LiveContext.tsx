@@ -23,7 +23,6 @@ export type LiveContextValue = {
   state: State;
   setState: React.Dispatch<React.SetStateAction<State>>;
   profile: Profile | null;
-  hostApplication: { status: string } | null;
   userId: string;
   reload: () => Promise<void>;
   clearPrivateData: () => void;

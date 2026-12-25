@@ -53,7 +53,9 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
     };
     if (expected[message]) throw new ApiFailure(message, expected[message]);
     if (result.error.code === "23505") throw new ApiFailure("This action was already completed", 409);
-    console.error("[production-db]", result.error);
+    // Supabase errors don't serialise usefully as objects; log the fields that explain the failure.
+    const { code, details, hint } = result.error as { code?: string; details?: string; hint?: string };
+    console.error(`[production-db] ${code || "no-code"}: ${message}${details ? ` | ${details}` : ""}${hint ? ` | hint: ${hint}` : ""}`);
     throw new ApiFailure("Database operation failed", 503);
   }
   return result.data;

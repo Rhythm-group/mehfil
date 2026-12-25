@@ -1,71 +1,258 @@
 "use client";
 
-import { dateLabel } from "@/lib/formatters";
-import { useLive } from "@/components/live/LiveContext";
-import { livePost } from "@/lib/api/live";
+import { useEffect, useRef, useState } from "react";
+import type { Event, Request } from "@/types/domain";
+import { dateLabel, timeLabel } from "@/lib/formatters";
+import LiveArt from "@/components/live/LiveArt";
+import { EmptyIcon, useLive } from "@/components/live/LiveContext";
+import { priceText } from "@/components/live/listing";
+import CopyInviteButton from "@/components/live/CopyInviteButton";
+import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete } from "@/lib/live-flow";
 
+type Verification = { verified: boolean; maskedId: string | null; verifiedName: string | null; available: boolean };
+type Draft = { id: string; data: { title?: string; date?: string; city?: string }; updatedAt: string };
+
+const RESULT_MESSAGES: Record<string, { text: string; error?: boolean }> = {
+  verified: { text: "Identity verified. You can host gatherings now." },
+  cancelled: { text: "Verification was cancelled. You can try again whenever you're ready.", error: true },
+  expired: { text: "That verification link expired. Please start again.", error: true },
+  mismatch: { text: "We couldn't match the verification to this browser. Start again from the same device and browser.", error: true },
+  duplicate: { text: "This Aadhaar is already linked to another Mehfil account. Each person can have one host account.", error: true },
+  not_linked: { text: "Your DigiLocker account isn't linked to an Aadhaar number. Link Aadhaar in DigiLocker, then try again.", error: true },
+  failed: { text: "Verification didn't complete. Please try again in a few minutes.", error: true },
+};
+
 export default function HostView() {
-  const { state, profile, userId, hostApplication, busy, run, reload, go, goThroughProfile, setNotice, showError, today, nowTime } = useLive();
+  const { profile, goThroughProfile, setNotice, showError, reload } = useLive();
+  const [verification, setVerification] = useState<Verification | null>(null);
+
+  // Show the result of a DigiLocker round trip (?verification=…), then tidy the URL.
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("verification");
+    if (!result) return;
+    const message = RESULT_MESSAGES[result] || RESULT_MESSAGES.failed;
+    if (message.error) showError(message.text); else setNotice(message.text);
+    window.history.replaceState(null, "", "/host");
+    if (result === "verified") reload().catch(showError);
+  }, []);
+
+  useEffect(() => {
+    if (!profile) return;
+    liveRequest<Verification>("/host/verification").then(setVerification)
+      .catch(() => setVerification({ verified: false, maskedId: null, verifiedName: null, available: false }));
+  }, [profile?.id, profile?.hostVerified]);
 
   if (!profile) {
-    return <section className="live-panel"><h1>Host studio</h1><p>Apply to host a free gathering, then manage requests and check-in here.</p><button className="primary" onClick={() => goThroughProfile("host", "")}>Sign in to host</button></section>;
+    return <section className="live-panel"><h1>Host on Mehfil</h1><p>Sign in to verify your identity and start hosting small gatherings.</p><button className="primary" onClick={() => goThroughProfile("host", "")}>Sign in to host</button></section>;
   }
   if (!profileIsComplete(profile)) {
-    return <section className="live-panel"><h1>Host studio</h1><div className="live-next-step"><p>Add your name, email, and date of birth before applying to host.</p><button className="primary" onClick={() => goThroughProfile("host", "")}>Complete profile</button></div></section>;
+    return <section className="live-panel"><h1>Host on Mehfil</h1><div className="live-next-step"><p>Add your name, email and date of birth first. Then you'll verify your identity and can start hosting.</p><button className="primary" onClick={() => goThroughProfile("host", "")}>Complete profile</button></div></section>;
   }
-  if (!profile.hostVerified) {
-    return <section className="live-panel"><h1>Host studio</h1>
-      <div className="live-next-step"><p><strong>1. Apply</strong> with your gathering and venue plan. <strong>2. Our team reviews</strong> the application. <strong>3. Once approved,</strong> you can publish a free gathering.</p><p>Application status: <strong>{hostApplication?.status || "not submitted"}</strong>.</p></div>
-      {hostApplication?.status === "pending" && <><p>Your application is waiting for a manual review. We'll update this page once it's decided.</p><button className="secondary" disabled={busy} onClick={() => reload().then(() => setNotice("Status checked.")).catch(showError)}>Check status</button></>}
-      {hostApplication?.status === "rejected" && <p>Your previous application was not approved. You can submit a revised plan below.</p>}
-      {hostApplication?.status !== "pending" && <form onSubmit={(e) => {
-        e.preventDefault();
-        const note = String(new FormData(e.currentTarget).get("note"));
-        run(() => livePost("/host/application", { note }), "Application sent for review.");
-      }}><label>Tell us about the gathering and venue you plan to host <textarea name="note" required maxLength={1000} /></label><button className="primary" disabled={busy}>Apply to host</button></form>}
-    </section>;
-  }
+  if (!profile.hostVerified) return <VerifyIdentity available={verification?.available ?? null} />;
+  return <HostDashboard verification={verification} />;
+}
 
-  const myEvents = state.events.filter((e) => e.host === userId);
-  const requestsFor = (eventId: string, status: string) => state.requests.filter((r) => r.eventId === eventId && r.status === status);
+function VerifyIdentity({ available }: { available: boolean | null }) {
+  const { busy, setBusy, showError } = useLive();
+  const [consent, setConsent] = useState(false);
 
-  return <section className="live-panel"><h1>Host studio</h1>
-    <button className="primary" onClick={() => go("create")}>Create a gathering</button>
-    {myEvents.map((item) => {
-      const started = eventHasStarted(item.date, item.time, today, nowTime);
-      const pending = requestsFor(item.id, "pending");
-      const confirmed = requestsFor(item.id, "approved");
-      const waitlisted = requestsFor(item.id, "waitlisted");
-      return <div className="live-host-event" key={item.id}>
-        <h2>{item.title}</h2>
-        <p>{dateLabel(item.date)} · {item.area}{item.status === "cancelled" ? " · Cancelled" : ""}</p>
-        <p>{confirmed.length} confirmed · {pending.length} awaiting review · {waitlisted.length} waitlisted</p>
-        <button className="secondary" onClick={() => go("event", item.id)}>View event</button>
-        {item.status !== "cancelled" && item.date === today && <button className="secondary" onClick={() => go("checkin", item.id)}>Door check-in</button>}
+  const start = async () => {
+    setBusy(true);
+    try {
+      const { url } = await livePost<{ url: string }>("/host/verification", {});
+      window.location.assign(url); // Leaves Mehfil for DigiLocker; the callback brings the person back to /host.
+    } catch (error) { showError(error); setBusy(false); }
+  };
+
+  return <section className="live-panel live-verify">
+    <h1>Verify your identity to host</h1>
+    <p>Hosts verify their Aadhaar through DigiLocker, the government's document wallet. It takes about a minute, and you can host straight after.</p>
+    <ol className="live-verify-steps">
+      <li><strong>Sign in to DigiLocker</strong><span>You'll leave Mehfil briefly and sign in with your Aadhaar-linked mobile number.</span></li>
+      <li><strong>Approve sharing</strong><span>DigiLocker asks you to allow Mehfil to read your Aadhaar details.</span></li>
+      <li><strong>Start hosting</strong><span>You come back here verified and can publish your first gathering.</span></li>
+    </ol>
+    <div className="live-privacy-note">
+      <strong>What Mehfil keeps</strong>
+      <p>Your name as it appears on Aadhaar and the last four digits of your Aadhaar number. Mehfil never stores your full Aadhaar number or the document. One Aadhaar can be linked to one host account.</p>
+    </div>
+    {available === null ? <p className="live-hint" role="status">Checking whether verification is available…</p>
+      : available === false ? <div className="live-next-step"><strong>Identity verification isn't available yet.</strong><p>We're finishing the DigiLocker connection. Please check back soon.</p></div> : <>
+      <label className="live-choice"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I agree to share my Aadhaar details from DigiLocker with Mehfil to verify my identity as a host.</span></label>
+      <button className="primary" disabled={!consent || busy} aria-busy={busy || undefined} onClick={() => void start()}>Verify with DigiLocker</button>
+    </>}
+  </section>;
+}
+
+function HostDashboard({ verification }: { verification: Verification | null }) {
+  const { state, userId, today, nowTime, go, route } = useLive();
+  const focusId = route.id;
+  const isPastEvent = (e: Event) => e.status === "cancelled" || e.date < today || (e.date === today && e.end <= nowTime);
+  const focused = state.events.find((e) => e.id === focusId && e.host === userId);
+  const [tab, setTab] = useState<"current" | "history">(focused && isPastEvent(focused) ? "history" : "current");
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => { liveRequest<Draft[]>("/host/drafts").then(setDrafts).catch(() => setDrafts([])); }, []);
+
+  const mine = state.events.filter((e) => e.host === userId);
+  const isPast = isPastEvent;
+
+  // Arriving from "Manage guest list": bring that gathering into view and move focus to it.
+  useEffect(() => {
+    if (!focusId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const card = document.getElementById(`host-event-${focusId}`);
+      card?.scrollIntoView({ block: "start", behavior: "smooth" });
+      card?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusId, tab]);
+  const current = mine.filter((e) => !isPast(e)).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const history = mine.filter(isPast).sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
+
+  // Tabs: arrow keys move between them (WAI-ARIA tabs pattern).
+  const tabs = [{ key: "current", label: "Current", count: current.length + drafts.length }, { key: "history", label: "History", count: history.length }] as const;
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === "Home" ? "current" : e.key === "End" ? "history" : tab === "current" ? "history" : "current";
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  };
+
+  return <section className="live-host">
+    <header className="live-host-header">
+      <div>
+        <h1>Host studio</h1>
+        {verification?.maskedId && <p className="live-verified-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6Z" /><path d="M9 12l2 2 4-4" /></svg>Verified · Aadhaar {verification.maskedId}</p>}
+      </div>
+      <button className="primary" onClick={() => go("create", "")}>+ Host a new gathering</button>
+    </header>
+
+    <div className="live-tabs" role="tablist" aria-label="Your gatherings">
+      {tabs.map((t) => <button key={t.key} ref={(el) => { tabRefs.current[t.key] = el; }} role="tab" id={`host-tab-${t.key}`} aria-selected={tab === t.key} aria-controls={`host-panel-${t.key}`} tabIndex={tab === t.key ? 0 : -1} onClick={() => setTab(t.key)} onKeyDown={onTabKey}>
+        {t.label} <span className="live-tab-count">{t.count}</span>
+      </button>)}
+    </div>
+
+    <div role="tabpanel" id={`host-panel-${tab}`} aria-labelledby={`host-tab-${tab}`} tabIndex={0} className="live-tabpanel">
+      {tab === "current" ? <>
+        {drafts.length > 0 && <div className="live-host-section">
+          <h2>Drafts</h2>
+          {drafts.map((draft) => <DraftRow key={draft.id} draft={draft} onDeleted={() => setDrafts((list) => list.filter((d) => d.id !== draft.id))} />)}
+        </div>}
+        {current.length > 0 && <div className="live-host-section">
+          {drafts.length > 0 && <h2>Upcoming</h2>}
+          {current.map((item) => <CurrentEvent key={item.id} item={item} focused={item.id === focusId} />)}
+        </div>}
+        {!current.length && !drafts.length && <div className="live-empty"><EmptyIcon /><h2>No upcoming gatherings</h2><p>Publish a gathering and it appears here with its requests and guest list.</p><button className="primary" onClick={() => go("create", "")}>Host a new gathering</button></div>}
+      </> : <>
+        {history.map((item) => <PastEvent key={item.id} item={item} focused={item.id === focusId} />)}
+        {!history.length && <div className="live-empty"><EmptyIcon /><h2>No past gatherings yet</h2><p>Gatherings you've hosted move here once they end, with attendance and feedback.</p></div>}
+      </>}
+    </div>
+  </section>;
+}
+
+function DraftRow({ draft, onDeleted }: { draft: Draft; onDeleted: () => void }) {
+  const { go, showError, setNotice } = useLive();
+  const edited = new Date(draft.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return <article className="live-host-card live-host-card--draft">
+    <div className="live-host-card-body">
+      <span className="live-chip">Draft</span>
+      <h3>{draft.data.title || "Untitled gathering"}</h3>
+      <p className="live-host-meta">Last edited {edited}{draft.data.city ? ` · ${draft.data.city}` : ""}</p>
+    </div>
+    <div className="live-host-actions">
+      <button className="secondary" onClick={() => go("create", draft.id)}>Continue editing</button>
+      <button className="secondary live-danger" onClick={() => {
+        if (!window.confirm(`Delete the draft “${draft.data.title || "Untitled gathering"}”?`)) return;
+        liveRequest(`/host/drafts/${encodeURIComponent(draft.id)}`, { method: "DELETE" }).then(() => { onDeleted(); setNotice("Draft deleted."); }).catch(showError);
+      }}>Delete</button>
+    </div>
+  </article>;
+}
+
+function RequestRow({ request, item, started }: { request: Request; item: Event; started: boolean }) {
+  const { busy, run } = useLive();
+  const decide = (status: "approved" | "declined" | "removed", message: string | ((r: { status: string }) => string)) =>
+    run(() => livePost<{ status: string }>(`/requests/${request.id}/status`, { status }), message);
+  return <div className="live-row">
+    <div className="live-request">
+      <strong>{request.guestName || "Guest"}{request.checkedIn ? " · Checked in" : ""}</strong>
+      {request.status === "pending" && <p>{request.note}</p>}
+      {request.status === "pending" && item.questions?.map((question, i) => <p key={i} className="live-answer"><span>{question}</span>{request.answers?.[i] || "—"}</p>)}
+    </div>
+    {!started && request.status === "pending" && <div>
+      <button className="secondary" disabled={busy} onClick={() => decide("approved", (r) => r.status === "waitlisted" ? "The gathering is full; this guest joined the waitlist." : "Guest approved.")}>Approve</button>
+      <button className="secondary" disabled={busy} onClick={() => decide("declined", "Request declined.")}>Decline</button>
+    </div>}
+    {!started && request.status === "approved" && !request.checkedIn && <button className="secondary live-danger" disabled={busy} onClick={() => {
+      if (window.confirm(`Remove ${request.guestName || "this guest"} from the gathering?`)) decide("removed", "Guest removed. The next eligible guest was promoted.");
+    }}>Remove</button>}
+  </div>;
+}
+
+function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
+  const { state, today, nowTime, busy, run, go } = useLive();
+  const started = eventHasStarted(item.date, item.time, today, nowTime);
+  const requests = state.requests.filter((r) => r.eventId === item.id);
+  const pending = requests.filter((r) => r.status === "pending");
+  const confirmed = requests.filter((r) => r.status === "approved");
+  const waitlisted = requests.filter((r) => r.status === "waitlisted");
+  return <article className="live-host-card" id={`host-event-${item.id}`} data-focused={focused || undefined}>
+    <div className="live-host-card-art"><LiveArt event={item} /></div>
+    <div className="live-host-card-body">
+      <h3 tabIndex={-1}>{item.title}</h3>
+      <p className="live-host-meta">{dateLabel(item.date)} · {timeLabel(item.time)}–{timeLabel(item.end)} IST · {item.area}, {item.city}</p>
+      <p className="live-host-stats">
+        <span className="live-chip">{confirmed.length} of {item.capacity - 1} confirmed</span>
+        {pending.length > 0 && <span className="live-chip live-chip--attention">{pending.length} awaiting review</span>}
+        {waitlisted.length > 0 && <span className="live-chip">{waitlisted.length} waitlisted</span>}
+        <span className="live-chip">{priceText(item.priceInr)}</span>
+      </p>
+      <div className="live-host-actions">
+        <button className="secondary" onClick={() => go("event", item.id)}>View listing</button>
+        {item.date === today && <button className="secondary" onClick={() => go("checkin", item.id)}>Door check-in</button>}
         <button className="secondary" onClick={() => go("room", item.id)}>Room</button>
-        {item.status !== "cancelled" && !started && <button className="secondary live-danger" disabled={busy} onClick={() => {
+        {!started && <button className="secondary live-danger" disabled={busy} onClick={() => {
           if (window.confirm("Cancel this gathering and all reservations?")) run(() => livePost(`/events/${item.id}/cancel-event`, {}), "Gathering cancelled.");
         }}>Cancel gathering</button>}
-        <h3>Pending requests</h3>
-        {pending.map((r) => <div className="live-row" key={r.id}>
-          <span><strong>{r.guestName || "Guest"}</strong>: {r.note}</span>
-          {!started && <div>
-            <button className="secondary" disabled={busy} onClick={() => run(() => livePost<{ status: string }>(`/requests/${r.id}/status`, { status: "approved" }),
-              (result) => result.status === "waitlisted" ? "The event is full; this guest joined the waitlist." : "Guest approved.")}>Approve</button>
-            <button className="secondary" disabled={busy} onClick={() => run(() => livePost(`/requests/${r.id}/status`, { status: "declined" }), "Request declined.")}>Decline</button>
-          </div>}
-        </div>)}
-        <h3>Confirmed guests</h3>
-        {confirmed.map((r) => <div className="live-row" key={r.id}>
-          <span>{r.guestName || "Guest"}{r.checkedIn ? " · Checked in" : ""}</span>
-          {!r.checkedIn && !started && <button className="secondary live-danger" disabled={busy} onClick={() => {
-            if (window.confirm(`Remove ${r.guestName || "this guest"} from the gathering?`)) run(() => livePost(`/requests/${r.id}/status`, { status: "removed" }), "Guest removed. The next eligible guest was promoted.");
-          }}>Remove</button>}
-        </div>)}
-        <p>Waitlisted: {waitlisted.length}</p>
-      </div>;
-    })}
-    {!myEvents.length && <p>Your first gathering starts here.</p>}
-  </section>;
+      </div>
+      <details className="live-host-requests" open={pending.length > 0 || focused}>
+        <summary>Requests and guests ({pending.length + confirmed.length})</summary>
+        {pending.length > 0 && <><h4>Awaiting your review</h4>{pending.map((r) => <RequestRow key={r.id} request={r} item={item} started={started} />)}</>}
+        {confirmed.length > 0 && <><h4>Confirmed</h4>{confirmed.map((r) => <RequestRow key={r.id} request={r} item={item} started={started} />)}</>}
+        {waitlisted.length > 0 && <><h4>Waitlist</h4>{waitlisted.map((r) => <RequestRow key={r.id} request={r} item={item} started={started} />)}</>}
+        {!pending.length && !confirmed.length && !waitlisted.length && <div className="live-host-empty-guests">
+          <p>No requests yet. Share your invite link to get your first guests.</p>
+          <CopyInviteButton eventId={item.id} />
+        </div>}
+      </details>
+    </div>
+  </article>;
+}
+
+function PastEvent({ item, focused }: { item: Event; focused: boolean }) {
+  const { state, go } = useLive();
+  const requests = state.requests.filter((r) => r.eventId === item.id);
+  const attended = requests.filter((r) => r.checkedIn).length;
+  const confirmed = requests.filter((r) => r.status === "approved").length;
+  const cancelled = item.status === "cancelled";
+  return <article className="live-host-card live-host-card--past" id={`host-event-${item.id}`} data-focused={focused || undefined}>
+    <div className="live-host-card-art"><LiveArt event={item} /></div>
+    <div className="live-host-card-body">
+      <span className={`live-chip${cancelled ? " live-chip--muted" : ""}`}>{cancelled ? "Cancelled" : "Completed"}</span>
+      <h3 tabIndex={-1}>{item.title}</h3>
+      <p className="live-host-meta">{dateLabel(item.date)} · {item.area}, {item.city}</p>
+      {!cancelled && <p className="live-host-stats"><span className="live-chip">{attended} attended</span><span className="live-chip">{confirmed} confirmed</span></p>}
+      <div className="live-host-actions">
+        <button className="secondary" onClick={() => go("event", item.id)}>View listing</button>
+        {!cancelled && <button className="secondary" onClick={() => go("reviews", item.id)}>Feedback</button>}
+        <button className="secondary" onClick={() => go("create", `copy:${item.id}`)}>Host again</button>
+      </div>
+    </div>
+  </article>;
 }

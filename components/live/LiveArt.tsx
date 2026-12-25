@@ -27,7 +27,7 @@ const hues: Record<string, number> = {
 export default function LiveArt({ event }: { event: Event }) {
   const category = browseCategory(event.category);
   if (event.photo) {
-    return <div className="live-art"><img src={event.photo} alt={`Photo for ${event.title}`} /></div>;
+    return <div className="live-art"><img src={event.photo} alt={`Photo for ${event.title}`} loading="lazy" decoding="async" /></div>;
   }
   return (
     <div className="live-art live-art--icon" role="img" aria-label={`${category} gathering`}

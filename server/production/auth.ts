@@ -1,22 +1,31 @@
 import type { NextRequest } from "next/server";
-import type { User } from "@supabase/supabase-js";
 import { adminDb, ApiFailure, dbResult } from "./config";
 
-export async function currentUser(req: NextRequest): Promise<User> {
+/** The signed-in person, as proven by their access token. */
+export type AuthUser = { id: string; phone: string };
+
+/**
+ * Verifies the bearer token. With Supabase's asymmetric signing keys the signature is checked locally
+ * against the cached public keys (no network call per request); projects still on the legacy shared
+ * secret fall back to asking Supabase Auth. Trade-off: a signed-out session stays valid until its
+ * access token expires (one hour by default).
+ */
+export async function currentUser(req: NextRequest): Promise<AuthUser> {
   const authorization = req.headers.get("authorization") || "";
   const match = /^Bearer ([A-Za-z0-9._-]+)$/.exec(authorization);
   if (!match) throw new ApiFailure("Sign in required", 401);
-  const { data, error } = await adminDb().auth.getUser(match[1]);
-  if (error || !data.user || !data.user.phone) throw new ApiFailure("Invalid session", 401);
-  return data.user;
+  const { data, error } = await adminDb().auth.getClaims(match[1]);
+  const claims = data?.claims as { sub?: string; phone?: string; role?: string } | undefined;
+  if (error || !claims?.sub || claims.role !== "authenticated" || !claims.phone) throw new ApiFailure("Invalid session", 401);
+  return { id: claims.sub, phone: claims.phone.startsWith("+") ? claims.phone : `+${claims.phone}` };
 }
 
-export async function optionalUser(req: NextRequest): Promise<User | null> {
+export async function optionalUser(req: NextRequest): Promise<AuthUser | null> {
   if (!req.headers.has("authorization")) return null;
   return currentUser(req);
 }
 
-export async function ensureProfile(user: User) {
+export async function ensureProfile(user: AuthUser) {
   const db = adminDb();
   const { data: existing, error: lookupError } = await db
     .from("users")

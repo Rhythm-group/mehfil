@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { addMessage, listMessages } from "@/server/production/operations";
+import { addMessage, listMessages } from "@/server/production/room";
 
 export async function GET(
   req: NextRequest,

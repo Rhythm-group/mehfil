@@ -5,7 +5,7 @@ The backend is an initial free-event release path. The browser-local demo was re
 ## Setup
 
 1. Create separate staging and production Supabase projects. Enable phone OTP with an SMS provider in Supabase Auth.
-2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, then `supabase/migrations/20261201_categories_grievances.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue. Do not put real personal data in the demo environment.
+2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, then `supabase/migrations/20261227_realtime_rooms.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
 3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static hosting cannot serve these APIs.
 4. Set `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
 5. Check `/api/v1/health`; it returns 503 if the production database cannot be reached. Run the authorization and last-seat concurrency tests against staging before enabling public access.
@@ -21,6 +21,34 @@ The public app accepts only free events. Paid creation and checkout are delibera
 ## Safety reports
 
 Authenticated users can submit event reports through `/api/v1/events/:id/reports`. Reports are private database rows. An operator must monitor `public.reports` and record resolution. There is no automated alert or moderation dashboard yet; do not claim active monitoring until an operational responder and alert path are in place.
+
+## Host identity verification
+
+A person becomes a host by verifying their Aadhaar through DigiLocker; there is no separate manual review. The flow is OAuth 2.0 with PKCE: `/host` starts a short-lived, single-use session (`public.verification_sessions`), the browser goes to DigiLocker, and DigiLocker returns to `/api/v1/host/verification/callback`. The session is bound to the starting browser with an HttpOnly cookie, expires after 10 minutes and is limited to five attempts an hour per account.
+
+On success the server stores, in `public.host_verifications`: the name as on Aadhaar, the last four digits of the Aadhaar number (when the e-Aadhaar endpoint is configured), and an HMAC of the DigiLocker account id keyed by `MEHFIL_IDENTITY_HASH_SECRET`. A unique index on that hash stops one Aadhaar backing two host accounts. The full Aadhaar number, the e-Aadhaar document and access tokens are never stored or logged.
+
+To switch it on, obtain DigiLocker requester credentials (directly through API Setu or through a KYC provider that exposes DigiLocker's OAuth flow), register `https://<your-domain>/api/v1/host/verification/callback` as the redirect URI, and set the `DIGILOCKER_*` variables and `MEHFIL_IDENTITY_HASH_SECRET` listed in `.env.example`. The connector in `server/production/identity.ts` reads `digilockerid`, `name` and `eaadhaar` from the token response; confirm these against your provider's sandbox before launch, because it has not yet run against a live DigiLocker endpoint. For local development, `MEHFIL_IDENTITY_PROVIDER=mock` simulates approval; it is disabled when `NODE_ENV=production`.
+
+To revoke a host, set `users.host_verified = false` and delete their `host_verifications` row.
+
+## Listings, prices and photos
+
+Hosts can save drafts (`public.event_drafts`, up to 20 each), upload a cover photo (JPEG, PNG or WebP up to 2 MB, checked by file signature, stored in the public `event-covers` bucket) and ask guests up to three questions. A price is shown on the listing and collected by the host at the venue; Mehfil does not process payments, and requests for priced events are marked `pay-at-venue`. "Students only" and "women only" are self-declared by guests and not verified.
+
+## Gathering rooms
+
+Each gathering has a private chat room for the host and confirmed guests (`/api/v1/events/:id/messages` and `/room`). Messages are always sent and read through the API, which checks membership, applies the sending limit (20 a minute per person per room) and never returns the text of removed messages. Hosts can pin one message (a partial unique index enforces this) and remove any message; authors can delete their own.
+
+Live updates use Supabase Realtime Broadcast on a private channel per room, `room:<event id>`. Database triggers announce that a message changed (only its id and `updated_at`), that members changed, or that the gathering was cancelled. Clients then fetch the change through the API, skipping changes they already have. A policy on `realtime.messages` lets only the host and confirmed guests subscribe, and clients cannot send on these channels. Because notices carry no text, Realtime's short-term message store never holds chat content. While connected, a client checks the API once a minute as a safety net, and catches up whenever it reconnects or the tab regains focus. If Realtime is unavailable or not enabled, the room falls back to checking every four seconds automatically.
+
+To verify after deploying: apply `20261227_realtime_rooms.sql`, open the same room in two browsers as two members, and confirm the header shows "Live" and messages appear in the other window within a second.
+
+## API efficiency
+
+- Access tokens are verified locally against Supabase's published signing keys (`auth.getClaims`), so most requests no longer call Supabase Auth. Projects still on the legacy shared JWT secret fall back to a network check. A signed-out session remains usable until its access token expires (one hour by default).
+- `/api/v1/state` no longer includes chat messages, and signed-out listing responses (`/state` without a token, `/events`) may be cached by the CDN for 30 seconds (`Vary: Authorization`).
+- The app reloads its data when a tab regains focus at most every 30 seconds.
 
 ## Complaints
 

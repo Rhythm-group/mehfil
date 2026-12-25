@@ -6,10 +6,12 @@ const views: View[] = ["discover", "event", "plans", "host", "create", "room", "
 /** The URL for a screen. Screens without their own page use a `/events#view=…` fragment. */
 export function pathFor(view: View, id = "") {
   if (view === "discover") return "/events";
-  if (view === "create") return "/create";
+  // For create, `id` is a draft id or "copy:<eventId>" to start from a past gathering.
+  if (view === "create") return id ? `/create?draft=${encodeURIComponent(id)}` : "/create";
   if (view === "profile") return "/signin";
   if (view === "plans") return "/my-gatherings";
-  if (view === "host" && !id) return "/host";
+  // For host, `id` is a gathering to scroll to and open in Host studio.
+  if (view === "host") return id ? `/host?event=${encodeURIComponent(id)}` : "/host";
   if (view === "event") return `/r/${encodeURIComponent(id)}`;
   return `/events#${new URLSearchParams({ view, event: id })}`;
 }
@@ -33,5 +35,8 @@ export function currentRoute(): Route {
     const view = params.get("view") as View;
     return { view: views.includes(view) ? view : "discover", id: params.get("event") || "" };
   }
-  return routeFromPath(window.location.pathname) || { view: "discover", id: "" };
+  const route = routeFromPath(window.location.pathname) || { view: "discover", id: "" };
+  if (route.view === "create") route.id = new URLSearchParams(window.location.search).get("draft") || "";
+  if (route.view === "host") route.id = new URLSearchParams(window.location.search).get("event") || "";
+  return route;
 }

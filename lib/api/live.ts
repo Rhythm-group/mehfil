@@ -11,7 +11,8 @@ export async function liveRequest<T>(path: string, init?: RequestInit): Promise<
   const { data: { session } } = await client.auth.getSession();
   const headers = new Headers(init?.headers);
   if (session?.access_token) headers.set("Authorization", `Bearer ${session.access_token}`);
-  if (init?.body) headers.set("Content-Type", "application/json");
+  // FormData (file uploads) sets its own multipart content type.
+  if (typeof init?.body === "string") headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/v1${path}`, { ...init, headers, cache: "no-store" });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) {

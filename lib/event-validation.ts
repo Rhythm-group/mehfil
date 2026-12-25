@@ -1,8 +1,13 @@
 import type { Event } from "@/types/domain";
 import { LEGACY_CATEGORIES, LIVE_CATEGORIES } from "./live-categories";
 
+export type ValidationOptions = {
+  /** Public URL prefix of the cover-photo bucket. Photos from anywhere else are rejected. */
+  photoPrefix?: string;
+};
+
 /** Shape and limit checks for an event submitted by a host. Throws an Error with a user-facing message. */
-export function validateEvent(e: Event) {
+export function validateEvent(e: Event, options: ValidationOptions = {}) {
   if (
     e.priceInr !== undefined &&
     (!Number.isInteger(e.priceInr) || e.priceInr < 0 || e.priceInr > 100000)
@@ -16,10 +21,12 @@ export function validateEvent(e: Event) {
   if (
     e.photo !== undefined &&
     (typeof e.photo !== "string" ||
-      !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(e.photo) ||
-      e.photo.length > 360000)
+      !options.photoPrefix ||
+      !e.photo.startsWith(options.photoPrefix) ||
+      e.photo.length > 500 ||
+      !/^[A-Za-z0-9\-._~:/%]+$/.test(e.photo))
   )
-    throw Error("Choose a valid compressed photo.");
+    throw Error("Choose a valid cover photo.");
   if (e.adultsOnly !== undefined && typeof e.adultsOnly !== "boolean")
     throw Error("Invalid age restriction.");
   if (
@@ -32,6 +39,18 @@ export function validateEvent(e: Event) {
     throw Error("Invalid public area coordinates.");
   if (e.joinMode !== undefined && !["open", "approval"].includes(e.joinMode))
     throw Error("Invalid joining mode.");
+  if (
+    e.meetingPoint !== undefined &&
+    (typeof e.meetingPoint !== "string" || e.meetingPoint.length > 120)
+  )
+    throw Error("Keep the meeting point within 120 characters.");
+  if (
+    e.questions !== undefined &&
+    (!Array.isArray(e.questions) ||
+      e.questions.length > 3 ||
+      e.questions.some((q) => typeof q !== "string" || q.trim().length < 3 || q.length > 200))
+  )
+    throw Error("Add up to three questions, each 3 to 200 characters.");
   if (e.conditions) {
     const c = e.conditions;
     if (

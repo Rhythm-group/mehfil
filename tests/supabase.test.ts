@@ -77,6 +77,8 @@ describe("Supabase Integration Suite", () => {
       price_inr: 100,
       includes: "Two cups of chai and bun maska",
       status: "published",
+      meeting_point: null,
+      questions: [],
       created_at: new Date().toISOString(),
     };
     assert.strictEqual(mockEvent.capacity, 8);
@@ -92,6 +94,7 @@ describe("Supabase Integration Suite", () => {
       checked_in: false,
       checked_in_at: null,
       payment_status: "pay-at-venue",
+      answers: [],
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

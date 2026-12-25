@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
-import { dbEventToDomain, dbRequestToDomain, dbMessageToDomain, dbReviewToDomain } from "@/server/db/mappers";
+import { dbEventToDomain, dbRequestToDomain, dbReviewToDomain } from "@/server/db/mappers";
 import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
 import type { Event, Request, State } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
-import { fail, ok } from "./http";
+import { fail, ok, okPublic } from "./http";
+import { coverPhotoPrefix } from "./hosting";
 
 const hiddenAddress = "Exact address is shared with approved guests on the gathering day";
 
@@ -64,7 +65,7 @@ export async function state(req: NextRequest) {
     if (user) await ensureProfile(user);
     const { data: eventRows, error: eventError } = await db.from("events")
       .select("*").eq("status", "published").gte("date", indiaDate())
-      .or("price_inr.is.null,price_inr.eq.0").order("date", { ascending: true }).limit(100);
+      .order("date", { ascending: true }).limit(100);
     const publicRows: any[] = dbResult({ data: eventRows || [], error: eventError });
     let requestRows: any[] = [];
     let rows: any[] = publicRows;
@@ -94,17 +95,9 @@ export async function state(req: NextRequest) {
     const approvedIds = new Set(requestRows
       .filter((r) => r.user_id === user?.id && r.status === "approved")
       .map((r) => r.event_id));
-    const roomIds = rows.filter((e) => e.host_id === user?.id || approvedIds.has(e.id)).map((e) => e.id);
-    const messages = roomIds.length
-      ? await db.from("messages").select("*").in("event_id", roomIds)
-        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(500)
-      : { data: [], error: null };
+    // Hosts see guests' names; chat messages are loaded by each room on demand, not bundled here.
     const hostedIds = new Set(rows.filter((e) => e.host_id === user?.id).map((e) => e.id));
-    const messageRows: any[] = dbResult({ data: messages.data || [], error: messages.error });
-    const visibleUserIds = [...new Set([
-      ...requestRows.filter((r) => hostedIds.has(r.event_id)).map((r) => r.user_id),
-      ...messageRows.map((m) => m.user_id),
-    ])];
+    const visibleUserIds = [...new Set(requestRows.filter((r) => hostedIds.has(r.event_id)).map((r) => r.user_id))];
     const guestUsers = visibleUserIds.length
       ? await db.from("users").select("id,name").in("id", visibleUserIds).limit(500)
       : { data: [], error: null };
@@ -119,11 +112,11 @@ export async function state(req: NextRequest) {
           guestName: names.get(r.user_id) || "Guest",
         };
       }),
-      messages: messageRows.reverse().map((m) => ({ ...dbMessageToDomain(m), senderName: names.get(m.user_id) || "Guest" })),
+      messages: [],
       reviews: [],
       reports: [],
     };
-    return ok(result);
+    return user ? ok(result) : okPublic(result);
   } catch (error) { return fail(error); }
 }
 
@@ -135,12 +128,12 @@ export async function listEvents(req: NextRequest) {
     const category = url.searchParams.get("category");
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 30), 1), 50);
     let query = db.from("events").select("*").eq("status", "published")
-      .gte("date", indiaDate()).or("price_inr.is.null,price_inr.eq.0")
+      .gte("date", indiaDate())
       .order("date", { ascending: true }).limit(limit);
     if (city) query = query.eq("city", requireText(city, "city", 80));
     if (category && category !== "All gatherings") query = query.eq("category", requireText(category, "category", 50));
     const { data, error } = await query;
-    return ok((dbResult({ data: data || [], error }) as any[]).map((row) => visibleEvent(row)));
+    return okPublic((dbResult({ data: data || [], error }) as any[]).map((row) => visibleEvent(row)));
   } catch (error) { return fail(error); }
 }
 
@@ -167,21 +160,27 @@ export async function createEvent(req: NextRequest) {
     const profile = await ensureProfile(user);
     if (!profile.host_verified) throw new ApiFailure("Host verification required", 403);
     const body = await req.json();
-    const event: Event = { ...body, id: crypto.randomUUID(), host: user.id };
-    try { validateEvent(event); } catch (error) { throw new ApiFailure((error as Error).message, 400); }
+    const draftId = typeof body.draftId === "string" ? body.draftId : "";
+    delete body.draftId;
+    const event: Event = {
+      ...body, id: crypto.randomUUID(), host: user.id,
+      questions: Array.isArray(body.questions) ? body.questions.map((q: unknown) => String(q).trim()).filter(Boolean) : [],
+      meetingPoint: typeof body.meetingPoint === "string" && body.meetingPoint.trim() ? body.meetingPoint.trim() : undefined,
+      photo: typeof body.photo === "string" && body.photo ? body.photo : undefined,
+      priceInr: Number(body.priceInr) > 0 ? Number(body.priceInr) : 0,
+    };
+    try { validateEvent(event, { photoPrefix: coverPhotoPrefix() }); } catch (error) { throw new ApiFailure((error as Error).message, 400); }
     if (!event.city || !findCity(event.city)) throw new ApiFailure("Choose a supported city", 400);
     if (event.date < indiaDate() || (event.date === indiaDate() && event.time <= indiaTime())) {
       throw new ApiFailure("Choose an upcoming event time", 400);
     }
-    if (event.priceInr) throw new ApiFailure("Paid events are not available yet", 400);
-    if (event.photo) throw new ApiFailure("Photo uploads are not available yet", 400);
-    if (event.conditions?.studentsOnly || event.conditions?.womenOnly) {
-      throw new ApiFailure("Restricted eligibility is not available yet", 400);
-    }
     const { domainEventToDbInsert } = await import("@/server/db/mappers");
     const { data, error } = await adminDb().from("events")
       .insert(domainEventToDbInsert(event)).select("*").single();
-    return ok(visibleEvent(dbResult({ data, error }), user.id), 201);
+    const created = dbResult({ data, error });
+    // Publishing from a draft removes the draft; a failure here should not undo the published event.
+    if (draftId) await adminDb().from("event_drafts").delete().eq("id", draftId).eq("host_id", user.id);
+    return ok(visibleEvent(created, user.id), 201);
   } catch (error) { return fail(error); }
 }
 
@@ -203,7 +202,18 @@ export async function reserve(req: NextRequest, id: string) {
       if (!profile.dob) throw new ApiFailure("Add your date of birth before requesting a place", 403);
       if (ageOn(profile.dob, event.date) < requiredAge) throw new ApiFailure("Age requirement is not met", 403);
     }
-    const row = await rpc("mehfil_reserve", { p_event_id: id, p_user_id: user.id, p_note: note });
+    const questions: string[] = Array.isArray(event.questions) ? event.questions : [];
+    const answers: string[] = Array.isArray(body.answers) ? body.answers.map((a: unknown) => String(a ?? "").trim()) : [];
+    if (answers.length !== questions.length || answers.some((a) => !a || a.length > 500)) {
+      throw new ApiFailure("Answer each of the host's questions (up to 500 characters each)", 400);
+    }
+    if ((event.students_only || event.women_only) && body.confirmEligibility !== true) {
+      throw new ApiFailure("Confirm that you meet who this gathering is for", 400);
+    }
+    let row = await rpc("mehfil_reserve", { p_event_id: id, p_user_id: user.id, p_note: note });
+    if (questions.length) {
+      row = dbResult(await adminDb().from("requests").update({ answers }).eq("id", row.id).select("*").single());
+    }
     return ok({ request: visibleRequest(row), status: row.status }, row.status === "waitlisted" ? 202 : 200);
   } catch (error) { return fail(error); }
 }
@@ -315,39 +325,9 @@ export async function updateProfile(req: NextRequest) {
   } catch (error) { return fail(error); }
 }
 
-export async function hostApplication(req: NextRequest) {
-  try {
-    const user = await currentUser(req);
-    const profile = await ensureProfile(user);
-    if (profile.host_verified) throw new ApiFailure("You are already an approved host", 409);
-    if (profile.name === "New member" || profile.email.endsWith("@placeholder.invalid") || !profile.dob) {
-      throw new ApiFailure("Complete your profile before applying to host", 403);
-    }
-    if (ageOn(profile.dob, indiaDate()) < 18) throw new ApiFailure("Hosts must be at least 18", 403);
-    const body = await req.json();
-    const note = requireText(body.note, "application note", 1000);
-    const db = adminDb();
-    const previous = await db.from("host_applications").select("status")
-      .eq("user_id", user.id).maybeSingle();
-    const existing = dbResult(previous);
-    if (existing?.status === "pending") return ok({ status: "pending" });
-    const { data, error } = await db.from("host_applications")
-      .upsert({ user_id: user.id, note, status: "pending", updated_at: new Date().toISOString() })
-      .select("status,created_at").single();
-    return ok(dbResult({ data, error }), 201);
-  } catch (error) { return fail(error); }
-}
 
-export async function myHostApplication(req: NextRequest) {
-  try {
-    const user = await currentUser(req);
-    const { data, error } = await adminDb().from("host_applications")
-      .select("status,created_at,updated_at").eq("user_id", user.id).maybeSingle();
-    return ok(dbResult({ data, error }));
-  } catch (error) { return fail(error); }
-}
 
-async function roomMember(req: NextRequest, eventId: string) {
+export async function roomMember(req: NextRequest, eventId: string) {
   const user = await currentUser(req);
   const db = adminDb();
   const eventResult = await db.from("events").select("id,host_id,date,status").eq("id", eventId).maybeSingle();
@@ -361,46 +341,7 @@ async function roomMember(req: NextRequest, eventId: string) {
   return { user, event };
 }
 
-export async function listMessages(req: NextRequest, id: string) {
-  try {
-    await roomMember(req, id);
-    const before = req.nextUrl.searchParams.get("before");
-    let query = adminDb().from("messages").select("*").eq("event_id", id)
-      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(51);
-    if (before) {
-      const [time, messageId, extra] = before.split("|");
-      if (extra || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(time) ||
-        !/^[0-9a-f-]{36}$/i.test(messageId)) throw new ApiFailure("Invalid message cursor", 400);
-      query = query.or(`created_at.lt.${time},and(created_at.eq.${time},id.lt.${messageId})`);
-    }
-    const { data, error } = await query;
-    const rows: any[] = dbResult({ data: data || [], error });
-    const page = rows.slice(0, 50);
-    const nextCursor = rows.length > 50 && page.length
-      ? `${page[page.length - 1].created_at}|${page[page.length - 1].id}` : null;
-    const userIds = [...new Set(page.map((row) => row.user_id))];
-    const usersResult = userIds.length
-      ? await adminDb().from("users").select("id,name").in("id", userIds)
-      : { data: [], error: null };
-    const names = new Map((dbResult({ data: usersResult.data || [], error: usersResult.error }) as any[])
-      .map((row) => [row.id, row.name]));
-    return ok({ items: page.reverse().map((row) => ({
-      ...dbMessageToDomain(row), senderName: names.get(row.user_id) || "Guest",
-    })), nextCursor });
-  } catch (error) { return fail(error); }
-}
 
-export async function addMessage(req: NextRequest, id: string) {
-  try {
-    const { user } = await roomMember(req, id);
-    const body = await req.json();
-    const message = requireText(body.text, "message", 1000);
-    const { data, error } = await adminDb().from("messages")
-      .insert({ event_id: id, user_id: user.id, text: message })
-      .select("*").single();
-    return ok(dbMessageToDomain(dbResult({ data, error })), 201);
-  } catch (error) { return fail(error); }
-}
 
 export async function listReviews(req: NextRequest, id: string) {
   try {

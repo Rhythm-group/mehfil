@@ -6,114 +6,363 @@ import { dateLabel, timeLabel } from "@/lib/formatters";
 import { useLive } from "@/components/live/LiveContext";
 import { livePost, liveRequest } from "@/lib/api/live";
 import { LIVE_CATEGORIES } from "@/lib/live-categories";
+import {
+  SECTIONS, emptyListing, listingFromDraft, listingFromEvent, priceText, toEventPayload, validateSection,
+  type FieldErrors, type ListingForm,
+} from "@/components/live/listing";
 
 type CityOption = { name: string; state: string; value: string };
-const STEPS = ["Meetup", "When and where", "Guests and publish"];
+type Draft = { id: string; data: Partial<ListingForm>; updatedAt: string };
+const MAX_QUESTIONS = 3;
+const MAX_UPLOAD = 2 * 1024 * 1024;
+
+/** Shrink large photos in the browser so uploads stay under 2 MB and load quickly. */
+async function prepareCover(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.85, 0.72, 0.6]) {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob && blob.size <= MAX_UPLOAD) return blob;
+  }
+  throw new Error("This image is too large. Try a smaller one.");
+}
+
+function ErrorIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg>;
+}
+
+function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: React.ReactNode }) {
+  return <div className="live-field">
+    <label htmlFor={id}>{label}</label>
+    {hint && <span className="live-hint" id={`${id}-hint`}>{hint}</span>}
+    {children}
+    {error && <p className="live-field-error" id={`${id}-error`}><ErrorIcon />{error}</p>}
+  </div>;
+}
+
+/** Props that connect an input to its hint and error text. */
+const describe = (id: string, hint: boolean, error?: string) => ({
+  id, "aria-invalid": error ? true : undefined,
+  "aria-describedby": [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined,
+});
 
 export default function CreateView() {
-  const { profile, userId, busy, run, go, setNotice, today } = useLive();
+  const { profile, userId, busy, run, go, setNotice, showError, today, route, state } = useLive();
+  const [form, setForm] = useState<ListingForm>(emptyListing);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Record<string, FormDataEntryValue>>({});
+  const [reached, setReached] = useState(0);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
-  const formRef = useRef<HTMLFormElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [loading, setLoading] = useState(Boolean(route.id));
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const cityLookup = useRef(0);
   const previousStep = useRef(step);
+  const section = SECTIONS[step];
+  const last = SECTIONS.length - 1;
 
-  // When the step changes the button that had focus is hidden; move focus to the new step's first field.
+  // Open a saved draft (?draft=<id>) or copy a past gathering (?draft=copy:<eventId>).
+  useEffect(() => {
+    const id = route.id;
+    if (!id || !profile?.hostVerified) { setLoading(false); return; }
+    if (id.startsWith("copy:")) {
+      const source = state.events.find((e) => e.id === id.slice(5));
+      if (source) { setForm(listingFromEvent(source)); setReached(last); }
+      setLoading(false);
+      return;
+    }
+    liveRequest<Draft[]>("/host/drafts")
+      .then((drafts) => {
+        const draft = drafts.find((d) => d.id === id);
+        if (!draft) { showError("That draft could not be found. It may have been published or deleted."); return; }
+        setForm(listingFromDraft(draft.data));
+        setDraftId(draft.id);
+        setReached(last);
+      })
+      .catch(showError)
+      .finally(() => setLoading(false));
+  }, [route.id, profile?.hostVerified]);
+
+  // Moving between sections hides the button that had focus; put focus on the new section's heading.
   useEffect(() => {
     if (previousStep.current === step) return;
     previousStep.current = step;
-    // The effect runs after the new step is visible, so focus can move immediately.
-    formRef.current?.querySelector<HTMLElement>(`[data-create-step="${step}"] :is(input, select, textarea)`)?.focus();
+    headingRef.current?.focus();
   }, [step]);
+
+  const set = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setErrors((current) => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; });
+  };
+
+  const showErrors = (found: FieldErrors) => {
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) window.requestAnimationFrame(() => document.getElementById(`listing-${first}`)?.focus());
+  };
+
+  const goTo = (index: number) => { setErrors({}); setStep(index); };
 
   const suggestCities = (value: string) => {
     const version = ++cityLookup.current;
     if (value.trim().length < 2) { setCityOptions([]); return; }
     liveRequest<CityOption[]>(`/cities?${new URLSearchParams({ q: value })}`)
       .then((items) => { if (version === cityLookup.current) setCityOptions(items); })
-      .catch(() => { /* Suggestions are optional; the step check still validates the city. */ });
+      .catch(() => { /* Suggestions are optional; the city is still checked on Continue. */ });
   };
 
-  const advance = async () => {
-    const form = formRef.current;
-    if (!form) return;
-    const fields = form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`[data-create-step="${step}"] :is(input, textarea, select)`);
-    const cityInput = form.elements.namedItem("city") as HTMLInputElement | null;
-    cityInput?.setCustomValidity("");
-    for (const field of fields) if (!field.reportValidity()) return;
-    if (step === 1 && cityInput) {
-      try {
-        const [match] = await liveRequest<CityOption[]>(`/cities?${new URLSearchParams({ q: cityInput.value, exact: "1" })}`);
-        if (!match) {
-          cityInput.setCustomValidity("Choose a city from the suggestions, for example Bengaluru or Pune.");
-          cityInput.reportValidity();
-          return;
-        }
-        cityInput.value = match.value;
-      } catch {
-        // If the lookup is unavailable, the server still validates the city on publish.
+  /** Confirms the city against the supported list and stores its canonical spelling. */
+  const checkCity = async (): Promise<FieldErrors> => {
+    try {
+      const [match] = await liveRequest<CityOption[]>(`/cities?${new URLSearchParams({ q: form.city, exact: "1" })}`);
+      if (!match) return { city: "Choose a city from the suggestions, for example Bengaluru or Pune." };
+      if (match.value !== form.city) setForm((current) => ({ ...current, city: match.value }));
+    } catch {
+      // If the lookup is unavailable the server checks the city again on publish.
+    }
+    return {};
+  };
+
+  const next = async () => {
+    let found = validateSection(form, section.key, today);
+    if (section.key === "schedule" && !found.city) {
+      setChecking(true);
+      found = { ...found, ...(await checkCity()) };
+      setChecking(false);
+    }
+    if (Object.keys(found).length) { showErrors(found); return; }
+    setReached((current) => Math.max(current, step + 1));
+    goTo(step + 1);
+  };
+
+  const saveDraft = async () => {
+    if (!form.title.trim()) { goTo(0); showErrors({ title: "Add a title before saving a draft." }); return; }
+    setSaving(true);
+    try {
+      const saved = await livePost<Draft>("/host/drafts", { id: draftId, data: form });
+      setDraftId(saved.id);
+      // Keep the draft in the URL so a refresh reopens it.
+      window.history.replaceState(null, "", `/create?draft=${encodeURIComponent(saved.id)}`);
+      setNotice("Draft saved. You'll find it under Current in Host studio.");
+    } catch (error) { showError(error); }
+    finally { setSaving(false); }
+  };
+
+  const publish = () => {
+    for (let i = 0; i < last; i++) {
+      const found = validateSection(form, SECTIONS[i].key, today);
+      if (Object.keys(found).length) {
+        goTo(i);
+        showErrors(found);
+        showError(`Fix the highlighted fields in “${SECTIONS[i].label}” before publishing.`);
+        return;
       }
     }
-    const data = Object.fromEntries(new FormData(form));
-    if (step === 1 && String(data.end) <= String(data.time)) {
-      const endInput = form.elements.namedItem("end") as HTMLInputElement | null;
-      endInput?.setCustomValidity("End time must be after the start time.");
-      endInput?.reportValidity();
-      return;
-    }
-    setNotice("");
-    setDraft(data);
-    setStep((current) => Math.min(current + 1, STEPS.length - 1));
-  };
-
-  const publish = (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (step !== STEPS.length - 1) { void advance(); return; }
-    const form = Object.fromEntries(new FormData(e.currentTarget));
-    const payload = { ...form, capacity: Number(form.capacity), priceInr: 0, host: userId,
-      id: "server-generated", color: "orange", symbol: form.category === "Music" ? "record" : form.category === "Outdoors" ? "sun" : "dice",
-      adultsOnly: false, joinMode: form.joinMode === "open" ? "open" : "approval" };
     let created: Event | null = null;
-    run(async () => { created = await livePost<Event>("/events", payload); }, "Gathering published.")
+    run(async () => { created = await livePost<Event>("/events", { ...toEventPayload(form, userId), draftId }); }, "Gathering published.")
       .then((saved) => { if (saved && created) go("event", (created as Event).id, "", true); });
   };
 
-  return <section className="live-panel"><button className="back" onClick={() => go("host")}>← Host studio</button><h1>Create a free gathering</h1>
-    {!profile?.hostVerified ? <div className="live-next-step"><p>To publish a meetup, complete your profile and apply to host. We review applications before publication.</p><button className="primary" onClick={() => go("host", "")}>Continue to host application</button></div> : <>
-      <ol className="live-create-progress" aria-label="Meetup creation steps">{STEPS.map((name, index) => <li key={name} aria-current={step === index ? "step" : undefined}>{index + 1}. {name}</li>)}</ol>
-      <form ref={formRef} onSubmit={publish}>
-        <fieldset className="live-create-step" data-create-step="0" hidden={step !== 0}><legend>Meetup details</legend>
-          <label>Title <input name="title" required maxLength={90} /></label>
-          <label>Category <select name="category">{LIVE_CATEGORIES.map((name) => <option key={name}>{name}</option>)}</select></label>
-          <label>Description <textarea name="description" required maxLength={1200} /></label>
-        </fieldset>
-        <fieldset className="live-create-step" data-create-step="1" hidden={step !== 1}><legend>When and where</legend>
-          <label>City <input name="city" required maxLength={80} placeholder="Start typing, e.g. Bengaluru" list="live-city-options" autoComplete="off" onChange={(e) => { e.currentTarget.setCustomValidity(""); suggestCities(e.currentTarget.value); }} /></label>
-          <datalist id="live-city-options">{cityOptions.map((city) => <option key={`${city.name}-${city.state}-${city.value}`} value={city.value}>{city.name}, {city.state}</option>)}</datalist>
-          <label>Neighbourhood <input name="area" required maxLength={60} /></label>
-          <label>Date <input name="date" type="date" min={today} required /></label>
-          <label>Start time <input name="time" type="time" required /></label>
-          <label>End time <input name="end" type="time" required onChange={(e) => e.currentTarget.setCustomValidity("")} /></label>
-          <label>Exact address <textarea name="address" required maxLength={200} /></label>
-          <p>The address is shared only with approved guests on the gathering day.</p>
-        </fieldset>
-        <fieldset className="live-create-step" data-create-step="2" hidden={step !== 2}><legend>Guests and publish</legend>
-          <label>Total group size, including you <input name="capacity" type="number" min={2} max={20} defaultValue={8} required /></label>
-          <label>Joining <select name="joinMode"><option value="approval">I approve each guest</option><option value="open">Anyone can join until it's full</option></select></label>
-          <label>House rules <textarea name="rules" required maxLength={1000} placeholder="e.g. Arrive on time, be kind to first-timers." /></label>
-          {step === 2 && <div className="live-next-step live-create-summary"><strong>Before you publish</strong>
-            <p><strong>{String(draft.title || "Untitled")}</strong> · {String(draft.category || "Games")}</p>
-            <p>{draft.date ? dateLabel(String(draft.date)) : "No date"}{draft.time ? ` · ${timeLabel(String(draft.time))}` : ""}{draft.end ? `–${timeLabel(String(draft.end))}` : ""} IST</p>
-            <p>{String(draft.area || "")}, {String(draft.city || "")}</p>
-            <p>{String(draft.description || "")}</p>
-            <p>Address (shown to approved guests on the day): {String(draft.address || "")}</p>
-            <p>Free meetup.</p></div>}
-        </fieldset>
+  const uploadCover = async (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { showErrors({ photo: "Use a JPEG, PNG or WebP image." }); return; }
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", await prepareCover(file), "cover.jpg");
+      const { url } = await liveRequest<{ url: string }>("/uploads/cover", { method: "POST", body });
+      set("photo", url);
+    } catch (error) { showErrors({ photo: (error as Error).message || "The image could not be uploaded." }); }
+    finally { setUploading(false); }
+  };
+
+  if (!profile?.hostVerified) {
+    return <section className="live-panel"><h1>Host a new gathering</h1>
+      <div className="live-next-step"><p>Verify your identity with Aadhaar through DigiLocker before publishing a gathering. It takes about a minute.</p><button className="primary" onClick={() => go("host", "")}>Verify your identity</button></div>
+    </section>;
+  }
+  if (loading) return <section className="live-panel"><p role="status">Loading your draft…</p></section>;
+
+  const questionsLeft = MAX_QUESTIONS - form.questions.length;
+
+  return <section className="live-create">
+    <button className="back" onClick={() => go("host", "")}>← Host studio</button>
+    <h1>{draftId ? "Finish your draft" : "Host a new gathering"}</h1>
+    <div className="live-create-layout">
+      <nav className="live-stepper" aria-label="Listing sections">
+        <div className="live-stepper-progress" aria-hidden="true"><span style={{ width: `${((step + 1) / SECTIONS.length) * 100}%` }} /></div>
+        <ol>
+          {SECTIONS.map((item, index) => {
+            const done = index < step || (index <= reached && index !== step);
+            return <li key={item.key}>
+              <button type="button" aria-current={index === step ? "step" : undefined} disabled={index > reached} onClick={() => goTo(index)} data-done={done || undefined}>
+                <span className="live-stepper-index" aria-hidden="true">{done ? "✓" : index + 1}</span>
+                <span className="live-stepper-text"><strong>{item.label}</strong><small>{item.hint}</small></span>
+              </button>
+            </li>;
+          })}
+        </ol>
+      </nav>
+
+      <form className="live-create-card" noValidate onSubmit={(e) => { e.preventDefault(); if (step < last) void next(); else publish(); }}>
+        <p className="live-create-count">Step {step + 1} of {SECTIONS.length}</p>
+        <h2 ref={headingRef} tabIndex={-1}>{section.label}</h2>
+
+        {section.key === "basics" && <>
+          <Field id="listing-title" label="Title" hint={`${form.title.length}/90`} error={errors.title}>
+            <input {...describe("listing-title", true, errors.title)} value={form.title} maxLength={90} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Board games and chai" />
+          </Field>
+          <Field id="listing-category" label="Category">
+            <select id="listing-category" value={form.category} onChange={(e) => set("category", e.target.value)}>{LIVE_CATEGORIES.map((name) => <option key={name}>{name}</option>)}</select>
+          </Field>
+          <Field id="listing-description" label="Description" hint={`What will you do, who is it for, what should people bring? ${form.description.length}/1200`} error={errors.description}>
+            <textarea {...describe("listing-description", true, errors.description)} value={form.description} maxLength={1200} rows={6} onChange={(e) => set("description", e.target.value)} />
+          </Field>
+          <div className="live-field">
+            <span className="live-field-label" id="listing-photo-label">Cover photo <span className="live-optional">(optional)</span></span>
+            <span className="live-hint" id="listing-photo-hint">JPEG, PNG or WebP. Landscape photos look best. Without one, a category picture is used.</span>
+            {form.photo ? <div className="live-cover-preview">
+              <img src={form.photo} alt="Cover photo preview" />
+              <div className="live-cover-actions">
+                <label className="secondary live-file-button">Replace<input type="file" accept="image/jpeg,image/png,image/webp" className="live-sr-only" onChange={(e) => void uploadCover(e.target.files?.[0])} /></label>
+                <button type="button" className="secondary live-danger" onClick={() => set("photo", "")}>Remove</button>
+              </div>
+            </div> : <label className="live-cover-drop" aria-busy={uploading || undefined}>
+              <input id="listing-photo" type="file" accept="image/jpeg,image/png,image/webp" className="live-sr-only" aria-labelledby="listing-photo-label" aria-describedby={`listing-photo-hint${errors.photo ? " listing-photo-error" : ""}`} disabled={uploading} onChange={(e) => void uploadCover(e.target.files?.[0])} />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM4 15l5-5 4 4 3-3 4 4M15 9h.01" /></svg>
+              <strong>{uploading ? "Uploading…" : "Add a cover photo"}</strong>
+              <span>Choose an image from your device</span>
+            </label>}
+            {errors.photo && <p className="live-field-error" id="listing-photo-error"><ErrorIcon />{errors.photo}</p>}
+          </div>
+        </>}
+
+        {section.key === "schedule" && <>
+          <div className="live-field-row">
+            <Field id="listing-date" label="Date" error={errors.date}><input {...describe("listing-date", false, errors.date)} type="date" min={today} value={form.date} onChange={(e) => set("date", e.target.value)} /></Field>
+            <Field id="listing-time" label="Start time" error={errors.time}><input {...describe("listing-time", false, errors.time)} type="time" value={form.time} onChange={(e) => set("time", e.target.value)} /></Field>
+            <Field id="listing-end" label="End time" error={errors.end}><input {...describe("listing-end", false, errors.end)} type="time" value={form.end} onChange={(e) => set("end", e.target.value)} /></Field>
+          </div>
+          <p className="live-hint">Times are in IST.</p>
+          <div className="live-field-row live-field-row--2">
+            <Field id="listing-city" label="City" error={errors.city}>
+              <input {...describe("listing-city", false, errors.city)} value={form.city} maxLength={80} list="live-city-options" autoComplete="off" placeholder="Start typing, e.g. Bengaluru" onChange={(e) => { set("city", e.target.value); suggestCities(e.target.value); }} />
+              <datalist id="live-city-options">{cityOptions.map((city) => <option key={`${city.name}-${city.state}-${city.value}`} value={city.value}>{city.name}, {city.state}</option>)}</datalist>
+            </Field>
+            <Field id="listing-area" label="Neighbourhood" error={errors.area}><input {...describe("listing-area", false, errors.area)} value={form.area} maxLength={60} placeholder="e.g. Indiranagar" onChange={(e) => set("area", e.target.value)} /></Field>
+          </div>
+          <Field id="listing-meetingPoint" label="Public meeting point (optional)" hint="Shown to everyone, e.g. “Entrance of Cubbon Park metro”." error={errors.meetingPoint}>
+            <input {...describe("listing-meetingPoint", true, errors.meetingPoint)} value={form.meetingPoint} maxLength={120} onChange={(e) => set("meetingPoint", e.target.value)} />
+          </Field>
+          <Field id="listing-address" label="Exact address" hint="Private. Shown only to confirmed guests, on the day of the gathering." error={errors.address}>
+            <textarea {...describe("listing-address", true, errors.address)} value={form.address} maxLength={200} rows={3} onChange={(e) => set("address", e.target.value)} />
+          </Field>
+        </>}
+
+        {section.key === "eligibility" && <>
+          <fieldset className="live-choice-group">
+            <legend>Age limit</legend>
+            {([["0", "Everyone"], ["18", "18 and over"], ["21", "21 and over"]] as const).map(([value, label]) =>
+              <label key={value} className="live-choice"><input type="radio" name="minAge" value={value} checked={form.minAge === value} onChange={() => set("minAge", value)} /><span>{label}</span></label>)}
+            <p className="live-hint">Checked against each guest's date of birth.</p>
+          </fieldset>
+          <fieldset className="live-choice-group">
+            <legend>Only for</legend>
+            <label className="live-choice"><input type="checkbox" checked={form.studentsOnly} onChange={(e) => set("studentsOnly", e.target.checked)} /><span>Students</span></label>
+            <label className="live-choice"><input type="checkbox" checked={form.womenOnly} onChange={(e) => set("womenOnly", e.target.checked)} /><span>Women</span></label>
+            <p className="live-hint">Guests confirm this when they ask to join. Mehfil can't verify it, so you may want to check at the door.</p>
+          </fieldset>
+          <fieldset className="live-choice-group">
+            <legend>Questions for guests <span className="live-optional">(optional, up to {MAX_QUESTIONS})</span></legend>
+            <p className="live-hint">Guests answer these when they ask to join. You'll see the answers with each request.</p>
+            {form.questions.map((question, index) => {
+              const key = `question${index}` as const;
+              return <div className="live-question" key={index}>
+                <Field id={`listing-${key}`} label={`Question ${index + 1}`} error={errors[key]}>
+                  <input {...describe(`listing-${key}`, false, errors[key])} value={question} maxLength={200} placeholder="e.g. Have you played Catan before?" onChange={(e) => {
+                    const questions = [...form.questions]; questions[index] = e.target.value; set("questions", questions);
+                    setErrors((current) => { const next = { ...current }; delete next[key]; return next; });
+                  }} />
+                </Field>
+                <button type="button" className="secondary live-danger" aria-label={`Remove question ${index + 1}`} onClick={() => { set("questions", form.questions.filter((_, i) => i !== index)); setErrors({}); }}>Remove</button>
+              </div>;
+            })}
+            {questionsLeft > 0 && <button type="button" className="secondary" onClick={() => set("questions", [...form.questions, ""])}>+ Add a question</button>}
+          </fieldset>
+        </>}
+
+        {section.key === "guests" && <>
+          <Field id="listing-capacity" label="Total group size, including you" hint="From 2 to 20 people." error={errors.capacity}>
+            <input {...describe("listing-capacity", true, errors.capacity)} type="number" inputMode="numeric" min={2} max={20} value={form.capacity} onChange={(e) => set("capacity", e.target.value)} />
+          </Field>
+          <fieldset className="live-choice-group">
+            <legend>How people join</legend>
+            <label className="live-choice live-choice--card"><input type="radio" name="joinMode" checked={form.joinMode === "approval"} onChange={() => set("joinMode", "approval")} /><span><strong>I approve each guest</strong><small>You read each request and decide.</small></span></label>
+            <label className="live-choice live-choice--card"><input type="radio" name="joinMode" checked={form.joinMode === "open"} onChange={() => set("joinMode", "open")} /><span><strong>Anyone can join until it's full</strong><small>Places are confirmed straight away.</small></span></label>
+          </fieldset>
+          <fieldset className="live-choice-group">
+            <legend>Price</legend>
+            <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "free"} onChange={() => set("pricing", "free")} /><span><strong>Free</strong></span></label>
+            <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "venue"} onChange={() => set("pricing", "venue")} /><span><strong>Guests pay at the venue</strong><small>Mehfil doesn't collect payments. Guests pay you directly.</small></span></label>
+            {form.pricing === "venue" && <div className="live-field-row live-field-row--2">
+              <Field id="listing-price" label="Price per guest (₹)" error={errors.price}>
+                <span className="live-prefix-field"><span aria-hidden="true">₹</span><input {...describe("listing-price", false, errors.price)} type="number" inputMode="numeric" min={1} max={100000} value={form.price} onChange={(e) => set("price", e.target.value)} /></span>
+              </Field>
+              <Field id="listing-includes" label="What's included (optional)" hint="e.g. Chai and snacks" error={errors.includes}>
+                <input {...describe("listing-includes", true, errors.includes)} value={form.includes} maxLength={300} onChange={(e) => set("includes", e.target.value)} />
+              </Field>
+            </div>}
+          </fieldset>
+          <Field id="listing-rules" label="House rules" error={errors.rules}>
+            <textarea {...describe("listing-rules", false, errors.rules)} value={form.rules} maxLength={1000} rows={4} placeholder="e.g. Arrive on time, be kind to first-timers." onChange={(e) => set("rules", e.target.value)} />
+          </Field>
+        </>}
+
+        {section.key === "review" && <div className="live-review">
+          {form.photo && <img className="live-review-cover" src={form.photo} alt="Cover photo" />}
+          <ReviewBlock title="Basics" onEdit={() => goTo(0)} rows={[["Title", form.title], ["Category", form.category], ["Description", form.description]]} />
+          <ReviewBlock title="Schedule and venue" onEdit={() => goTo(1)} rows={[
+            ["When", form.date ? `${dateLabel(form.date)} · ${form.time ? timeLabel(form.time) : ""}–${form.end ? timeLabel(form.end) : ""} IST` : ""],
+            ["Where", [form.area, form.city].filter(Boolean).join(", ")],
+            ["Meeting point", form.meetingPoint || "Not set"],
+            ["Exact address (private)", form.address],
+          ]} />
+          <ReviewBlock title="Who can join" onEdit={() => goTo(2)} rows={[
+            ["Age", form.minAge === "0" ? "Everyone" : `${form.minAge} and over`],
+            ["Only for", [form.studentsOnly && "Students", form.womenOnly && "Women"].filter(Boolean).join(", ") || "Anyone"],
+            ["Questions", form.questions.filter((q) => q.trim()).join(" · ") || "None"],
+          ]} />
+          <ReviewBlock title="Guests and price" onEdit={() => goTo(3)} rows={[
+            ["Group size", `${form.capacity} including you`],
+            ["Joining", form.joinMode === "open" ? "Anyone can join until it's full" : "You approve each guest"],
+            ["Price", form.pricing === "venue" && Number(form.price) > 0 ? `${priceText(Number(form.price))}${form.includes ? ` · includes ${form.includes}` : ""}` : "Free"],
+            ["House rules", form.rules],
+          ]} />
+        </div>}
+
         <div className="live-create-actions">
-          {step > 0 && <button type="button" className="secondary" onClick={() => setStep((current) => current - 1)}>Previous step</button>}
-          {step < STEPS.length - 1 ? <button type="button" className="primary" onClick={() => void advance()}>Continue</button> : <button type="submit" className="primary" disabled={busy}>Publish gathering</button>}
+          {step > 0 && <button type="button" className="secondary" onClick={() => goTo(step - 1)}>Back</button>}
+          <span className="live-create-actions-spacer" />
+          <button type="button" className="secondary" disabled={saving || busy} aria-busy={saving || undefined} onClick={() => void saveDraft()}>{saving ? "Saving…" : "Save draft"}</button>
+          {step < last
+            ? <button type="submit" className="primary" disabled={checking || uploading} aria-busy={checking || undefined}>Continue</button>
+            : <button type="submit" className="primary" disabled={busy}>Publish gathering</button>}
         </div>
-      </form></>}
+      </form>
+    </div>
+  </section>;
+}
+
+function ReviewBlock({ title, rows, onEdit }: { title: string; rows: [string, string][]; onEdit: () => void }) {
+  return <section className="live-review-block">
+    <header><h3>{title}</h3><button type="button" className="live-link-button" onClick={onEdit} aria-label={`Edit ${title.toLowerCase()}`}>Edit</button></header>
+    <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || <span className="live-missing">Missing</span>}</dd></div>)}</dl>
   </section>;
 }

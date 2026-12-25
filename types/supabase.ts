@@ -84,6 +84,8 @@ export interface Database {
           price_inr: number | null;
           includes: string | null;
           status: "published" | "cancelled";
+          meeting_point: string | null;
+          questions: string[];
           created_at: string;
         };
         Insert: {
@@ -116,6 +118,8 @@ export interface Database {
           price_inr?: number | null;
           includes?: string | null;
           status?: "published" | "cancelled";
+          meeting_point?: string | null;
+          questions?: string[];
           created_at?: string;
         };
         Update: {
@@ -148,6 +152,8 @@ export interface Database {
           price_inr?: number | null;
           includes?: string | null;
           status?: "published" | "cancelled";
+          meeting_point?: string | null;
+          questions?: string[];
           created_at?: string;
         };
       };
@@ -163,6 +169,7 @@ export interface Database {
           checked_in: boolean;
           checked_in_at: string | null;
           payment_status: "pay-at-venue" | "paid" | null;
+          answers: string[];
           created_at: string;
           updated_at: string;
         };
@@ -177,6 +184,7 @@ export interface Database {
           checked_in?: boolean;
           checked_in_at?: string | null;
           payment_status?: "pay-at-venue" | "paid" | null;
+          answers?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -191,6 +199,7 @@ export interface Database {
           checked_in?: boolean;
           checked_in_at?: string | null;
           payment_status?: "pay-at-venue" | "paid" | null;
+          answers?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -231,6 +240,10 @@ export interface Database {
           user_id: string;
           text: string;
           created_at: string;
+          updated_at: string;
+          pinned_at: string | null;
+          deleted_at: string | null;
+          deleted_by: string | null;
         };
         Insert: {
           id?: string;
@@ -238,6 +251,10 @@ export interface Database {
           user_id: string;
           text: string;
           created_at?: string;
+          updated_at?: string;
+          pinned_at?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
         };
         Update: {
           id?: string;

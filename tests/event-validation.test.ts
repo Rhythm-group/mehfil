@@ -42,8 +42,24 @@ test("dates must be real and the end must come after the start", () => {
   rejects({ time: "25:00" }, /End time/);
 });
 
-test("joining mode, price and photo are validated when present", () => {
+test("joining mode and price are validated when present", () => {
   rejects({ joinMode: "invite" as Event["joinMode"] }, /joining mode/);
   rejects({ priceInr: -1 }, /price/);
-  rejects({ photo: "https://example.com/a.jpg" }, /photo/);
+  rejects({ priceInr: 2.5 }, /price/);
+  assert.doesNotThrow(() => validateEvent({ ...valid, priceInr: 300 }));
+});
+
+test("cover photos must come from Mehfil's own storage bucket", () => {
+  const prefix = "https://abc.supabase.co/storage/v1/object/public/event-covers/";
+  assert.doesNotThrow(() => validateEvent({ ...valid, photo: `${prefix}user/1.jpg` }, { photoPrefix: prefix }));
+  assert.throws(() => validateEvent({ ...valid, photo: "https://example.com/a.jpg" }, { photoPrefix: prefix }), /cover photo/);
+  assert.throws(() => validateEvent({ ...valid, photo: `${prefix}x.jpg` }), /cover photo/); // no bucket configured
+  assert.throws(() => validateEvent({ ...valid, photo: `${prefix}x.jpg"><script>` }, { photoPrefix: prefix }), /cover photo/);
+});
+
+test("meeting point and guest questions have limits", () => {
+  assert.doesNotThrow(() => validateEvent({ ...valid, meetingPoint: "Metro gate 2", questions: ["Played Catan before?"] }));
+  rejects({ meetingPoint: "x".repeat(121) }, /meeting point/);
+  rejects({ questions: ["a", "b", "c", "d"].map((q) => q.repeat(5)) }, /questions/);
+  rejects({ questions: ["no"] }, /questions/);
 });

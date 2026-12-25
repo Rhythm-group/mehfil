@@ -52,6 +52,8 @@ export function dbEventToDomain(row: DbEvent): Event {
     priceInr: row.price_inr ?? undefined,
     includes: row.includes ?? undefined,
     status: row.status ?? "published",
+    meetingPoint: row.meeting_point ?? undefined,
+    questions: Array.isArray(row.questions) ? row.questions : [],
   };
 }
 
@@ -85,6 +87,8 @@ export function domainEventToDbInsert(event: Event): InsertTables<"events"> {
     join_mode: event.joinMode || "approval",
     price_inr: event.priceInr ?? null,
     includes: event.includes ?? null,
+    meeting_point: event.meetingPoint ?? null,
+    questions: event.questions ?? [],
   };
 }
 
@@ -100,6 +104,7 @@ export function dbRequestToDomain(row: DbRequest): Request {
     status: row.status,
     token: row.token,
     checkedIn: row.checked_in,
+    answers: Array.isArray(row.answers) ? row.answers : [],
     paymentStatus:
       row.payment_status === "paid"
         ? "paid"
@@ -135,8 +140,13 @@ export function dbMessageToDomain(row: DbMessage): Message {
     id: row.id,
     eventId: row.event_id,
     user: row.user_id,
-    text: row.text,
+    // Never send the text of a removed message.
+    text: row.deleted_at ? "" : row.text,
     createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
+    pinnedAt: row.deleted_at ? undefined : row.pinned_at ?? undefined,
+    deleted: row.deleted_at ? true : undefined,
+    removedByHost: row.deleted_at && row.deleted_by && row.deleted_by !== row.user_id ? true : undefined,
   };
 }
 

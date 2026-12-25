@@ -32,6 +32,10 @@ export type Event = {
   femaleCap?: number;
   otherCap?: number;
   status?: "published" | "cancelled";
+  /** Public meeting spot shown to everyone (the exact address stays private). */
+  meetingPoint?: string;
+  /** Up to three questions guests answer when they ask to join. */
+  questions?: string[];
 };
 
 export type Request = {
@@ -51,6 +55,8 @@ export type Request = {
   ticketCode?: string;
   waitlistedAt?: string;
   guestName?: string;
+  /** Answers to the event's questions, in the same order. Visible to the guest and the host. */
+  answers?: string[];
 };
 
 export type Message = {
@@ -60,7 +66,16 @@ export type Message = {
   text: string;
   senderName?: string;
   createdAt?: string;
+  updatedAt?: string;
+  /** Set when the host pinned this message to the top of the room. */
+  pinnedAt?: string;
+  /** Removed by its author or the host. The text is never sent for removed messages. */
+  deleted?: boolean;
+  /** True when the host removed it (as opposed to the author). */
+  removedByHost?: boolean;
 };
+
+export type RoomMember = { id: string; name: string; role: "host" | "guest"; checkedIn?: boolean };
 
 export type Review = {
   eventId: string;
