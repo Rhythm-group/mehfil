@@ -5,7 +5,7 @@ The backend is an initial free-event release path. The browser-local demo was re
 ## Setup
 
 1. Create separate staging and production Supabase projects. Enable phone OTP with an SMS provider in Supabase Auth.
-2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, then `supabase/migrations/20261228_fewer_round_trips.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
+2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, `supabase/migrations/20261228_fewer_round_trips.sql`, then `supabase/migrations/20261229_guest_trust.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
 3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static hosting cannot serve these APIs.
 4. Set `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
 5. Check `/api/v1/health`; it returns 503 if the production database cannot be reached. Run the authorization and last-seat concurrency tests against staging before enabling public access.
@@ -43,6 +43,16 @@ Each gathering has a private chat room for the host and confirmed guests (`/api/
 Live updates use Supabase Realtime Broadcast on a private channel per room, `room:<event id>`. Database triggers announce that a message changed (only its id and `updated_at`), that members changed, or that the gathering was cancelled. Clients then fetch the change through the API, skipping changes they already have. A policy on `realtime.messages` lets only the host and confirmed guests subscribe, and clients cannot send on these channels. Because notices carry no text, Realtime's short-term message store never holds chat content. While connected, a client checks the API once a minute as a safety net, and catches up whenever it reconnects or the tab regains focus. If Realtime is unavailable or not enabled, the room falls back to checking every four seconds automatically.
 
 To verify after deploying: apply `20261227_realtime_rooms.sql`, open the same room in two browsers as two members, and confirm the header shows "Live" and messages appear in the other window within a second.
+
+## Host trust on listings
+
+Listings and gathering pages show the host as first name and last initial, whether they verified with DigiLocker, how many past gatherings they hosted, places left, and their average rating. A rating counts towards the public average only once both people have reviewed each other or a week has passed since the gathering, and the average appears only from three ratings, so a host cannot trace a rating to one guest. Without migration 9 the listings still load, without these facts, and the server logs `listing facts unavailable` once.
+
+## Venue pins (Google Maps)
+
+Hosts can pin the venue in the "Schedule and venue" step. The pin is stored in `events.latitude` / `events.longitude` (`venuePoint` in the API) and follows the address rule: only the host, and confirmed guests on the gathering day, receive it. Guests then see a small embedded map and a "Get directions" link.
+
+Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to show maps. In Google Cloud, enable Maps JavaScript API (the host's picker), Geocoding API ("Find the address on the map") and Maps Embed API (the guest map), and restrict the key to the site's addresses and to those three APIs; the key is visible in the browser. The picker's script loads only when a host opens the venue step. Without a key, or if Google rejects it, hosts can still pin their current location and guests still get the directions link.
 
 ## API efficiency
 

@@ -45,6 +45,8 @@ export type LiveContextValue = {
   mine: Request | undefined;
   isHost: boolean;
   hasRoom: boolean;
+  /** The header tab the current screen was opened from. */
+  section: "discover" | "plans" | "host" | "profile";
 
   // Discover filters live here so they survive a visit to an event and back
   search: string;
@@ -53,6 +55,10 @@ export type LiveContextValue = {
   setCategory: (value: string) => void;
   dateFilter: string;
   setDateFilter: (value: string) => void;
+  /** "" means every city. Remembered on this device. */
+  city: string;
+  setCity: (value: string) => void;
+  cities: Array<{ city: string; gatherings: number }>;
 
   // The public feed for the current filters, one page at a time
   feed: Event[];

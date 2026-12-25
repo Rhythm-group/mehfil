@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { openPicker } from "@/components/live/openPicker";
+import { useEffect, useState } from "react";
 import type { Profile } from "@/types/auth";
 import { liveAuth, liveRequest } from "@/lib/api/live";
 import { profileIsComplete } from "@/lib/live-flow";
@@ -19,9 +20,17 @@ export default function ProfileView() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  // Seconds until another code may be requested (Supabase allows one per number per minute).
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
-  const sendOtp = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const sendOtp = async (e?: React.SubmitEvent<HTMLFormElement>) => {
+    e?.preventDefault();
+    if (cooldown > 0) return;
     setBusy(true);
     setNotice("");
     try {
@@ -29,8 +38,14 @@ export default function ProfileView() {
       const { error } = await liveAuth().auth.signInWithOtp({ phone: `+91${phone}` });
       if (error) throw error;
       setOtpSent(true);
+      setCooldown(60);
       setNotice("Check your phone for the sign-in code.");
-    } catch (error) { showError(error); }
+    } catch (error) {
+      // "For security purposes, you can only request this after 42 seconds."
+      const wait = /after (\d+) seconds?/i.exec((error as Error)?.message || "");
+      if (wait) { setCooldown(Number(wait[1])); setOtpSent(true); setNotice(`A code was sent recently. You can ask for another in ${wait[1]} seconds.`); }
+      else showError(error);
+    }
     finally { setBusy(false); }
   };
 
@@ -66,11 +81,21 @@ export default function ProfileView() {
     {returnTo && <p className="live-next-step">Next: {nextLabel}.</p>}
     {!profile ? <>
       <p>Enter your mobile number and we'll text you a code. No password needed.</p>
-      <form onSubmit={sendOtp}>
+      {!otpSent ? <form onSubmit={sendOtp}>
         <label>Mobile number <span className="live-phone-field"><span aria-hidden="true">+91</span><input inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" pattern="[0-9]{10}" onInvalid={(e) => e.currentTarget.setCustomValidity("Enter your 10-digit mobile number.")} onInput={(e) => e.currentTarget.setCustomValidity("")} value={phone} onChange={(e) => setPhone(nationalDigits(e.target.value))} required /></span></label>
-        <button className={otpSent ? "secondary" : "primary"} disabled={busy}>{otpSent ? "Send a new code" : "Send code"}</button>
-      </form>
-      {otpSent && <form onSubmit={verifyOtp}><label>Code from the text message <input inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} required /></label><button className="primary" disabled={busy}>Verify and sign in</button></form>}
+        <button className="primary" disabled={busy}>Send code</button>
+      </form> : <>
+        <p className="live-otp-sent">Code sent to <strong>+91 {phone.slice(0, 5)} {phone.slice(5)}</strong> · <button type="button" className="live-link-button" onClick={() => { setOtpSent(false); setOtp(""); }}>Change number</button></p>
+        <form onSubmit={verifyOtp}>
+          <label>Code from the text message <input inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} required autoFocus /></label>
+          <button className="primary" disabled={busy}>Verify and sign in</button>
+        </form>
+        <p className="live-otp-resend">
+          {cooldown > 0
+            ? <span aria-live="off">Didn&apos;t get it? You can ask for a new code in 0:{String(cooldown).padStart(2, "0")}.</span>
+            : <>Didn&apos;t get it? <button type="button" className="live-link-button" disabled={busy} onClick={() => void sendOtp()}>Resend code</button></>}
+        </p>
+      </>}
     </> : <>
       <p>{profile.phone} · {profile.hostVerified ? "Approved host" : "Guest account"}</p>
       {!profileIsComplete(profile) && <p>Hosts see your name when you ask to join. We use your email for updates about your gatherings, and your date of birth for gatherings with an age limit.</p>}
@@ -83,7 +108,7 @@ export default function ProfileView() {
       }}>
         <label>Name <input name="name" defaultValue={profile.name === "New member" ? "" : profile.name} required maxLength={80} /></label>
         <label>Email <input name="email" type="email" defaultValue={profile.email} required maxLength={160} /></label>
-        <label>Date of birth <input name="dob" type="date" max={today} defaultValue={profile.dob || ""} required /></label>
+        <label>Date of birth <input name="dob" onClick={openPicker} type="date" max={today} defaultValue={profile.dob || ""} required /></label>
         <button className={returnTo && profileIsComplete(profile) ? "secondary" : "primary"} disabled={busy}>Save profile</button>
       </form>
       <button className="secondary" disabled={busy} onClick={() => run(async () => {

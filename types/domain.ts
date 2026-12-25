@@ -9,7 +9,8 @@ export type Event = {
   category: string;
   area: string;
   city?: string;
-  publicPoint?: Point;
+  /** The venue pin. Private like the address: only the host, and confirmed guests on the gathering day, receive it. */
+  venuePoint?: Point;
   photo?: string;
   date: string;
   time: string;
@@ -36,6 +37,22 @@ export type Event = {
   meetingPoint?: string;
   /** Up to three questions guests answer when they ask to join. */
   questions?: string[];
+  /** Public facts about the host, shown on listings. */
+  hostInfo?: HostInfo;
+  /** Places still open for guests (the host takes one place). */
+  spotsLeft?: number;
+};
+
+export type HostInfo = {
+  /** First name and last initial, e.g. "Aman V." */
+  name: string;
+  /** Verified their identity with DigiLocker. */
+  verified: boolean;
+  /** Gatherings they have hosted that are now in the past. */
+  hosted: number;
+  /** Average rating, only once there are enough ratings to keep reviewers anonymous. */
+  rating?: number;
+  ratingCount: number;
 };
 
 export type Request = {

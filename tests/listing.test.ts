@@ -66,3 +66,15 @@ test("cards use the thumbnail saved next to an uploaded cover", async () => {
   assert.equal(thumbnailUrl(cover), "https://x.supabase.co/storage/v1/object/public/event-covers/u1/abc-thumb.jpg");
   assert.equal(thumbnailUrl("https://elsewhere.example/photo.png"), "https://elsewhere.example/photo.png");
 });
+
+test("the venue pin is kept only when its coordinates are real, and is sent with the listing", async () => {
+  const { validPin } = await import("../components/live/listing");
+  assert.deepEqual(validPin({ latitude: 18.50739912, longitude: 73.8076481 }), { latitude: 18.507399, longitude: 73.807648 });
+  assert.equal(validPin({ latitude: 91, longitude: 0 }), null);
+  assert.equal(validPin({ latitude: "x", longitude: 1 }), null);
+  assert.equal(validPin(null), null);
+  assert.equal(listingFromDraft({ title: "T", pin: { latitude: NaN, longitude: 2 } as never }).pin, null);
+  const form = { ...emptyListing, pin: { latitude: 18.5, longitude: 73.8 } };
+  assert.deepEqual(toEventPayload(form, "u1").venuePoint, { latitude: 18.5, longitude: 73.8 });
+  assert.equal(toEventPayload(emptyListing, "u1").venuePoint, undefined);
+});

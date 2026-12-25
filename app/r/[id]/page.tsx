@@ -7,12 +7,18 @@ export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promis
   const base = (process.env.MEHFIL_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")).replace(/\/$/, "");
   const url = `${base}/r/${encodeURIComponent(id)}`;
   try {
-    const result = await adminDb().from("events").select("title,category,area,city,status").eq("id", id).maybeSingle();
+    const result = await adminDb().from("events").select("title,category,area,city,status,photo_url").eq("id", id).maybeSingle();
     const event = dbResult(result);
     if (event?.status === "published") {
       const title = `${event.title} | Mehfil`;
       const description = `${event.category} meetup in ${event.area}${event.city ? `, ${event.city}` : ""}. View the details and request a place on Mehfil.`;
-      return { title, description, alternates: { canonical: url }, openGraph: { title, description, url }, twitter: { card: "summary", title, description } };
+      // The cover photo becomes the preview image in WhatsApp, iMessage and social apps.
+      const images = event.photo_url ? [{ url: event.photo_url, alt: event.title }] : undefined;
+      return {
+        title, description, alternates: { canonical: url },
+        openGraph: { title, description, url, type: "website", siteName: "Mehfil", images },
+        twitter: { card: images ? "summary_large_image" : "summary", title, description, images: images?.map((i) => i.url) },
+      };
     }
   } catch { /* Keep a generic preview if the database is temporarily unavailable. */ }
   return { title: "Meetup invitation | Mehfil", description: "Discover a meetup on Mehfil.", alternates: { canonical: url } };

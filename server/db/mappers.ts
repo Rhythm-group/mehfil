@@ -24,7 +24,7 @@ export function dbEventToDomain(row: DbEvent): Event {
     category: row.category,
     area: row.area,
     city: row.city,
-    publicPoint:
+    venuePoint:
       row.latitude && row.longitude
         ? { latitude: row.latitude, longitude: row.longitude }
         : undefined,
@@ -64,8 +64,8 @@ export function domainEventToDbInsert(event: Event): InsertTables<"events"> {
     category: event.category,
     area: event.area,
     city: event.city || "Pune",
-    latitude: event.publicPoint?.latitude ?? null,
-    longitude: event.publicPoint?.longitude ?? null,
+    latitude: event.venuePoint?.latitude ?? null,
+    longitude: event.venuePoint?.longitude ?? null,
     photo_url: event.photo ?? null,
     date: event.date,
     time: event.time,

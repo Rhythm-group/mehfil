@@ -8,6 +8,7 @@ const event = {
   capacity: 6, host: "host-1", description: "Meet neighbours over a few games.",
   rules: "Be kind.", address: "Exact address is shared on the gathering day",
   color: "orange", symbol: "dice", joinMode: "approval", status: "published",
+  hostInfo: { name: "Mira K.", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
 };
 
 type MockOptions = { feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
@@ -42,13 +43,21 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       return reply(q.startsWith("pun") ? [{ name: "Pune", state: "Maharashtra", value: "Pune" }] : []);
     }
     if (pathname === "/api/v1/state") return reply({ events, requests, messages, reviews: [], reports: [] });
+    if (pathname === "/api/v1/events/cities") {
+      if (route.request().headers().authorization) throw new Error("The city list was requested with a sign-in token");
+      const counts = new Map<string, number>();
+      for (const item of events) if (item.city) counts.set(item.city, (counts.get(item.city) || 0) + 1);
+      return reply([...counts].map(([city, gatherings]) => ({ city, gatherings })).sort((a, b) => b.gatherings - a.gatherings));
+    }
     if (pathname === "/api/v1/events" && method === "GET") {
       // The public feed: filtered on the server and paged by cursor. It must never carry the sign-in token.
       if (route.request().headers().authorization) throw new Error("The public feed was requested with a sign-in token");
       const params = new URL(route.request().url()).searchParams;
       const q = (params.get("q") || "").toLowerCase();
       const category = params.get("category");
+      const city = params.get("city");
       const matches = events.filter((item) => item.status !== "cancelled" &&
+        (!city || item.city === city) &&
         (!category || item.category === category || (category === "Games" && ["Board games", "Chess"].includes(item.category))) &&
         (!q || `${item.title} ${item.description} ${item.area} ${item.city}`.toLowerCase().includes(q)));
       const size = options.feedPageSize || 24;
@@ -195,6 +204,8 @@ test("live guest returns from profile setup to the gathering and receives a conf
   await expect(page.getByRole("heading", { name: event.title })).toBeVisible();
   await page.getByRole("button", { name: "Request a place" }).click();
   await expect(page.getByText("Your status: Confirmed.")).toBeVisible();
+  const calendar = new URL(await page.getByRole("link", { name: /Google Calendar/ }).getAttribute("href") || "");
+  expect(calendar.searchParams.get("dates")).toBe("20990101T123000Z/20990101T143000Z"); // 18:00–20:00 IST
   await page.getByText("Report a safety concern").click();
   await page.getByLabel("What happened?").fill("The venue information needs review.");
   await page.getByRole("button", { name: "Submit report" }).click();
@@ -266,6 +277,12 @@ test("a verified host publishes through the sectioned form, with inline checks a
   await page.getByLabel("City").fill("Atlantis");
   await page.getByLabel("Neighbourhood").fill("Kothrud");
   await page.getByLabel("Exact address").fill("Community hall, Kothrud");
+  // Pin the venue from the device's location (no Maps key in tests, so no map is drawn).
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ latitude: 18.507399, longitude: 73.807648 });
+  await page.getByRole("button", { name: "Use my current location" }).click();
+  await expect(page.getByText(/Pin set/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /check it in Google Maps/ })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=18.507399,73.807648");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Choose a city from the suggestions")).toBeVisible();
   await page.getByLabel("City").fill("pune");
@@ -292,7 +309,7 @@ test("a verified host publishes through the sectioned form, with inline checks a
   await page.getByRole("button", { name: "Publish gathering" }).click();
 
   await expect(page.getByRole("heading", { name: "Neighbourhood chess evening" })).toBeVisible();
-  expect(sent.created).toMatchObject({ priceInr: 200, questions: ["Have you played chess before?"], city: "Pune" });
+  expect(sent.created).toMatchObject({ venuePoint: { latitude: 18.507399, longitude: 73.807648 }, priceInr: 200, questions: ["Have you played chess before?"], city: "Pune" });
   await page.getByRole("button", { name: "Manage guest list" }).click();
   await expect(page.getByRole("tab", { name: /Current/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("0 of 7 confirmed")).toBeVisible();
@@ -342,12 +359,26 @@ test("hosts get visible feedback when copying the invite link and land on the ga
   await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible(); // Confirmation is on the button itself.
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/r\/mine-1\?join=1$/);
 
-  await page.getByRole("button", { name: "Manage guest list" }).click();
+  // Opened from a link or Discover, the host sees the guest view: Discover stays selected and
+  // the host tools are reduced to one note.
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Host" })).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("Your meetup is live.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Manage guest list" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Manage it in Host studio →" }).click();
   await expect(page).toHaveURL(/\/host\?event=mine-1$/);
   const card = page.locator("#host-event-mine-1");
   await expect(card).toHaveAttribute("data-focused", "true");
   await expect(card.getByText("No requests yet. Share your invite link to get your first guests.")).toBeVisible();
   await expect(card.getByRole("heading", { name: "Sunday sketching" })).toBeFocused();
+
+  // Opened from Host studio, the same page keeps Host selected and shows the host tools.
+  await card.getByRole("button", { name: "View listing" }).click();
+  await expect(nav.getByRole("link", { name: "Host" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "← Host studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Manage guest list" }).click();
+  await expect(page).toHaveURL(/\/host\?event=mine-1$/);
 });
 
 test("if the browser blocks the clipboard, the invite link is shown ready to copy", async ({ page }) => {
@@ -426,7 +457,7 @@ test("guests can delete only their own messages, and a failed send can be retrie
 test("sign-out clears a previously revealed address even when refreshing fails", async ({ page }) => {
   await mockLiveBackend(page, true);
   let signedOut = false;
-  const privateEvent = { ...event, address: "Private home address, Kothrud" };
+  const privateEvent = { ...event, address: "Private home address, Kothrud", venuePoint: { latitude: 18.5074, longitude: 73.8076 } };
   await page.route("**/api/v1/state", (route) => signedOut
     ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) })
     : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { events: [privateEvent], requests: [], messages: [], reviews: [], reports: [] } }) }));
@@ -439,10 +470,12 @@ test("sign-out clears a previously revealed address even when refreshing fails",
   });
   await page.goto(`/#view=event&event=${event.id}`);
   await expect(page.getByText("Private home address, Kothrud")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Get directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=18.5074,73.8076");
   await page.getByRole("link", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.evaluate((id) => { window.location.hash = `view=event&event=${id}`; }, event.id);
   await expect(page.getByText("Private home address, Kothrud")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Get directions/ })).toHaveCount(0);
 });
 
 test("the feed is searched on the server and loads more on request", async ({ page }) => {
@@ -461,5 +494,51 @@ test("the feed is searched on the server and loads more on request", async ({ pa
   expect(feedRequests.some((url) => new URL(url).searchParams.get("q") === "poetry")).toBe(true);
   // Typing is debounced: one search request, not one per letter.
   expect(feedRequests.filter((url) => new URL(url).searchParams.has("q")).length).toBe(1);
+  await expectAccessible(page);
+});
+
+test("guests see who is hosting and how many places are left, and can choose a city", async ({ page }) => {
+  const delhi = { ...event, id: "delhi-1", title: "Delhi poetry circle", city: "Delhi", category: "Creative", spotsLeft: 0,
+    hostInfo: { name: "Kabir S.", verified: false, hosted: 0, ratingCount: 0 } };
+  await mockLiveBackend(page, false, false, { extraEvents: [delhi] });
+  await page.goto("/events");
+  const card = page.getByRole("link", { name: /A small board game evening/ });
+  await expect(card).toContainText("Hosted by Mira K.");
+  await expect(card).toContainText("2 places left");
+  await expect(page.getByRole("link", { name: /Delhi poetry circle/ })).toContainText("Full · join the waitlist");
+
+  await page.getByLabel("City").selectOption("Delhi");
+  await expect(page.getByText("1 upcoming gathering")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  // The choice is remembered on this device.
+  await page.reload();
+  await expect(page.getByLabel("City")).toHaveValue("Delhi");
+  await expect(page.getByRole("link", { name: /Delhi poetry circle/ })).toBeVisible();
+  await page.getByLabel("City").selectOption("");
+
+  await page.getByRole("link", { name: /A small board game evening/ }).click();
+  await expect(page.getByText("Hosted by")).toContainText("Mira K.");
+  await expect(page.getByText("ID verified with DigiLocker")).toBeVisible();
+  await expect(page.getByText("Hosted 4 gatherings · ★ 4.8 (12)")).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("signing in shows where the code went, waits before resending, and allows changing the number", async ({ page }) => {
+  await mockLiveBackend(page, false);
+  let codesSent = 0;
+  await page.route("https://mock.supabase.co/auth/v1/otp**", (route) => { codesSent++; return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
+  await page.clock.install();
+  await page.goto("/signin");
+  await page.getByLabel("Mobile number").fill("9876543210");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByText("Code sent to +91 98765 43210")).toBeVisible();
+  await expect(page.getByLabel("Code from the text message")).toBeFocused();
+  await expect(page.getByText(/ask for a new code in 0:60/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resend code" })).toHaveCount(0);
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: "Resend code" }).click();
+  await expect.poll(() => codesSent).toBe(2);
+  await page.getByRole("button", { name: "Change number" }).click();
+  await expect(page.getByLabel("Mobile number")).toHaveValue("9876543210");
   await expectAccessible(page);
 });

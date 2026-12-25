@@ -30,13 +30,13 @@ export function validateEvent(e: Event, options: ValidationOptions = {}) {
   if (e.adultsOnly !== undefined && typeof e.adultsOnly !== "boolean")
     throw Error("Invalid age restriction.");
   if (
-    e.publicPoint &&
-    (!Number.isFinite(e.publicPoint.latitude) ||
-      !Number.isFinite(e.publicPoint.longitude) ||
-      Math.abs(e.publicPoint.latitude) > 90 ||
-      Math.abs(e.publicPoint.longitude) > 180)
+    e.venuePoint &&
+    (!Number.isFinite(e.venuePoint.latitude) ||
+      !Number.isFinite(e.venuePoint.longitude) ||
+      Math.abs(e.venuePoint.latitude) > 90 ||
+      Math.abs(e.venuePoint.longitude) > 180)
   )
-    throw Error("Invalid public area coordinates.");
+    throw Error("Choose a valid map pin.");
   if (e.joinMode !== undefined && !["open", "approval"].includes(e.joinMode))
     throw Error("Invalid joining mode.");
   if (

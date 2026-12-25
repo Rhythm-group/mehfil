@@ -7,7 +7,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
-    "test": "node --import tsx --test tests/event-validation.test.ts tests/listing.test.ts tests/hosting.test.ts tests/api.test.ts tests/supabase.test.ts tests/production.test.ts",
+    "test": "node --import tsx --test tests/event-validation.test.ts tests/listing.test.ts tests/hosting.test.ts tests/api.test.ts tests/supabase.test.ts tests/production.test.ts tests/guest-trust.test.ts",
     "test:e2e": "playwright test"
   },
   "keywords": [],

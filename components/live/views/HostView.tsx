@@ -228,7 +228,7 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
         {waitlisted.length > 0 && <><h4>Waitlist</h4>{waitlisted.map((r) => <RequestRow key={r.id} request={r} item={item} started={started} />)}</>}
         {!pending.length && !confirmed.length && !waitlisted.length && <div className="live-host-empty-guests">
           <p>No requests yet. Share your invite link to get your first guests.</p>
-          <CopyInviteButton eventId={item.id} />
+          <CopyInviteButton eventId={item.id} title={item.title} />
         </div>}
       </details>
     </div>

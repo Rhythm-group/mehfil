@@ -37,10 +37,23 @@ function indiaNow() {
   return { today: `${part("year")}-${part("month")}-${part("day")}`, nowTime: time };
 }
 
-const DEFAULT_FEED_KEY = feedKey("All gatherings", "any", "");
+export type Section = "discover" | "plans" | "host" | "profile";
 
-function feedKey(category: string, when: string, q: string) {
+/** The header tab a screen belongs to. An event page belongs to whichever tab you opened it from. */
+function sectionOf(view: View): Section | null {
+  if (view === "discover") return "discover";
+  if (["plans", "room", "pass", "reviews"].includes(view)) return "plans";
+  if (["host", "create", "checkin"].includes(view)) return "host";
+  if (view === "profile") return "profile";
+  return null;
+}
+
+const DEFAULT_FEED_KEY = feedKey("All gatherings", "any", "", "");
+const CITY_KEY = "mehfil-city";
+
+function feedKey(category: string, when: string, q: string, city: string) {
   const params = new URLSearchParams();
+  if (city) params.set("city", city);
   if (category !== "All gatherings") params.set("category", category);
   if (when !== "any") params.set("when", when);
   if (q.trim()) params.set("q", q.trim().toLowerCase());
@@ -51,6 +64,10 @@ type Props = { initialView?: View; initialId?: string; initialFeed?: FeedPage | 
 
 export default function LiveApp({ initialView = "discover", initialId = "", initialFeed = null }: Props) {
   const [route, setRoute] = useState<Route>({ view: initialView, id: initialId });
+  const [section, setSection] = useState<Section>(sectionOf(initialView) ?? "discover");
+  // Follow the screen's tab; an event page keeps the tab it was opened from (Discover for a shared link).
+  const routeSection = sectionOf(route.view);
+  if (routeSection && routeSection !== section) setSection(routeSection);
   const [returnTo, setReturnTo] = useState<Route | null>(null);
   const [inviteJoin, setInviteJoin] = useState(false);
   const [state, setState] = useState<State>(emptyState);
@@ -63,6 +80,12 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All gatherings");
   const [dateFilter, setDateFilter] = useState("any");
+  const [city, setCityState] = useState("");
+  const [cities, setCities] = useState<Array<{ city: string; gatherings: number }>>([]);
+  const setCity = useCallback((value: string) => {
+    setCityState(value);
+    try { if (value) window.localStorage.setItem(CITY_KEY, value); else window.localStorage.removeItem(CITY_KEY); } catch { /* Not remembered. */ }
+  }, []);
   const [feed, setFeed] = useState<Event[]>(initialFeed?.items || []);
   const [feedCursor, setFeedCursor] = useState<string | null>(initialFeed?.nextCursor ?? null);
   const [feedStatus, setFeedStatus] = useState<LiveContextValue["feedStatus"]>("ready");
@@ -163,7 +186,18 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       .catch(() => { if (!controller.signal.aborted) setFeedStatus("error"); });
   }, []);
 
-  const currentFeedKey = feedKey(category, dateFilter, debouncedSearch);
+  // A city chosen on an earlier visit is remembered on this device.
+  useEffect(() => {
+    try { const saved = window.localStorage.getItem(CITY_KEY); if (saved) setCityState(saved); } catch { /* Storage blocked. */ }
+  }, []);
+  const citiesLoaded = useRef(false);
+  useEffect(() => {
+    if (route.view !== "discover" || citiesLoaded.current) return;
+    citiesLoaded.current = true;
+    livePublic<Array<{ city: string; gatherings: number }>>("/events/cities").then(setCities).catch(() => { citiesLoaded.current = false; });
+  }, [route.view]);
+
+  const currentFeedKey = feedKey(category, dateFilter, debouncedSearch, city);
   useEffect(() => {
     if (route.view !== "discover" || loadedFeedKey.current === currentFeedKey) return;
     fetchFeed(currentFeedKey, null);
@@ -254,8 +288,8 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     state, setState, profile, userId, reload, clearPrivateData,
     busy, setBusy, run, setNotice, showError,
     today, nowTime,
-    event, eventLoading, mine, isHost, hasRoom,
-    search, setSearch, category, setCategory, dateFilter, setDateFilter,
+    event, eventLoading, mine, isHost, hasRoom, section,
+    search, setSearch, category, setCategory, dateFilter, setDateFilter, city, setCity, cities,
     feed, feedHasMore: Boolean(feedCursor), feedStatus,
     loadMoreFeed: () => { if (feedCursor && feedStatus === "ready") fetchFeed(currentFeedKey, feedCursor); },
     retryFeed: () => fetchFeed(currentFeedKey, null),
@@ -270,10 +304,10 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
         <header className="live-header">
           <a className="wordmark" {...linkTo("discover")}>mehfil<span className="flower-glyph">✳</span></a>
           <nav aria-label="Main navigation">
-            <a aria-current={route.view === "discover" || (route.view === "event" && !isHost) ? "page" : undefined} {...linkTo("discover")}>Discover</a>
-            <a aria-current={["plans", "room", "pass", "reviews"].includes(route.view) ? "page" : undefined} {...linkTo("plans")}>My gatherings</a>
-            <a aria-current={["host", "create", "checkin"].includes(route.view) || (route.view === "event" && isHost) ? "page" : undefined} {...linkTo("host")}>Host</a>
-            <a aria-current={route.view === "profile" ? "page" : undefined} {...linkTo("profile")}>{accountLabel}</a>
+            <a aria-current={section === "discover" ? "page" : undefined} {...linkTo("discover")}>Discover</a>
+            <a aria-current={section === "plans" ? "page" : undefined} {...linkTo("plans")}>My gatherings</a>
+            <a aria-current={section === "host" ? "page" : undefined} {...linkTo("host")}>Host</a>
+            <a aria-current={section === "profile" ? "page" : undefined} {...linkTo("profile")}>{accountLabel}</a>
           </nav>
           <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}><ThemeIcon theme={theme} /></button>
         </header>

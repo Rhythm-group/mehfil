@@ -1,5 +1,7 @@
 "use client";
 
+import { openPicker } from "@/components/live/openPicker";
+import LocationPicker from "@/components/live/LocationPicker";
 import { useEffect, useRef, useState } from "react";
 import type { Event } from "@/types/domain";
 import { dateLabel, timeLabel } from "@/lib/formatters";
@@ -257,9 +259,9 @@ export default function CreateView() {
 
         {section.key === "schedule" && <>
           <div className="live-field-row">
-            <Field id="listing-date" label="Date" error={errors.date}><input {...describe("listing-date", false, errors.date)} type="date" min={today} value={form.date} onChange={(e) => set("date", e.target.value)} /></Field>
-            <Field id="listing-time" label="Start time" error={errors.time}><input {...describe("listing-time", false, errors.time)} type="time" value={form.time} onChange={(e) => set("time", e.target.value)} /></Field>
-            <Field id="listing-end" label="End time" error={errors.end}><input {...describe("listing-end", false, errors.end)} type="time" value={form.end} onChange={(e) => set("end", e.target.value)} /></Field>
+            <Field id="listing-date" label="Date" error={errors.date}><input {...describe("listing-date", false, errors.date)} onClick={openPicker} type="date" min={today} value={form.date} onChange={(e) => set("date", e.target.value)} /></Field>
+            <Field id="listing-time" label="Start time" error={errors.time}><input {...describe("listing-time", false, errors.time)} onClick={openPicker} type="time" value={form.time} onChange={(e) => set("time", e.target.value)} /></Field>
+            <Field id="listing-end" label="End time" error={errors.end}><input {...describe("listing-end", false, errors.end)} onClick={openPicker} type="time" value={form.end} onChange={(e) => set("end", e.target.value)} /></Field>
           </div>
           <p className="live-hint">Times are in IST.</p>
           <div className="live-field-row live-field-row--2">
@@ -275,6 +277,8 @@ export default function CreateView() {
           <Field id="listing-address" label="Exact address" hint="Private. Shown only to confirmed guests, on the day of the gathering." error={errors.address}>
             <textarea {...describe("listing-address", true, errors.address)} value={form.address} maxLength={200} rows={3} onChange={(e) => set("address", e.target.value)} />
           </Field>
+          <LocationPicker value={form.pin} onChange={(pin) => set("pin", pin)}
+            address={[form.address, form.area, form.city].filter((part) => part.trim()).join(", ")} city={form.city} />
         </>}
 
         {section.key === "eligibility" && <>
@@ -344,6 +348,7 @@ export default function CreateView() {
             ["Where", [form.area, form.city].filter(Boolean).join(", ")],
             ["Meeting point", form.meetingPoint || "Not set"],
             ["Exact address (private)", form.address],
+            ["Map pin (private)", form.pin ? "Set" : "Not set"],
           ]} />
           <ReviewBlock title="Who can join" onEdit={() => goTo(2)} rows={[
             ["Age", form.minAge === "0" ? "Everyone" : `${form.minAge} and over`],

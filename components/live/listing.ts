@@ -1,4 +1,5 @@
 import type { Event } from "@/types/domain";
+import type { Point } from "@/types/location";
 
 /** Everything the host fills in on the create form. Also the shape saved as a draft. */
 export type ListingForm = {
@@ -13,6 +14,8 @@ export type ListingForm = {
   area: string;
   meetingPoint: string;
   address: string;
+  /** Optional map pin for the venue. Private like the address. */
+  pin: Point | null;
   minAge: "0" | "18" | "21";
   studentsOnly: boolean;
   womenOnly: boolean;
@@ -37,14 +40,22 @@ export type FieldErrors = Partial<Record<keyof ListingForm | `question${number}`
 
 export const emptyListing: ListingForm = {
   title: "", category: "Games", description: "", photo: "",
-  date: "", time: "", end: "", city: "", area: "", meetingPoint: "", address: "",
+  date: "", time: "", end: "", city: "", area: "", meetingPoint: "", address: "", pin: null,
   minAge: "0", studentsOnly: false, womenOnly: false, questions: [],
   capacity: "8", joinMode: "approval", pricing: "free", price: "", includes: "", rules: "",
 };
 
 /** Restores a saved draft, tolerating older or partial drafts. */
 export function listingFromDraft(data: Partial<ListingForm>): ListingForm {
-  return { ...emptyListing, ...data, questions: Array.isArray(data.questions) ? data.questions.slice(0, 3) : [] };
+  return { ...emptyListing, ...data, questions: Array.isArray(data.questions) ? data.questions.slice(0, 3) : [], pin: validPin(data.pin) };
+}
+
+/** A pin with real coordinates, or null. */
+export function validPin(pin: unknown): Point | null {
+  const p = pin as Point | null | undefined;
+  return p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180
+    ? { latitude: Number(p.latitude.toFixed(6)), longitude: Number(p.longitude.toFixed(6)) }
+    : null;
 }
 
 /** "Host again": copy a past gathering's details, leaving the date and time empty. */
@@ -54,6 +65,7 @@ export function listingFromEvent(event: Event): ListingForm {
     title: event.title, category: event.category, description: event.description, photo: event.photo || "",
     city: event.city || "", area: event.area, meetingPoint: event.meetingPoint || "",
     address: event.address.startsWith("Exact address is shared") ? "" : event.address,
+    pin: validPin(event.venuePoint),
     minAge: String(event.conditions?.minAge || 0) as ListingForm["minAge"],
     studentsOnly: Boolean(event.conditions?.studentsOnly), womenOnly: Boolean(event.conditions?.womenOnly),
     questions: event.questions || [], capacity: String(event.capacity), joinMode: event.joinMode || "approval",
@@ -108,6 +120,7 @@ export function toEventPayload(form: ListingForm, userId: string) {
     photo: form.photo || undefined,
     date: form.date, time: form.time, end: form.end,
     city: form.city.trim(), area: form.area.trim(), meetingPoint: form.meetingPoint.trim() || undefined, address: form.address.trim(),
+    venuePoint: validPin(form.pin) || undefined,
     conditions: { minAge: Number(form.minAge), studentsOnly: form.studentsOnly, womenOnly: form.womenOnly },
     questions: form.questions.map((q) => q.trim()).filter(Boolean),
     capacity: Number(form.capacity), joinMode: form.joinMode,

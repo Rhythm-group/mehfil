@@ -1,6 +1,6 @@
 import { dbEventToDomain } from "@/server/db/mappers";
 import { categoryMembers } from "@/lib/live-categories";
-import type { Event, FeedPage } from "@/types/domain";
+import type { Event, FeedPage, HostInfo } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult } from "./config";
 
 export const FEED_PAGE = 24;
@@ -24,7 +24,7 @@ export function indiaTime() {
 
 /** A public listing: the venue is never included. */
 export function publicEvent(row: any): Event {
-  return { ...dbEventToDomain(row), address: HIDDEN_ADDRESS, publicPoint: undefined };
+  return { ...dbEventToDomain(row), address: HIDDEN_ADDRESS, venuePoint: undefined };
 }
 
 /** Letters, digits, spaces, apostrophes and hyphens only, so the text is safe inside a PostgREST filter. */
@@ -73,7 +73,44 @@ export async function publicFeed(query: FeedQuery = {}): Promise<FeedPage> {
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   return {
-    items: page.map(publicEvent),
+    items: await withListingFacts(page.map(publicEvent)),
     nextCursor: rows.length > limit && last ? `${last.date}|${String(last.time).slice(0, 5)}|${last.id}` : null,
   };
+}
+
+/** "Aman Vaibhav" → "Aman V." Listings show hosts by first name and last initial. */
+export function publicName(full: string | null | undefined) {
+  const parts = (full || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length || full === "New member") return "Mehfil host";
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
+}
+
+let factsWarned = false;
+
+/**
+ * Adds the host's public facts and the places left to listings, in one database call.
+ * Listings still load without them if the call fails (for example before migration 9 is applied).
+ */
+export async function withListingFacts(events: Event[]): Promise<Event[]> {
+  if (!events.length) return events;
+  const { data, error } = await adminDb().rpc("mehfil_listing_facts", { p_event_ids: events.map((e) => e.id) });
+  if (error) {
+    if (!factsWarned) { factsWarned = true; console.error(`[production-db] listing facts unavailable: ${error.message}`); }
+    return events;
+  }
+  const facts = new Map((data as any[] || []).map((row) => [row.event_id, row]));
+  return events.map((event) => {
+    const row = facts.get(event.id);
+    if (!row) return event;
+    const hostInfo: HostInfo = {
+      name: publicName(row.host_name), verified: Boolean(row.host_verified), hosted: row.hosted ?? 0,
+      rating: row.rating == null ? undefined : Number(row.rating), ratingCount: row.rating_count ?? 0,
+    };
+    return { ...event, hostInfo, spotsLeft: Math.max(0, event.capacity - 1 - (row.taken ?? 0)) };
+  });
+}
+
+/** Cities with upcoming gatherings, busiest first. */
+export async function feedCities(): Promise<Array<{ city: string; gatherings: number }>> {
+  return dbResult(await adminDb().rpc("mehfil_feed_cities")) || [];
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import AddToCalendar from "@/components/live/AddToCalendar";
+import VenueMap from "@/components/live/VenueMap";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Message, RoomMember } from "@/types/domain";
 import { dateLabel, timeLabel } from "@/lib/formatters";
@@ -364,6 +366,8 @@ export default function RoomView() {
             {event.meetingPoint && <div><dt>Meeting point</dt><dd>{event.meetingPoint}</dd></div>}
             <div><dt>Address</dt><dd>{event.address}</dd></div>
           </dl>
+          {event.venuePoint && <VenueMap point={event.venuePoint} title={event.title} />}
+          {event.date >= today && <AddToCalendar event={event} />}
           <div className="live-room-actions">
             {mine?.status === "approved" && <button className="secondary" onClick={() => go("pass")}>Entry pass</button>}
             {isHost && event.date === today && <button className="secondary" onClick={() => go("checkin")}>Door check-in</button>}

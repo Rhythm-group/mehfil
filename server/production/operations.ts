@@ -7,7 +7,7 @@ import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
 import { fail, ok, okPublic } from "./http";
 import { coverPhotoPrefix } from "./hosting";
-import { HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed } from "./feed";
+import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
 
 function ageOn(dateOfBirth: string, onDate: string) {
   return Number(onDate.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
@@ -20,7 +20,7 @@ function visibleEvent(row: any, userId?: string, approved = false): Event {
   return {
     ...event,
     address: showVenue ? event.address : HIDDEN_ADDRESS,
-    publicPoint: showVenue ? event.publicPoint : undefined,
+    venuePoint: showVenue ? event.venuePoint : undefined,
   };
 }
 
@@ -78,6 +78,11 @@ export async function state(req: NextRequest) {
   } catch (error) { return fail(error); }
 }
 
+/** GET /events/cities — cities with upcoming gatherings, for the Discover city picker. */
+export async function listCities() {
+  try { return okPublic(await feedCities()); } catch (error) { return fail(error); }
+}
+
 /** GET /events?category=&when=today|week&q=&city=&cursor=&limit= — one page of the public feed. */
 export async function listEvents(req: NextRequest) {
   try {
@@ -102,7 +107,8 @@ export async function eventDetail(req: NextRequest, id: string) {
         .eq("event_id", id).eq("user_id", user.id).maybeSingle();
       approved = dbResult(reqResult)?.status === "approved";
     }
-    return ok(visibleEvent(row, user?.id, approved));
+    const [withFacts] = await withListingFacts([visibleEvent(row, user?.id, approved)]);
+    return ok(withFacts);
   } catch (error) { return fail(error); }
 }
 
@@ -120,6 +126,10 @@ export async function createEvent(req: NextRequest) {
       meetingPoint: typeof body.meetingPoint === "string" && body.meetingPoint.trim() ? body.meetingPoint.trim() : undefined,
       photo: typeof body.photo === "string" && body.photo ? body.photo : undefined,
       priceInr: Number(body.priceInr) > 0 ? Number(body.priceInr) : 0,
+      // Only a well-formed pin is stored; anything else is dropped rather than saved.
+      venuePoint: body.venuePoint && typeof body.venuePoint === "object"
+        ? { latitude: Number(body.venuePoint.latitude), longitude: Number(body.venuePoint.longitude) }
+        : undefined,
     };
     try { validateEvent(event, { photoPrefix: coverPhotoPrefix() }); } catch (error) { throw new ApiFailure((error as Error).message, 400); }
     if (!event.city || !findCity(event.city)) throw new ApiFailure("Choose a supported city", 400);
