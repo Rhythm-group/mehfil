@@ -1296,3 +1296,10 @@ nextjs-portal {
 .live-shell { --success:#15803d; }
 .live-shell[data-theme="dark"] { --success:#4ade80; }
 .live-connection[data-live]::before { background:var(--success); box-shadow:0 0 0 3px color-mix(in oklch, var(--success) 22%, transparent); }
+
+/* Paged feed: refreshing results stay visible but dimmed; more loads below the grid. */
+.live-shell .live-grid[data-stale] { opacity:.55; transition:opacity 120ms ease; }
+.live-shell .live-feed-more { display:flex; justify-content:center; margin:2rem 0 .5rem; }
+.live-shell .live-feed-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; margin:1rem 0; padding:.85rem 1rem; border:1px solid var(--danger); border-radius:var(--radius-card); background:var(--surface-raised); }
+.live-shell .live-feed-error p { margin:0; color:var(--text-primary); }
+@media (prefers-reduced-motion: reduce) { .live-shell .live-grid[data-stale] { transition:none; } }

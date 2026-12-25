@@ -24,10 +24,26 @@ const hues: Record<string, number> = {
   Books: 35, Film: 350, Wellness: 160, Social: 250, Learning: 190, Volunteering: 0, Other: 60,
 };
 
-export default function LiveArt({ event }: { event: Event }) {
+/** The 800 px card version saved next to an uploaded cover (cover.jpg → cover-thumb.jpg). */
+export function thumbnailUrl(photo: string) {
+  return /\/event-covers\/.+\.(jpe?g|png|webp)$/i.test(photo) ? photo.replace(/\.(jpe?g|png|webp)$/i, "-thumb.jpg") : photo;
+}
+
+/** Covers uploaded before thumbnails existed have none: fall back to the full photo. */
+function fallBackToFull(img: HTMLImageElement | null, full: string) {
+  if (!img) return;
+  const swap = () => { if (img.src !== full) img.src = full; };
+  img.addEventListener("error", swap, { once: true });
+  // The error may have fired before the page became interactive.
+  if (img.complete && img.naturalWidth === 0) swap();
+}
+
+export default function LiveArt({ event, thumbnail = false }: { event: Event; thumbnail?: boolean }) {
   const category = browseCategory(event.category);
   if (event.photo) {
-    return <div className="live-art"><img src={event.photo} alt={`Photo for ${event.title}`} loading="lazy" decoding="async" /></div>;
+    const src = thumbnail ? thumbnailUrl(event.photo) : event.photo;
+    return <div className="live-art"><img src={src} alt={`Photo for ${event.title}`} loading="lazy" decoding="async"
+      ref={src === event.photo ? undefined : (img) => fallBackToFull(img, event.photo!)} /></div>;
   }
   return (
     <div className="live-art live-art--icon" role="img" aria-label={`${category} gathering`}

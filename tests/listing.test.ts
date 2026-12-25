@@ -43,3 +43,26 @@ test("drafts restore safely and 'host again' copies a past event without its dat
   assert.equal(copy.address, "");
   assert.equal(copy.pricing, "venue");
 });
+
+test("feed search text is reduced to characters that are safe inside a PostgREST filter", async () => {
+  const { searchTerm } = await import("../server/production/feed");
+  assert.equal(searchTerm('board),title.eq."x"(games'), "board title eq x games");
+  assert.equal(searchTerm("  Café   chess*%_ "), "Café chess");
+  assert.equal(searchTerm("Aanya's poetry-night"), "Aanya's poetry-night");
+  assert.equal(searchTerm("x".repeat(100)).length, 60);
+});
+
+test("browse categories include the legacy categories they replaced", async () => {
+  const { categoryMembers } = await import("../lib/live-categories");
+  assert.deepEqual(categoryMembers("Games"), ["Games", "Board games", "Chess"]);
+  assert.deepEqual(categoryMembers("Tech"), ["Tech", "Study & coding"]);
+  assert.deepEqual(categoryMembers("Music"), ["Music"]);
+  assert.equal(categoryMembers("Nope"), null);
+});
+
+test("cards use the thumbnail saved next to an uploaded cover", async () => {
+  const { thumbnailUrl } = await import("../components/live/LiveArt");
+  const cover = "https://x.supabase.co/storage/v1/object/public/event-covers/u1/abc.jpg";
+  assert.equal(thumbnailUrl(cover), "https://x.supabase.co/storage/v1/object/public/event-covers/u1/abc-thumb.jpg");
+  assert.equal(thumbnailUrl("https://elsewhere.example/photo.png"), "https://elsewhere.example/photo.png");
+});

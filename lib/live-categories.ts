@@ -10,3 +10,9 @@ export function browseCategory(category: string) {
   if (category === "Study & coding") return "Tech";
   return category;
 }
+
+/** The stored categories a browse category covers, or null for an unknown one. */
+export function categoryMembers(category: string): string[] | null {
+  if (!(LIVE_CATEGORIES as readonly string[]).includes(category)) return null;
+  return [category, ...LEGACY_CATEGORIES.filter((legacy) => browseCategory(legacy) === category)];
+}

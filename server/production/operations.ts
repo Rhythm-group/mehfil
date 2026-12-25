@@ -7,22 +7,7 @@ import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
 import { fail, ok, okPublic } from "./http";
 import { coverPhotoPrefix } from "./hosting";
-
-const hiddenAddress = "Exact address is shared with approved guests on the gathering day";
-
-function indiaDate() {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const part = (type: string) => parts.find((p) => p.type === type)!.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-function indiaTime() {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date());
-}
+import { HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed } from "./feed";
 
 function ageOn(dateOfBirth: string, onDate: string) {
   return Number(onDate.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
@@ -34,7 +19,7 @@ function visibleEvent(row: any, userId?: string, approved = false): Event {
   const showVenue = Boolean(userId && (row.host_id === userId || (approved && row.date === indiaDate())));
   return {
     ...event,
-    address: showVenue ? event.address : hiddenAddress,
+    address: showVenue ? event.address : HIDDEN_ADDRESS,
     publicPoint: showVenue ? event.publicPoint : undefined,
   };
 }
@@ -58,82 +43,49 @@ async function rpc(name: string, args: Record<string, unknown>) {
   return dbResult(result) as any;
 }
 
+/**
+ * GET /state — the signed-in user's own data only: gatherings they host (with requests and guest
+ * names) and gatherings they asked to join. The public feed is GET /events, which a CDN can share.
+ * Two queries, run in parallel, with related rows joined in.
+ */
 export async function state(req: NextRequest) {
   try {
-    const db = adminDb();
     const user = await optionalUser(req);
-    if (user) await ensureProfile(user);
-    const { data: eventRows, error: eventError } = await db.from("events")
-      .select("*").eq("status", "published").gte("date", indiaDate())
-      .order("date", { ascending: true }).limit(100);
-    const publicRows: any[] = dbResult({ data: eventRows || [], error: eventError });
-    let requestRows: any[] = [];
-    let rows: any[] = publicRows;
-    if (user) {
-      const own = await db.from("requests").select("*").eq("user_id", user.id).limit(500);
-      const ownRows: any[] = dbResult({ data: own.data || [], error: own.error });
-      const hostedEventsResult = await db.from("events").select("*").eq("host_id", user.id).limit(100);
-      const hostedEvents: any[] = dbResult({ data: hostedEventsResult.data || [], error: hostedEventsResult.error });
-      const ownEventIds = ownRows.map((r) => r.event_id);
-      const ownEventsResult = ownEventIds.length
-        ? await db.from("events").select("*").in("id", ownEventIds).limit(100)
-        : { data: [], error: null };
-      rows = [...new Map([
-        ...publicRows,
-        ...hostedEvents,
-        ...dbResult({ data: ownEventsResult.data || [], error: ownEventsResult.error }),
-      ].map((e: any) => [e.id, e])).values()];
-      const hostedIds = hostedEvents.map((e) => e.id);
-      const hosted = hostedIds.length
-        ? await db.from("requests").select("*").in("event_id", hostedIds).limit(500)
-        : { data: [], error: null };
-      requestRows = [...new Map([
-        ...ownRows,
-        ...dbResult({ data: hosted.data || [], error: hosted.error }),
-      ].map((r) => [r.id, r])).values()];
-    }
-    const approvedIds = new Set(requestRows
-      .filter((r) => r.user_id === user?.id && r.status === "approved")
-      .map((r) => r.event_id));
-    // Hosts see guests' names; chat messages are loaded by each room on demand, not bundled here.
-    const hostedIds = new Set(rows.filter((e) => e.host_id === user?.id).map((e) => e.id));
-    const visibleUserIds = [...new Set(requestRows.filter((r) => hostedIds.has(r.event_id)).map((r) => r.user_id))];
-    const guestUsers = visibleUserIds.length
-      ? await db.from("users").select("id,name").in("id", visibleUserIds).limit(500)
-      : { data: [], error: null };
-    const names = new Map((dbResult({ data: guestUsers.data || [], error: guestUsers.error }) as any[])
-      .map((p) => [p.id, p.name]));
+    const empty: State = { events: [], requests: [], messages: [], reviews: [], reports: [] };
+    if (!user) return okPublic(empty);
+    const db = adminDb();
+    const [ownResult, hostedResult] = await Promise.all([
+      db.from("requests").select("*, event:events(*)").eq("user_id", user.id)
+        .order("created_at", { ascending: false }).limit(200),
+      db.from("events").select("*, requests(*, guest:users!user_id(name))").eq("host_id", user.id)
+        .order("date", { ascending: false }).limit(100),
+    ]);
+    const own: any[] = dbResult({ data: ownResult.data || [], error: ownResult.error });
+    const hosted: any[] = dbResult({ data: hostedResult.data || [], error: hostedResult.error });
+    const approvedIds = new Set(own.filter((r) => r.status === "approved").map((r) => r.event_id));
+    const events = new Map<string, Event>();
+    for (const r of own) if (r.event) events.set(r.event.id, visibleEvent(r.event, user.id, approvedIds.has(r.event.id)));
+    for (const e of hosted) events.set(e.id, visibleEvent(e, user.id));
     const result: State = {
-      events: rows.map((e) => visibleEvent(e, user?.id, approvedIds.has(e.id))),
-      requests: requestRows.map((r) => {
-        const own = r.user_id === user?.id;
-        return own ? visibleRequest(r) : {
-          ...hostRequest(r),
-          guestName: names.get(r.user_id) || "Guest",
-        };
-      }),
-      messages: [],
-      reviews: [],
-      reports: [],
+      ...empty,
+      events: [...events.values()],
+      requests: [
+        ...own.map(visibleRequest),
+        ...hosted.flatMap((e) => (e.requests || []).map((r: any) => ({ ...hostRequest(r), guestName: r.guest?.name || "Guest" }))),
+      ],
     };
-    return user ? ok(result) : okPublic(result);
+    return ok(result);
   } catch (error) { return fail(error); }
 }
 
+/** GET /events?category=&when=today|week&q=&city=&cursor=&limit= — one page of the public feed. */
 export async function listEvents(req: NextRequest) {
   try {
-    const db = adminDb();
-    const url = req.nextUrl;
-    const city = url.searchParams.get("city");
-    const category = url.searchParams.get("category");
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 30), 1), 50);
-    let query = db.from("events").select("*").eq("status", "published")
-      .gte("date", indiaDate())
-      .order("date", { ascending: true }).limit(limit);
-    if (city) query = query.eq("city", requireText(city, "city", 80));
-    if (category && category !== "All gatherings") query = query.eq("category", requireText(category, "category", 50));
-    const { data, error } = await query;
-    return okPublic((dbResult({ data: data || [], error }) as any[]).map((row) => visibleEvent(row)));
+    const params = req.nextUrl.searchParams;
+    return okPublic(await publicFeed({
+      category: params.get("category"), when: params.get("when"), q: params.get("q"),
+      city: params.get("city"), cursor: params.get("cursor"), limit: Number(params.get("limit")) || undefined,
+    }));
   } catch (error) { return fail(error); }
 }
 
@@ -327,18 +279,14 @@ export async function updateProfile(req: NextRequest) {
 
 
 
+/** The signed-in user and the event, if the user is its host or a confirmed guest. One database call. */
 export async function roomMember(req: NextRequest, eventId: string) {
   const user = await currentUser(req);
-  const db = adminDb();
-  const eventResult = await db.from("events").select("id,host_id,date,status").eq("id", eventId).maybeSingle();
-  const event = dbResult(eventResult);
+  const event = await rpc("mehfil_room_access", { p_event_id: eventId, p_user_id: user.id });
   if (!event) throw new ApiFailure("Event not found", 404);
   if (event.status !== "published") throw new ApiFailure("This gathering is closed", 403);
-  if (event.host_id === user.id) return { user, event };
-  const memberResult = await db.from("requests").select("status")
-    .eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
-  if (dbResult(memberResult)?.status !== "approved") throw new ApiFailure("Forbidden", 403);
-  return { user, event };
+  if (!event.member) throw new ApiFailure("Forbidden", 403);
+  return { user, event: event as { id: string; host_id: string; date: string; status: string } };
 }
 
 

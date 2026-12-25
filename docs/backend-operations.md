@@ -5,7 +5,7 @@ The backend is an initial free-event release path. The browser-local demo was re
 ## Setup
 
 1. Create separate staging and production Supabase projects. Enable phone OTP with an SMS provider in Supabase Auth.
-2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, then `supabase/migrations/20261227_realtime_rooms.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
+2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, then `supabase/migrations/20261228_fewer_round_trips.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
 3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static hosting cannot serve these APIs.
 4. Set `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
 5. Check `/api/v1/health`; it returns 503 if the production database cannot be reached. Run the authorization and last-seat concurrency tests against staging before enabling public access.
@@ -47,7 +47,11 @@ To verify after deploying: apply `20261227_realtime_rooms.sql`, open the same ro
 ## API efficiency
 
 - Access tokens are verified locally against Supabase's published signing keys (`auth.getClaims`), so most requests no longer call Supabase Auth. Projects still on the legacy shared JWT secret fall back to a network check. A signed-out session remains usable until its access token expires (one hour by default).
-- `/api/v1/state` no longer includes chat messages, and signed-out listing responses (`/state` without a token, `/events`) may be cached by the CDN for 30 seconds (`Vary: Authorization`).
+- The public feed is `GET /api/v1/events?category=&when=today|week&q=&cursor=`: filtered on the server, 24 gatherings per page, paged by a `(date, time, id)` cursor. The browser requests it without the sign-in token, so the CDN serves one cached copy (30 seconds) to everyone.
+- `/events` is regenerated at most every 30 seconds with the first page of the feed in its HTML. If the database is unreachable at build time the page loads the feed in the browser instead.
+- `/api/v1/state` carries only the signed-in user's own data (gatherings they host, with requests and guest names, and gatherings they asked to join) in two parallel queries. Signed-out visitors don't call it.
+- Room requests check access in one call (`mehfil_room_access`); sending a message is one call (`mehfil_send_message`) covering access, the 20-per-minute limit and the insert. Sender names are joined into message queries.
+- Cover uploads also store an 800 px `<name>-thumb.jpg`, used on listing and Host studio cards. Older covers without one fall back to the full image.
 - The app reloads its data when a tab regains focus at most every 30 seconds.
 
 ## Complaints
@@ -61,7 +65,7 @@ The [official rules updated 10 February 2026](https://www.meity.gov.in/static/up
 ## Current technical limits
 
 - SQL functions have passed local PostgreSQL smoke and concurrency checks, but have not been executed against a live staging Supabase project. Apply and test the migration there before deployment.
-- Discovery currently returns at most 100 upcoming free events. Add cursor pagination for larger volume.
+- Feed search is a case-insensitive substring match on title, description, area and city. Add a full-text index if listings grow into the thousands.
 - User profile updates are limited to name, email, and date of birth. Host verification is manual.
 - Only the event day in Asia/Kolkata reveals the address to approved guests; hosts can see their own address earlier.
 - Check-in is available from two hours before the event start until its end on the event date in Asia/Kolkata. A checked-in pass cannot be used again; a host cannot cancel an event after a guest has checked in.

@@ -186,6 +186,7 @@ export async function deleteDraft(req: NextRequest, id: string) {
 // ---------------------------------------------------------------------------
 const COVER_BUCKET = "event-covers";
 const MAX_COVER_BYTES = 2 * 1024 * 1024;
+const MAX_THUMB_BYTES = 400 * 1024;
 
 export function coverPhotoPrefix() {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, "");
@@ -213,6 +214,15 @@ export async function uploadCover(req: NextRequest) {
     const storage = adminDb().storage.from(COVER_BUCKET);
     const { error } = await storage.upload(path, bytes, { contentType: type.mime, upsert: false, cacheControl: "31536000" });
     if (error) throw new ApiFailure("The image could not be uploaded", 503);
+    // The card-sized copy sits next to the cover as <name>-thumb.jpg. It is optional: cards fall
+    // back to the cover when it is missing, so a bad or failed thumbnail never fails the upload.
+    const thumb = form.get("thumb");
+    if (thumb instanceof Blob && thumb.size <= MAX_THUMB_BYTES) {
+      const thumbBytes = new Uint8Array(await thumb.arrayBuffer());
+      if (imageType(thumbBytes)?.ext === "jpg") {
+        await storage.upload(path.replace(/\.\w+$/, "-thumb.jpg"), thumbBytes, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
+      }
+    }
     return ok({ url: storage.getPublicUrl(path).data.publicUrl }, 201);
   } catch (error) { return fail(error); }
 }

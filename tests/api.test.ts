@@ -50,11 +50,15 @@ test("API: public production endpoints fail closed with 503 when database creden
   assert.equal(healthRes.status, 503);
   assert.equal(healthRes.headers.get("Cache-Control"), "no-store");
 
+  // Signed-out visitors have no private state, so /state answers without touching the database.
   const stateRes = await state(req("/api/v1/state"));
-  assert.equal(stateRes.status, 503);
+  assert.equal(stateRes.status, 200);
+  assert.deepEqual((await stateRes.json()).data.events, []);
 
   const listRes = await listEvents(req("/api/v1/events"));
   assert.equal(listRes.status, 503);
+  assert.equal((await listEvents(req("/api/v1/events?cursor=not-a-cursor"))).status, 400);
+  assert.equal((await listEvents(req("/api/v1/events?category=Nope"))).status, 400);
 
   const detailRes = await eventDetail(req("/api/v1/events/test-event-1"), { params });
   assert.equal(detailRes.status, 503);

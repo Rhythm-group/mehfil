@@ -10,7 +10,7 @@ const event = {
   color: "orange", symbol: "dice", joinMode: "approval", status: "published",
 };
 
-type MockOptions = { extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
+type MockOptions = { feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
 const sent: { rsvp?: Record<string, unknown>; created?: Record<string, unknown> } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
@@ -42,6 +42,19 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       return reply(q.startsWith("pun") ? [{ name: "Pune", state: "Maharashtra", value: "Pune" }] : []);
     }
     if (pathname === "/api/v1/state") return reply({ events, requests, messages, reviews: [], reports: [] });
+    if (pathname === "/api/v1/events" && method === "GET") {
+      // The public feed: filtered on the server and paged by cursor. It must never carry the sign-in token.
+      if (route.request().headers().authorization) throw new Error("The public feed was requested with a sign-in token");
+      const params = new URL(route.request().url()).searchParams;
+      const q = (params.get("q") || "").toLowerCase();
+      const category = params.get("category");
+      const matches = events.filter((item) => item.status !== "cancelled" &&
+        (!category || item.category === category || (category === "Games" && ["Board games", "Chess"].includes(item.category))) &&
+        (!q || `${item.title} ${item.description} ${item.area} ${item.city}`.toLowerCase().includes(q)));
+      const size = options.feedPageSize || 24;
+      const start = Number(params.get("cursor") || 0);
+      return reply({ items: matches.slice(start, start + size), nextCursor: start + size < matches.length ? String(start + size) : null });
+    }
     if (pathname === "/api/v1/users/me" && method === "GET") return reply(profile);
     if (pathname === "/api/v1/users/me" && method === "PATCH") {
       profile = { ...profile, ...JSON.parse(route.request().postData() || "{}") };
@@ -430,4 +443,23 @@ test("sign-out clears a previously revealed address even when refreshing fails",
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.evaluate((id) => { window.location.hash = `view=event&event=${id}`; }, event.id);
   await expect(page.getByText("Private home address, Kothrud")).toHaveCount(0);
+});
+
+test("the feed is searched on the server and loads more on request", async ({ page }) => {
+  const extra = [1, 2].map((n) => ({ ...event, id: `extra-${n}`, title: `Poetry night ${n}`, category: "Creative", description: "Read a poem you love." }));
+  await mockLiveBackend(page, false, false, { extraEvents: extra, feedPageSize: 2 });
+  const feedRequests: string[] = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/v1/events") feedRequests.push(request.url()); });
+  await page.goto("/events");
+  await expect(page.getByText("2+ upcoming gatherings")).toBeVisible();
+  await page.getByRole("button", { name: "Show more gatherings" }).click();
+  await expect(page.getByText("3 upcoming gatherings")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show more gatherings" })).toHaveCount(0);
+  await page.getByLabel("Search gatherings").fill("poetry");
+  await expect(page.getByText("2 upcoming gatherings")).toBeVisible();
+  await expect(page.getByRole("link", { name: /A small board game evening/ })).toHaveCount(0);
+  expect(feedRequests.some((url) => new URL(url).searchParams.get("q") === "poetry")).toBe(true);
+  // Typing is debounced: one search request, not one per letter.
+  expect(feedRequests.filter((url) => new URL(url).searchParams.has("q")).length).toBe(1);
+  await expectAccessible(page);
 });

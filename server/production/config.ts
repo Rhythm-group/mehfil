@@ -49,6 +49,10 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
       "Pass already used": 409,
       "Check-in opens two hours before the gathering and closes at its end": 409,
       "Started event cannot be cancelled here": 409,
+      "Forbidden": 403,
+      "This gathering is closed": 403,
+      "Invalid message": 400,
+      "You're sending messages very quickly. Wait a moment and try again.": 429,
       "Checked-in event cannot be cancelled here": 409,
     };
     if (expected[message]) throw new ApiFailure(message, expected[message]);

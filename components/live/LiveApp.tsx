@@ -2,8 +2,8 @@
 
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/auth";
-import type { Event, State } from "@/types/domain";
-import { liveAuth, liveRequest } from "@/lib/api/live";
+import type { Event, FeedPage, State } from "@/types/domain";
+import { liveAuth, livePublic, liveRequest } from "@/lib/api/live";
 import { profileIsComplete } from "@/lib/live-flow";
 import { SiteFooter, ThemeIcon, useLiveTheme } from "./SiteChrome";
 import { LiveContext, type LiveContextValue } from "./LiveContext";
@@ -37,7 +37,19 @@ function indiaNow() {
   return { today: `${part("year")}-${part("month")}-${part("day")}`, nowTime: time };
 }
 
-export default function LiveApp({ initialView = "discover", initialId = "" }: { initialView?: View; initialId?: string }) {
+const DEFAULT_FEED_KEY = feedKey("All gatherings", "any", "");
+
+function feedKey(category: string, when: string, q: string) {
+  const params = new URLSearchParams();
+  if (category !== "All gatherings") params.set("category", category);
+  if (when !== "any") params.set("when", when);
+  if (q.trim()) params.set("q", q.trim().toLowerCase());
+  return params.toString();
+}
+
+type Props = { initialView?: View; initialId?: string; initialFeed?: FeedPage | null };
+
+export default function LiveApp({ initialView = "discover", initialId = "", initialFeed = null }: Props) {
   const [route, setRoute] = useState<Route>({ view: initialView, id: initialId });
   const [returnTo, setReturnTo] = useState<Route | null>(null);
   const [inviteJoin, setInviteJoin] = useState(false);
@@ -51,6 +63,12 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All gatherings");
   const [dateFilter, setDateFilter] = useState("any");
+  const [feed, setFeed] = useState<Event[]>(initialFeed?.items || []);
+  const [feedCursor, setFeedCursor] = useState<string | null>(initialFeed?.nextCursor ?? null);
+  const [feedStatus, setFeedStatus] = useState<LiveContextValue["feedStatus"]>("ready");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const loadedFeedKey = useRef<string | null>(initialFeed ? DEFAULT_FEED_KEY : null);
+  const feedRequest = useRef<AbortController | null>(null);
   const [theme, toggleTheme] = useLiveTheme();
   const reloadVersion = useRef(0);
 
@@ -66,10 +84,11 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
   const reload = useCallback(async () => {
     const version = ++reloadVersion.current;
     const { data: { session } } = await liveAuth().auth.getSession();
-    const [nextState, nextProfile] = await Promise.all([
+    // Signed-out visitors have no private data, so they make no private request at all.
+    const [nextState, nextProfile] = session ? await Promise.all([
       liveRequest<State>("/state"),
-      session ? liveRequest<Profile>("/users/me") : Promise.resolve(null),
-    ]);
+      liveRequest<Profile>("/users/me"),
+    ]) : [emptyState, null];
     // Ignore a slower, older reload that finishes after a newer one (e.g. after sign-out).
     if (version === reloadVersion.current) {
       setState(nextState);
@@ -119,6 +138,36 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [reload, clearPrivateData, showError]);
+
+  // The feed is filtered on the server. Typing waits a moment before searching.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const fetchFeed = useCallback((key: string, cursor: string | null) => {
+    feedRequest.current?.abort();
+    const controller = new AbortController();
+    feedRequest.current = controller;
+    setFeedStatus(cursor ? "more" : "loading");
+    const params = new URLSearchParams(key);
+    if (cursor) params.set("cursor", cursor);
+    const query = params.toString();
+    livePublic<FeedPage>(`/events${query ? `?${query}` : ""}`, controller.signal)
+      .then((page) => {
+        loadedFeedKey.current = key;
+        setFeed((current) => cursor ? [...current, ...page.items.filter((item) => !current.some((c) => c.id === item.id))] : page.items);
+        setFeedCursor(page.nextCursor);
+        setFeedStatus("ready");
+      })
+      .catch(() => { if (!controller.signal.aborted) setFeedStatus("error"); });
+  }, []);
+
+  const currentFeedKey = feedKey(category, dateFilter, debouncedSearch);
+  useEffect(() => {
+    if (route.view !== "discover" || loadedFeedKey.current === currentFeedKey) return;
+    fetchFeed(currentFeedKey, null);
+  }, [route.view, currentFeedKey, fetchFeed]);
 
   // Screens about one event fetch its latest details (including the address once it is revealed).
   useEffect(() => {
@@ -182,12 +231,13 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
 
   const { today, nowTime } = indiaNow();
   const userId = profile?.id || "";
-  const event = state.events.find((e) => e.id === route.id);
+  const event = state.events.find((e) => e.id === route.id) || feed.find((e) => e.id === route.id);
   const mine = state.requests.find((r) => r.eventId === route.id && r.user === userId);
   const isHost = !!event && event.host === userId;
   const hasRoom = event?.status !== "cancelled" && (isHost || mine?.status === "approved");
 
-  if (!ready) return (
+  // The first page of the feed may arrive with the HTML, so Discover can show before private data loads.
+  if (!ready && !(route.view === "discover" && loadedFeedKey.current !== null)) return (
     <div className="live-shell" data-theme={theme}>
       <header className="live-header"><span className="wordmark">mehfil<span className="flower-glyph">✳</span></span></header>
       <main className="live-app" aria-busy="true">
@@ -206,6 +256,9 @@ export default function LiveApp({ initialView = "discover", initialId = "" }: { 
     today, nowTime,
     event, eventLoading, mine, isHost, hasRoom,
     search, setSearch, category, setCategory, dateFilter, setDateFilter,
+    feed, feedHasMore: Boolean(feedCursor), feedStatus,
+    loadMoreFeed: () => { if (feedCursor && feedStatus === "ready") fetchFeed(currentFeedKey, feedCursor); },
+    retryFeed: () => fetchFeed(currentFeedKey, null),
   };
   const Screen = screens[route.view];
   const accountLabel = !profile ? "Sign in" : profileIsComplete(profile) ? profile.name.split(" ")[0] : "Account";

@@ -9,7 +9,8 @@ The migration sequence is:
 5. `migrations/20261225_host_identity_and_listings.sql` — DigiLocker verification sessions and records, event drafts, the `event-covers` storage bucket, meeting point and guest questions, and pay-at-venue prices. Safe to run more than once.
 6. `migrations/20261226_room_chat.sql` — room chat: pinned and removed messages, and change tracking for fast message updates. Safe to run more than once.
 7. `migrations/20261227_realtime_rooms.sql` — live room updates over Supabase Realtime: a membership check, the access policy for private `room:<id>` channels, and triggers that announce changes (without message text). Safe to run more than once.
+8. `migrations/20261228_fewer_round_trips.sql` — one-call room access (`mehfil_room_access`), one-call message sending with an atomic rate limit (`mehfil_send_message`), and an index for the paged public feed. Safe to run more than once.
 
-Apply all seven migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
+Apply all eight migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
 
 See [backend operations](../docs/backend-operations.md) for environment variables, host approval, reports, deployment, and verification.

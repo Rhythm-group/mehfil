@@ -98,3 +98,6 @@ export type State = {
   reviews: Review[];
   reports: Report[];
 };
+
+/** One page of the public feed (GET /events). */
+export type FeedPage = { items: Event[]; nextCursor: string | null };

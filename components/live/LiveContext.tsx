@@ -53,6 +53,13 @@ export type LiveContextValue = {
   setCategory: (value: string) => void;
   dateFilter: string;
   setDateFilter: (value: string) => void;
+
+  // The public feed for the current filters, one page at a time
+  feed: Event[];
+  feedHasMore: boolean;
+  feedStatus: "ready" | "loading" | "more" | "error";
+  loadMoreFeed: () => void;
+  retryFeed: () => void;
 };
 
 export const LiveContext = createContext<LiveContextValue | null>(null);

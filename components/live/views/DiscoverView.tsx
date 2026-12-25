@@ -3,18 +3,14 @@
 import { dateLabel, timeLabel } from "@/lib/formatters";
 import LiveArt from "@/components/live/LiveArt";
 import { EmptyIcon, useLive } from "@/components/live/LiveContext";
-import { LIVE_CATEGORIES, browseCategory } from "@/lib/live-categories";
-import { eventHasStarted } from "@/lib/live-flow";
-import { priceText } from "@/components/live/listing";
+import { LIVE_CATEGORIES } from "@/lib/live-categories";
 
 export default function DiscoverView() {
-  const { state, today, nowTime, linkTo, go, search, setSearch, category, setCategory, dateFilter, setDateFilter } = useLive();
-  const weekEnd = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86400000).toISOString().slice(0, 10);
-  const discover = state.events.filter((item) => item.status !== "cancelled" &&
-    !eventHasStarted(item.date, item.time, today, nowTime) &&
-    (category === "All gatherings" || browseCategory(item.category) === category) &&
-    (dateFilter === "any" || (dateFilter === "today" && item.date === today) || (dateFilter === "week" && item.date <= weekEnd)) &&
-    (!search || `${item.title} ${item.description} ${item.area} ${item.city}`.toLowerCase().includes(search.toLowerCase())));
+  const { feed, feedHasMore, feedStatus, loadMoreFeed, retryFeed, linkTo, go, search, setSearch, category, setCategory, dateFilter, setDateFilter } = useLive();
+  // Filtering and paging happen on the server; cancelled gatherings never reach the feed.
+  const discover = feed.filter((item) => item.status !== "cancelled");
+  const loading = feedStatus === "loading";
+  const count = `${discover.length}${feedHasMore ? "+" : ""} upcoming ${discover.length === 1 && !feedHasMore ? "gathering" : "gatherings"}`;
 
   return <>
     <section className="page-heading live-discovery-heading"><div><h1>Find your next gathering.</h1><p>Meet people nearby through small gatherings.</p></div><a className="secondary" {...linkTo("host")}>Host a meetup →</a></section>
@@ -25,10 +21,11 @@ export default function DiscoverView() {
     <div className="live-category-list" role="group" aria-label="Filter by category">
       {["All gatherings", ...LIVE_CATEGORIES].map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
     </div>
-    <p className="live-results">{discover.length} upcoming {discover.length === 1 ? "gathering" : "gatherings"}</p>
-    <div className="live-grid">
+    <p className="live-results" role="status">{loading ? "Finding gatherings…" : feedStatus === "error" && !discover.length ? "" : count}</p>
+    {feedStatus === "error" && <div className="live-feed-error" role="alert"><p>Gatherings couldn&apos;t be loaded. Check your connection and try again.</p><button type="button" className="secondary" onClick={retryFeed}>Try again</button></div>}
+    <div className="live-grid" aria-busy={loading || undefined} data-stale={loading || undefined}>
       {discover.map((item) => <a className="live-event-card" key={item.id} {...linkTo("event", item.id)}>
-        <LiveArt event={item} />
+        <LiveArt event={item} thumbnail />
         <span className="eyebrow">{item.category} · {item.city}</span>
         <strong>{item.title}</strong>
         <span className="live-card-meta">{dateLabel(item.date)} · {timeLabel(item.time)} IST · {item.area}</span>
@@ -36,6 +33,9 @@ export default function DiscoverView() {
         <span className="live-card-action" aria-hidden="true">See gathering →</span>
       </a>)}
     </div>
-    {!discover.length && <div className="live-empty"><EmptyIcon /><h2>No gatherings match yet.</h2><p>Try another search, category, or day. You can also host the first one.</p><button className="secondary" onClick={() => { setSearch(""); setCategory("All gatherings"); setDateFilter("any"); }}>Clear filters</button><button className="primary" onClick={() => go("host", "")}>Host a meetup</button></div>}
+    {feedHasMore && !loading && <div className="live-feed-more">
+      <button type="button" className="secondary" onClick={loadMoreFeed} disabled={feedStatus === "more"} aria-busy={feedStatus === "more" || undefined}>{feedStatus === "more" ? "Loading…" : "Show more gatherings"}</button>
+    </div>}
+    {!discover.length && feedStatus === "ready" && <div className="live-empty"><EmptyIcon /><h2>No gatherings match yet.</h2><p>Try another search, category, or day. You can also host the first one.</p><button className="secondary" onClick={() => { setSearch(""); setCategory("All gatherings"); setDateFilter("any"); }}>Clear filters</button><button className="primary" onClick={() => go("host", "")}>Host a meetup</button></div>}
   </>;
 }

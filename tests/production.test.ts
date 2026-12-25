@@ -18,7 +18,7 @@ test("production mutations require a verified user session", async () => {
 
 test("production fails closed when database credentials are absent", async () => {
   const { GET: health } = await import("@/app/api/v1/health/route");
-  const { GET: state } = await import("@/app/api/v1/state/route");
+  const { GET: feed } = await import("@/app/api/v1/events/route");
   assert.equal((await health()).status, 503);
-  assert.equal((await state(new NextRequest("http://localhost/api/v1/state"))).status, 503);
+  assert.equal((await feed(new NextRequest("http://localhost/api/v1/events"))).status, 503);
 });

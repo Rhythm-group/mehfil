@@ -203,7 +203,7 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
   const confirmed = requests.filter((r) => r.status === "approved");
   const waitlisted = requests.filter((r) => r.status === "waitlisted");
   return <article className="live-host-card" id={`host-event-${item.id}`} data-focused={focused || undefined}>
-    <div className="live-host-card-art"><LiveArt event={item} /></div>
+    <div className="live-host-card-art"><LiveArt event={item} thumbnail /></div>
     <div className="live-host-card-body">
       <h3 tabIndex={-1}>{item.title}</h3>
       <p className="live-host-meta">{dateLabel(item.date)} · {timeLabel(item.time)}–{timeLabel(item.end)} IST · {item.area}, {item.city}</p>
@@ -242,7 +242,7 @@ function PastEvent({ item, focused }: { item: Event; focused: boolean }) {
   const confirmed = requests.filter((r) => r.status === "approved").length;
   const cancelled = item.status === "cancelled";
   return <article className="live-host-card live-host-card--past" id={`host-event-${item.id}`} data-focused={focused || undefined}>
-    <div className="live-host-card-art"><LiveArt event={item} /></div>
+    <div className="live-host-card-art"><LiveArt event={item} thumbnail /></div>
     <div className="live-host-card-body">
       <span className={`live-chip${cancelled ? " live-chip--muted" : ""}`}>{cancelled ? "Cancelled" : "Completed"}</span>
       <h3 tabIndex={-1}>{item.title}</h3>

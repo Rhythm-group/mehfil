@@ -16,19 +16,28 @@ type Draft = { id: string; data: Partial<ListingForm>; updatedAt: string };
 const MAX_QUESTIONS = 3;
 const MAX_UPLOAD = 2 * 1024 * 1024;
 
-/** Shrink large photos in the browser so uploads stay under 2 MB and load quickly. */
-async function prepareCover(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / bitmap.width);
+const MAX_THUMB = 400 * 1024;
+
+async function resizeTo(bitmap: ImageBitmap, width: number, maxBytes: number) {
+  const scale = Math.min(1, width / bitmap.width);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   for (const quality of [0.85, 0.72, 0.6]) {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= MAX_UPLOAD) return blob;
+    if (blob && blob.size <= maxBytes) return blob;
   }
   throw new Error("This image is too large. Try a smaller one.");
+}
+
+/**
+ * Shrink large photos in the browser so uploads stay under 2 MB, and make an 800 px copy
+ * for listing cards, which download a fraction of the full cover.
+ */
+async function prepareCover(file: File): Promise<{ cover: Blob; thumb: Blob }> {
+  const bitmap = await createImageBitmap(file);
+  return { cover: await resizeTo(bitmap, 1600, MAX_UPLOAD), thumb: await resizeTo(bitmap, 800, MAX_THUMB) };
 }
 
 function ErrorIcon() {
@@ -176,7 +185,9 @@ export default function CreateView() {
     setUploading(true);
     try {
       const body = new FormData();
-      body.append("file", await prepareCover(file), "cover.jpg");
+      const { cover, thumb } = await prepareCover(file);
+      body.append("file", cover, "cover.jpg");
+      body.append("thumb", thumb, "cover-thumb.jpg");
       const { url } = await liveRequest<{ url: string }>("/uploads/cover", { method: "POST", body });
       set("photo", url);
     } catch (error) { showErrors({ photo: (error as Error).message || "The image could not be uploaded." }); }
