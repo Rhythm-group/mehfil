@@ -71,7 +71,7 @@ export default function NotificationBell() {
           </li>;
         })}
       </ul> : <p className="live-bell-empty">Nothing yet. When a host replies, a place opens up or a gathering is coming up, you&apos;ll see it here.</p>}
-      <button type="button" className="live-link-button live-bell-settings" onClick={() => { setOpen(false); go("profile", ""); }}>Email settings</button>
+      <button type="button" className="live-link-button live-bell-settings" onClick={() => { setOpen(false); go("profile", ""); }}>Notification settings</button>
     </div>}
   </div>;
 }

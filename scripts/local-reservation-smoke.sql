@@ -1,4 +1,5 @@
 -- Run only against a disposable local database, after scripts/local-supabase-bootstrap.sql and every migration.
+-- The test gatherings start in 5 minutes and end in 30, on today's date (IST): run it before 23:30 IST.
 INSERT INTO public.users (id, phone, name, email, verified, host_verified) VALUES
   ('local-host', '9100000001', 'Host', 'host@example.test', true, true),
   ('local-a', '9100000002', 'Guest A', 'a@example.test', true, false),
@@ -10,13 +11,13 @@ INSERT INTO public.events
 VALUES
   ('local-open','Open test','Board games','Dighi','Pune',
    (now() AT TIME ZONE 'Asia/Kolkata')::date,
-   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '1 hour','HH24:MI'),
-   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '2 hours','HH24:MI'),
+   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '5 minutes','HH24:MI'),
+   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '30 minutes','HH24:MI'),
    2,'local-host','Open test','Private address','open',0),
   ('local-approval','Approval test','Board games','Dighi','Pune',
    (now() AT TIME ZONE 'Asia/Kolkata')::date,
-   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '1 hour','HH24:MI'),
-   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '2 hours','HH24:MI'),
+   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '5 minutes','HH24:MI'),
+   to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '30 minutes','HH24:MI'),
    2,'local-host','Approval test','Private address','approval',0);
 
 DO $$

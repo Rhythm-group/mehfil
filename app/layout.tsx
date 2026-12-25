@@ -4,6 +4,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Mehfil — Small gatherings near you",
   description: "Discover and host small meetups in your city.",
+  icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Mehfil", statusBarStyle: "default" },
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

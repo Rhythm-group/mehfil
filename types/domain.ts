@@ -58,6 +58,8 @@ export type Request = {
   checkedIn: boolean;
   ticketCode?: string;
   guestName?: string;
+  /** For the host's door check-in without signal: fingerprints of this guest's pass, on the gathering day. */
+  passHashes?: string[];
   /** Answers to the event's questions, in the same order. Visible to the guest and the host. */
   answers?: string[];
 };

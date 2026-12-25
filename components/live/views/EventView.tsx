@@ -1,5 +1,7 @@
 "use client";
 
+import CantMakeIt from "@/components/live/CantMakeIt";
+import ShareCard from "@/components/live/ShareCard";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import HostCard from "@/components/live/HostInfo";
 import VenueMap from "@/components/live/VenueMap";
@@ -69,7 +71,7 @@ export default function EventView() {
     {inviteJoin && <p className="live-next-step">You were invited to this meetup. Sign in or request a place below to join.</p>}
 
     {event.status === "cancelled" ? <p>This gathering was cancelled by the host.</p>
-      : hostTools ? <button className="secondary" onClick={() => go("host", event.id)}>Manage guest list</button>
+      : hostTools ? <><button className="secondary" onClick={() => go("host", event.id)}>Manage guest list</button>{!started && <ShareCard event={event} kind="hosting" />}</>
       : isHost ? <p className="live-hosting-note">You&apos;re hosting this gathering. <a {...linkTo("host", event.id)}>Manage it in Host studio →</a></p>
       : mine && mine.status !== "cancelled" ? <>
         <p className="live-next-step"><strong>Your status:</strong> {started && ["pending", "waitlisted"].includes(mine.status) ? "Place was not confirmed" : requestStatusText(mine)}.</p>
@@ -78,7 +80,8 @@ export default function EventView() {
           : mine.status === "waitlisted" ? <p>If a place opens, your status will update automatically.</p> : null}
         {["declined", "removed"].includes(mine.status) && <p>This request is closed. You can discover another gathering.</p>}
         {mine.status === "approved" && <><button className="primary" onClick={() => go("room", event.id)}>Open room</button><button className="secondary" onClick={() => go("pass", event.id)}>Entry pass</button>{!started && <AddToCalendar event={event} />}</>}
-        {["approved", "pending", "waitlisted"].includes(mine.status) && !mine.checkedIn && !started && <button className="secondary live-danger" disabled={busy} onClick={() => run(() => livePost(`/events/${event.id}/cancel`, {}), "Request cancelled.")}>Cancel request</button>}
+        {mine.status === "approved" && !mine.checkedIn && <><ShareCard event={event} kind="going" firstName={profile?.name && profile.name !== "New member" ? profile.name.split(" ")[0] : undefined} /><CantMakeIt event={event} /></>}
+        {["pending", "waitlisted"].includes(mine.status) && !started && <button className="secondary live-danger" disabled={busy} onClick={() => run(() => livePost(`/events/${event.id}/cancel`, {}), "Request cancelled.")}>Cancel request</button>}
       </>
       : started ? <p>This gathering has started. New requests are closed.</p>
       : profile && !profileIsComplete(profile) ? <div className="live-next-step"><p>Complete your profile before requesting a place.</p><button className="primary live-invite-action" onClick={() => goThroughProfile("event", event.id)}>Complete profile</button></div>

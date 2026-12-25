@@ -1,4 +1,5 @@
 import { after, type NextRequest } from "next/server";
+import { createHash } from "node:crypto";
 import { dbEventToDomain, dbRequestToDomain, dbReviewToDomain } from "@/server/db/mappers";
 import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
@@ -35,6 +36,12 @@ function visibleRequest(row: any): Request {
     ticketCode: req.status === "approved" ? row.ticket_code || undefined : undefined,
     checkedIn: row.checked_in,
   };
+}
+
+/** One-way fingerprints of a guest's QR token and entry code. The host's phone matches a scanned
+ *  pass against these offline without ever receiving the pass itself. */
+function passHashes(row: any) {
+  return [row.token, row.ticket_code].filter(Boolean).map((pass: string) => createHash("sha256").update(pass).digest("hex"));
 }
 
 function hostRequest(row: any): Request {
@@ -75,7 +82,11 @@ export async function state(req: NextRequest) {
       events: [...events.values()],
       requests: [
         ...own.map(visibleRequest),
-        ...hosted.flatMap((e) => (e.requests || []).map((r: any) => ({ ...hostRequest(r), guestName: r.guest?.name || "Guest" }))),
+        ...hosted.flatMap((e) => (e.requests || []).map((r: any) => ({
+          ...hostRequest(r), guestName: r.guest?.name || "Guest",
+          // For door check-in without signal, on the day before and the day of the gathering.
+          passHashes: r.status === "approved" && (e.date === indiaDate() || e.date === indiaDate(1)) ? passHashes(r) : undefined,
+        }))),
       ],
     };
     return ok(result);
@@ -214,7 +225,17 @@ export async function checkIn(req: NextRequest) {
     const user = await currentUser(req);
     const body = await req.json();
     const eventId = requireText(body.eventId, "eventId", 100);
-    const pass = requireText(body.qrToken, "qrToken", 100);
+    // A pass from the QR or entry code, or a guest picked from the door list (or queued offline).
+    // mehfil_check_in still checks that the caller hosts this gathering and that the pass is valid.
+    let pass: string;
+    if (body.requestId !== undefined) {
+      const found = dbResult(await adminDb().from("requests").select("token").eq("id", requireText(body.requestId, "requestId", 100))
+        .eq("event_id", eventId).maybeSingle());
+      if (!found) throw new ApiFailure("Invalid pass", 400);
+      pass = found.token;
+    } else {
+      pass = requireText(body.qrToken, "qrToken", 100);
+    }
     const row = await rpc("mehfil_check_in", {
       p_event_id: eventId, p_host_id: user.id, p_pass: pass,
     });

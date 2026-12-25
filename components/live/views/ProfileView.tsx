@@ -1,6 +1,7 @@
 "use client";
 
-import EmailSettings from "@/components/live/EmailSettings";
+import NotificationSettings from "@/components/live/NotificationSettings";
+import { disablePush } from "@/lib/push-client";
 import { openPicker } from "@/components/live/openPicker";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/auth";
@@ -21,13 +22,17 @@ export default function ProfileView() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  // Seconds until another code may be requested (Supabase allows one per number per minute).
-  const [cooldown, setCooldown] = useState(0);
+  // When another code may be requested (Supabase allows one per number per minute). Kept as a time,
+  // not a ticking counter, so it stays right while the person is in their messages app.
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown((s) => s - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [cooldown]);
+    if (resendAt <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
+  const setCooldown = (seconds: number) => { setNow(Date.now()); setResendAt(Date.now() + seconds * 1000); };
 
   const sendOtp = async (e?: React.SubmitEvent<HTMLFormElement>) => {
     e?.preventDefault();
@@ -112,8 +117,10 @@ export default function ProfileView() {
         <label>Date of birth <input name="dob" onClick={openPicker} type="date" max={today} defaultValue={profile.dob || ""} required /></label>
         <button className={returnTo && profileIsComplete(profile) ? "secondary" : "primary"} disabled={busy}>Save profile</button>
       </form>
-      {profileIsComplete(profile) && <EmailSettings key={`${profile.email}:${profile.emailVerified}`} />}
+      {profileIsComplete(profile) && <NotificationSettings key={`${profile.email}:${profile.emailVerified}`} />}
       <button className="secondary" disabled={busy} onClick={() => run(async () => {
+        // This phone's notifications belong to this account; stop them before signing out.
+        await disablePush();
         const { error } = await liveAuth().auth.signOut();
         if (error) throw error;
         clearPrivateData();

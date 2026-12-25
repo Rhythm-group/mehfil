@@ -70,8 +70,8 @@ BEGIN
 
 END $$;
 
--- Reminders, at fixed times. Requests are made older than two hours so they qualify.
-UPDATE public.requests SET updated_at = now() - interval '3 hours' WHERE event_id = 'n-event';
+-- Reminders, at fixed times. Requests are dated days back so they count as joined long enough ago, whatever the clock says.
+UPDATE public.requests SET updated_at = now() - interval '3 days' WHERE event_id = 'n-event';
 DO $$
 DECLARE
   v_tomorrow DATE := (now() AT TIME ZONE 'Asia/Kolkata')::date + 1;

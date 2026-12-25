@@ -1,5 +1,6 @@
 "use client";
 
+import CantMakeIt from "@/components/live/CantMakeIt";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import VenueMap from "@/components/live/VenueMap";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -37,6 +38,10 @@ function hue(seed: string) {
 function Avatar({ name, id }: { name: string; id: string }) {
   return <span className="live-avatar" aria-hidden="true" style={{ "--avatar-hue": hue(id) } as React.CSSProperties}>{initials(name)}</span>;
 }
+
+/** One-tap messages on the gathering day, for when you're on the way. */
+const GUEST_QUICK = ["Running late, about 15 min", "I'm here", "Can't find the place"];
+const HOST_QUICK = ["We're starting soon", "Come in, we're inside"];
 
 export default function RoomView() {
   const { event, hasRoom, mine, isHost, userId, profile, go, today } = useLive();
@@ -344,6 +349,9 @@ export default function RoomView() {
         {unseen > 0 && <button type="button" className="live-new-messages" onClick={jumpToLatest}>{unseen} new {unseen === 1 ? "message" : "messages"} ↓</button>}
         {actionError && <p className="live-field-error live-chat-error" role="alert">{actionError}</p>}
 
+        {!closed && event.date === today && <div className="live-quick-replies" role="group" aria-label="Quick messages">
+          {(isHost ? HOST_QUICK : GUEST_QUICK).map((text) => <button key={text} type="button" onClick={() => void send(text)}>{text}</button>)}
+        </div>}
         {!closed && <form className="live-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <label htmlFor="room-composer" className="live-sr-only">Message {event.title}</label>
           <textarea id="room-composer" ref={composerRef} rows={1} value={draft} maxLength={MAX_LENGTH} placeholder={`Message ${isHost ? "your guests" : "the group"}…`}
@@ -374,6 +382,7 @@ export default function RoomView() {
             {isHost && <button className="secondary" onClick={() => go("host", event.id)}>Manage guests</button>}
             {ended && <button className="secondary" onClick={() => go("reviews")}>Feedback</button>}
           </div>
+          {mine?.status === "approved" && !mine.checkedIn && !ended && <CantMakeIt event={event} />}
         </section>
         <section className="live-room-card">
           <h2>In this room <span className="live-tab-count">{members.length}</span></h2>

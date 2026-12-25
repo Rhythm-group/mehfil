@@ -1,5 +1,6 @@
 "use client";
 
+import TodayCard from "@/components/live/TodayCard";
 import { useEffect, useRef, useState } from "react";
 import type { Event, Request } from "@/types/domain";
 import { dateLabel, timeLabel } from "@/lib/formatters";
@@ -130,6 +131,7 @@ function HostDashboard({ verification }: { verification: Verification | null }) 
       </div>
       <button className="primary" onClick={() => go("create", "")}>+ Host a new gathering</button>
     </header>
+    <TodayCard role="host" />
 
     <div className="live-tabs" role="tablist" aria-label="Your gatherings">
       {tabs.map((t) => <button key={t.key} ref={(el) => { tabRefs.current[t.key] = el; }} role="tab" id={`host-tab-${t.key}`} aria-selected={tab === t.key} aria-controls={`host-panel-${t.key}`} tabIndex={tab === t.key ? 0 : -1} onClick={() => setTab(t.key)} onKeyDown={onTabKey}>

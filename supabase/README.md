@@ -12,7 +12,8 @@ The migration sequence is:
 8. `migrations/20261228_fewer_round_trips.sql` — one-call room access (`mehfil_room_access`), one-call message sending with an atomic rate limit (`mehfil_send_message`), and an index for the paged public feed. Safe to run more than once.
 9. `migrations/20261229_guest_trust.sql` — public listing facts in one call (`mehfil_listing_facts`: places taken, host name, verification, gatherings hosted, rating) and the cities that have gatherings (`mehfil_feed_cities`). Safe to run more than once.
 10. `migrations/20261230_notifications.sql` — the notification outbox (`public.notifications`) filled by a trigger on request changes, reminders and feedback requests on a schedule, email settings on `users`, and a pg_cron job every five minutes. Enable **pg_cron** and **pg_net** (Database → Extensions) first, or run it again after enabling them. Safe to run more than once.
+11. `migrations/20261231_push.sql` — phone notifications: one row per phone or browser that turned them on (`public.push_subscriptions`). Safe to run more than once.
 
-Apply all ten migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
+Apply all eleven migrations to a **staging** project first. The second migration removes the original seed accounts and their linked events. It restricts database tables to the server service role; the browser uses Supabase only for phone authentication and sends its access token to the Next.js API.
 
 See [backend operations](../docs/backend-operations.md) for environment variables, host approval, reports, deployment, and verification.

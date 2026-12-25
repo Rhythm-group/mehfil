@@ -8,6 +8,7 @@ import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
 import { emailConfig, readUnsubscribeToken, readVerificationToken, sendEmail, unsubscribeToken, emailVerificationToken, verifyWebhook } from "./email";
 import { renderEmail } from "./email-templates";
+import { pushConfig, sendPush, validPushEndpoint } from "./push";
 
 const BATCH = 50;
 const MAX_ATTEMPTS = 5;
@@ -38,6 +39,8 @@ async function drainOutbox(maxBatches = 5) {
     const claimed = rows(await db.rpc("mehfil_claim_emails", { p_limit: BATCH }));
     if (!claimed.length) break;
     handled += claimed.length;
+    // Phones first, once per notice (its first claim), whether or not email is switched on.
+    await pushNotices(claimed.filter((n) => n.in_app && n.email_attempts === 1));
     if (!config) {
       // Without an email service the notices stay in the app only. They are not kept for later,
       // so switching email on never sends a backlog of stale messages.
@@ -68,6 +71,66 @@ async function drainOutbox(maxBatches = 5) {
     }));
   }
   return handled;
+}
+
+/** Sends notices to the phones of people who switched notifications on there. */
+async function pushNotices(notices: any[]) {
+  if (!notices.length || !pushConfig()) return;
+  const db = adminDb();
+  const userIds = [...new Set(notices.map((n) => n.user_id))];
+  const [subscriptionResult, userResult] = await Promise.all([
+    db.from("push_subscriptions").select("endpoint,user_id,p256dh,auth").in("user_id", userIds),
+    db.from("users").select("id,email_prefs").in("id", userIds),
+  ]);
+  const subscriptions = rows(subscriptionResult);
+  const prefs = new Map(rows(userResult).map((u) => [u.id, prefsOf(u)]));
+  const gone: string[] = [];
+  const delivered: string[] = [];
+  await Promise.all(notices.flatMap((notice) => {
+    const copy = noticeCopy(notice.kind, notice.data as NoticeData);
+    if (!prefs.get(notice.user_id)?.[copy.category]) return [];
+    const message = { title: copy.title, body: copy.body, url: pathFor(copy.view, notice.event_id || ""), tag: `${notice.kind}:${notice.event_id || notice.id}` };
+    return subscriptions.filter((sub) => sub.user_id === notice.user_id).map(async (sub) => {
+      const result = await sendPush(sub, message);
+      if (result === "gone") gone.push(sub.endpoint);
+      if (result === "sent") delivered.push(sub.endpoint);
+    });
+  }));
+  if (gone.length) await db.from("push_subscriptions").delete().in("endpoint", gone);
+  if (delivered.length) await db.from("push_subscriptions").update({ last_success_at: new Date().toISOString() }).in("endpoint", [...new Set(delivered)]);
+}
+
+/** POST /push/subscription — this phone wants notifications. DELETE — it doesn't any more. */
+export async function savePushSubscription(req: NextRequest) {
+  try {
+    const user = await currentUser(req);
+    if (!pushConfig()) throw new ApiFailure("Phone notifications aren't switched on yet", 503);
+    const body = await req.json();
+    const endpoint = body?.endpoint;
+    const p256dh = body?.keys?.p256dh;
+    const auth = body?.keys?.auth;
+    if (!validPushEndpoint(endpoint) || typeof p256dh !== "string" || typeof auth !== "string"
+      || Buffer.from(p256dh, "base64url").length !== 65 || Buffer.from(auth, "base64url").length !== 16) {
+      throw new ApiFailure("Invalid subscription", 400);
+    }
+    const db = adminDb();
+    // A phone belongs to whoever is signed in on it now.
+    dbResult(await db.from("push_subscriptions").upsert({ endpoint, user_id: user.id, p256dh, auth }, { onConflict: "endpoint" }));
+    // Keep the ten most recent phones and browsers per person.
+    const mine = rows(await db.from("push_subscriptions").select("endpoint").eq("user_id", user.id).order("created_at", { ascending: false }));
+    if (mine.length > 10) await db.from("push_subscriptions").delete().in("endpoint", mine.slice(10).map((m) => m.endpoint));
+    return ok({ subscribed: true });
+  } catch (error) { return fail(error); }
+}
+
+export async function deletePushSubscription(req: NextRequest) {
+  try {
+    const user = await currentUser(req);
+    const body = await req.json();
+    if (typeof body?.endpoint !== "string") throw new ApiFailure("Invalid subscription", 400);
+    dbResult(await adminDb().from("push_subscriptions").delete().eq("endpoint", body.endpoint).eq("user_id", user.id));
+    return ok({ subscribed: false });
+  } catch (error) { return fail(error); }
 }
 
 async function deliver(notice: any, user: any, event: any, place: string | undefined, site: string): Promise<Outcome> {

@@ -11,8 +11,8 @@ const event = {
   hostInfo: { name: "Mira K.", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
 };
 
-type MockOptions = { email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
-const sent: { rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
+type MockOptions = { requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
+const sent: { cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
   let profile = {
@@ -25,7 +25,7 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
   let notifications: Array<Record<string, unknown>> = options.notifications || [];
   let events: Array<Record<string, any>> = [event, ...(options.extraEvents || [])];
   let drafts = options.drafts || [];
-  let requests: Array<Record<string, unknown>> = [];
+  let requests: Array<Record<string, any>> = options.requests || [];
   let messages: Array<Record<string, any>> = options.messages || [];
   let sendAttempts = 0;
   if (signedIn) {
@@ -108,6 +108,22 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       sent.rsvp = JSON.parse(route.request().postData() || "{}");
       requests = [{ id: "request-1", eventId: rsvpEvent.id, user: "guest-1", note: "Hello", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-123" }];
       return reply({ status: "approved", request: requests[0] });
+    }
+    const cancelled = /^\/api\/v1\/events\/([^/]+)\/cancel$/.exec(pathname);
+    if (cancelled && method === "POST") {
+      sent.cancelled = cancelled[1];
+      requests = requests.map((r) => r.eventId === cancelled[1] && r.user === "guest-1" ? { ...r, status: "cancelled" } : r);
+      return reply({ cancelled: true });
+    }
+    if (pathname === "/api/v1/organizer/check-in" && method === "POST") {
+      const body = JSON.parse(route.request().postData() || "{}");
+      sent.checkIns = [...(sent.checkIns || []), body];
+      const guest = body.requestId ? requests.find((r) => r.id === body.requestId)
+        : requests.find((r) => body.qrToken && (r.token === body.qrToken || r.ticketCode === body.qrToken));
+      if (!guest) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ success: false, error: "Invalid pass" }) });
+      if (guest.checkedIn) return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ success: false, error: "Pass already used" }) });
+      requests = requests.map((r) => r === guest ? { ...r, checkedIn: true } : r);
+      return reply({ checkedIn: true, guestId: guest.user });
     }
     if (pathname === `/api/v1/events/${event.id}/reports` && method === "POST") {
       return reply({ id: "report-1", status: "pending" });
@@ -232,8 +248,8 @@ test("live guest returns from profile setup to the gathering and receives a conf
   await expect(page.getByRole("log").getByText("See everyone there!")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Entry pass" }).click();
-  await expect(page.getByText("Entry code: MF-123")).toBeVisible();
-  await page.getByRole("button", { name: "← Room" }).click();
+  await expect(page.getByText("MF-123")).toBeVisible();
+  await page.getByRole("button", { name: "Open room" }).click();
   await expect(page.getByRole("heading", { name: event.title })).toBeVisible();
   await page.goto(`/events/#view=reviews&event=${event.id}`);
   await expect(page.getByText("You can leave feedback after the gathering day.")).toBeVisible();
@@ -594,7 +610,7 @@ test("the profile asks to confirm the email address and saves which emails to ge
   const reminders = page.getByRole("checkbox", { name: /Reminders/ });
   await expect(reminders).toBeChecked();
   await reminders.uncheck();
-  await expect(page.getByText("Email settings saved.")).toBeVisible();
+  await expect(page.getByText("Notification settings saved.")).toBeVisible();
   expect(sent.emailPrefs).toEqual({ reminders: false });
   await expect(page.getByRole("checkbox", { name: /Host alerts/ })).toBeVisible(); // Verified hosts only.
   await expectAccessible(page);
@@ -605,7 +621,7 @@ test("arriving from a confirmation link says so and tidies the address bar", asy
   await page.goto("/signin/?email=confirmed");
   await expect(page.getByText("Your email is confirmed.")).toBeVisible();
   await expect(page).toHaveURL(/\/signin\/?$/);
-  await expect(page.getByText("mira@example.com is confirmed.")).toBeVisible();
+  await expect(page.getByText("Email: mira@example.com is confirmed.")).toBeVisible();
   await page.goto("/signin/?email=link-expired");
   await expect(page.locator(".live-notice--error")).toContainText("That confirmation link has expired");
 });
@@ -614,6 +630,143 @@ test("without an email service, the profile makes no email promises", async ({ p
   await mockLiveBackend(page, true, true);
   await page.goto("/signin");
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Email" })).toHaveCount(0);
-  await expect(page.getByText("Email me about")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Notifications" })).toHaveCount(0);
+  await expect(page.getByText("Notify me about")).toHaveCount(0);
+});
+
+const confirmedPass = { id: "request-1", eventId: event.id, user: "guest-1", note: "Hi", status: "approved", token: "pass-token-1", checkedIn: false, ticketCode: "MF-123" };
+
+test("the entry pass can be saved, shared as a card without the code, and given up in two taps", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  sent.cancelled = undefined;
+  await page.goto(`/events/#view=pass&event=${event.id}`);
+  await expect(page.getByRole("heading", { name: event.title })).toBeVisible();
+  await expect(page.getByText("MF-123")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save pass to phone" }).click();
+  expect((await download).suggestedFilename()).toBe("a-small-board-game-evening-pass.png");
+
+  await page.getByRole("button", { name: "Share that you're going" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share that you're going" });
+  await expect(dialog.getByRole("img", { name: /Preview: I'm going to/ })).toBeVisible();
+  await expect(dialog).toContainText("It never shows your entry pass or the exact address.");
+  await dialog.getByLabel("Post", { exact: true }).check();
+  await expect(dialog.getByRole("img", { name: /Preview/ })).toBeVisible();
+  await dialog.getByLabel("Show my first name").check();
+  await expect(dialog.getByRole("img", { name: /Preview/ })).toBeVisible();
+  const card = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download image" }).click();
+  expect((await card).suggestedFilename()).toBe("a-small-board-game-evening-post.png");
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share that you're going" })).toBeFocused();
+
+  await page.getByRole("button", { name: "I can't make it" }).click();
+  await expect(page.getByText("Give up your place?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yes, give up my place" })).toBeFocused();
+  await page.getByRole("button", { name: "Keep my place" }).click();
+  expect(sent.cancelled).toBeUndefined();
+  await page.getByRole("button", { name: "I can't make it" }).click();
+  await page.getByRole("button", { name: "Yes, give up my place" }).click();
+  await expect(page.getByText("Your place has been given up.")).toBeVisible();
+  expect(sent.cancelled).toBe(event.id);
+});
+
+test("on the day, guests see a Today card and quick messages in the room", async ({ page }) => {
+  // The gathering is at 18:00 IST on its day; the browser's clock is set to 15:30 that day.
+  await page.clock.install({ time: new Date(`${event.date}T15:30:00+05:30`) });
+  const today = { ...event, id: "today-1", address: "12 MG Road, Kothrud", venuePoint: { latitude: 18.5, longitude: 73.8 } };
+  await mockLiveBackend(page, true, true, { extraEvents: [today], requests: [{ ...confirmedPass, eventId: "today-1" }] });
+  await page.goto("/my-gatherings");
+  const card = page.getByRole("region", { name: event.title }).or(page.locator(".live-today"));
+  await expect(card.first()).toContainText("Today · Starts in 2 h 30 min");
+  await expect(card.first()).toContainText("12 MG Road, Kothrud");
+  await expect(card.first().getByRole("link", { name: /Directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=18.5,73.8");
+  await card.first().getByRole("button", { name: "Room" }).click();
+  await page.getByRole("button", { name: "Running late, about 15 min" }).click();
+  await expect(page.getByRole("log").getByText("Running late, about 15 min")).toBeVisible();
+});
+
+test("the host checks guests in by name, offline too, and the check-ins sync when back online", async ({ page, context }) => {
+  await page.clock.install({ time: new Date(`${event.date}T17:45:00+05:30`) });
+  const hosted = { ...event, id: "hosted-today", host: "guest-1" };
+  await mockLiveBackend(page, true, true, { extraEvents: [hosted], requests: [
+    { id: "g1", eventId: hosted.id, user: "u1", status: "approved", guestName: "Aanya Rao", checkedIn: false, token: "", passHashes: [] },
+    { id: "g2", eventId: hosted.id, user: "u2", status: "approved", guestName: "Kabir Shah", checkedIn: true, token: "", passHashes: [] },
+    { id: "g3", eventId: hosted.id, user: "u3", status: "approved", guestName: "Zoya Ali", checkedIn: false, token: "", passHashes: [] },
+  ] });
+  sent.checkIns = [];
+  await page.goto(`/events/#view=checkin&event=${hosted.id}`);
+  await expect(page.getByText("1 of 3 guests arrived")).toBeVisible();
+  await page.getByRole("button", { name: "Check in Aanya Rao" }).click();
+  await expect(page.getByText("Aanya Rao checked in.")).toBeVisible();
+  await expect(page.getByText("2 of 3 guests arrived")).toBeVisible();
+  expect(sent.checkIns).toEqual([{ eventId: hosted.id, requestId: "g1" }]);
+
+  // Offline: requests never reach the server (routed requests would otherwise still be answered).
+  let offline = true;
+  await page.route("**/api/v1/**", (route) => offline ? route.abort("internetdisconnected") : route.fallback());
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Check in Zoya Ali" }).click();
+  await expect(page.getByText("Zoya Ali checked in. Saved on this phone")).toBeVisible();
+  await expect(page.getByText("3 of 3 guests arrived")).toBeVisible();
+  await expect(page.getByText("Arrived · not synced yet")).toBeVisible();
+  await expect(page.getByText("1 check-in is saved on this phone")).toBeVisible();
+  await page.getByLabel("Or type the entry code").fill("MF-999");
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  await expect(page.getByText(/Without signal, passes can be checked only if this phone opened Mehfil/)).toBeVisible();
+  await expectAccessible(page);
+
+  offline = false;
+  await context.setOffline(false);
+  await page.clock.runFor(1500); // The app waits a moment after reconnecting before syncing.
+  await expect(page.getByText("Synced 1 door check-in made offline.")).toBeVisible();
+  expect(sent.checkIns).toEqual([{ eventId: hosted.id, requestId: "g1" }, { eventId: hosted.id, requestId: "g3" }]);
+});
+
+test("without a connection, the saved pass still opens and says it is a saved copy", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  await page.goto("/my-gatherings");
+  await expect(page.getByRole("button", { name: "Pass" })).toBeVisible();
+  // The connection drops: every API call now fails as a network error.
+  await page.route("**/api/v1/**", (route) => route.abort("internetdisconnected"));
+  await page.goto(`/events/#view=pass&event=${event.id}`);
+  await page.reload();
+  await expect(page.getByText(/You're offline. Showing what's saved on this phone, updated/)).toBeVisible();
+  await expect(page.getByText("MF-123")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
+});
+
+test("signing out removes the saved copy from the phone", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  await page.goto("/my-gatherings");
+  await expect(page.getByRole("button", { name: "Pass" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mehfil-offline-v1"))).toContain("pass-token-1");
+  await page.route("https://mock.supabase.co/auth/v1/logout**", (route) => route.fulfill({ status: 204 }));
+  await page.getByRole("link", { name: "Mira" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("Signed out.")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mehfil-offline-v1"))).toBeNull();
+});
+
+test("with no connection at all, the app and the saved pass still open (production build)", async ({ page, context }) => {
+  test.skip(!process.env.TEST_PRODUCTION, "The service worker runs in production builds only");
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ short_name: "Mehfil", display: "standalone", start_url: "/my-gatherings/" });
+  await page.goto("/my-gatherings");
+  await expect(page.getByRole("button", { name: "Pass" })).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  // Let the worker keep the files this page loaded, including the pass screen loaded ahead.
+  await page.waitForFunction(async () => (await (await caches.open("mehfil-v1-static")).keys()).length > 5);
+  await page.waitForTimeout(1000);
+
+  await page.route("**/api/v1/**", (route) => route.abort("internetdisconnected"));
+  await context.setOffline(true);
+  await page.goto(`/events/#view=pass&event=${event.id}`);
+  await expect(page.getByText(/You're offline. Showing what's saved on this phone/)).toBeVisible();
+  await expect(page.getByText("MF-123")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
 });

@@ -2,7 +2,7 @@ import type { Event } from "@/types/domain";
 import { browseCategory } from "@/lib/live-categories";
 
 // 24×24 line icons, one per browse category.
-const icons: Record<string, string> = {
+export const icons: Record<string, string> = {
   Games: "M5 5h14v14H5ZM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01",
   Food: "M4 11h16a8 8 0 0 1-16 0ZM9 7c0-1 1-1.5 1-3M14 7c0-1 1-1.5 1-3",
   Outdoors: "M12 3 4 13h4l-5 6h18l-5-6h4ZM12 19v3",
@@ -19,7 +19,7 @@ const icons: Record<string, string> = {
   Other: "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z",
 };
 
-const hues: Record<string, number> = {
+export const hues: Record<string, number> = {
   Games: 28, Food: 12, Outdoors: 140, Sports: 200, Creative: 320, Music: 270, Tech: 220,
   Books: 35, Film: 350, Wellness: 160, Social: 250, Learning: 190, Volunteering: 0, Other: 60,
 };

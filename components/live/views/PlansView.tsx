@@ -1,5 +1,6 @@
 "use client";
 
+import TodayCard from "@/components/live/TodayCard";
 import type { Event } from "@/types/domain";
 import { dateLabel } from "@/lib/formatters";
 import { EmptyIcon, useLive } from "@/components/live/LiveContext";
@@ -18,6 +19,7 @@ export default function PlansView() {
       : started(a.item) ? 1 : -1);
 
   return <section className="live-panel"><h1>My gatherings</h1>
+    <TodayCard role="guest" />
     {!profile && <><p>Sign in to see your requests, confirmed places, and entry passes.</p><button className="primary" onClick={() => goThroughProfile("plans", "")}>Sign in</button></>}
     {plans.map(({ request, item }) => <div className="live-plan" key={request.id}>
       <div>

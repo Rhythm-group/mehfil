@@ -5,7 +5,7 @@ const coords = (p: Point) => `${p.latitude},${p.longitude}`;
 
 /** Opens the spot in Google Maps (the app on phones). Needs no API key. */
 export const mapsLink = (p: Point) => `https://www.google.com/maps/search/?api=1&query=${coords(p)}`;
-const directionsLink = (p: Point) => `https://www.google.com/maps/dir/?api=1&destination=${coords(p)}`;
+export const directionsTo = (p: Point) => `https://www.google.com/maps/dir/?api=1&destination=${coords(p)}`;
 
 /**
  * The venue pin for people who may see it (the host, and confirmed guests on the day): a small
@@ -18,7 +18,7 @@ export default function VenueMap({ point, title }: { point: Point; title: string
       src={`https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(MAPS_KEY)}&q=${coords(point)}&zoom=16`}
       loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
     <div className="live-venue-map-actions">
-      <a className="secondary" href={directionsLink(point)} target="_blank" rel="noopener noreferrer">Get directions<span className="live-sr-only"> in Google Maps (opens in a new tab)</span></a>
+      <a className="secondary" href={directionsTo(point)} target="_blank" rel="noopener noreferrer">Get directions<span className="live-sr-only"> in Google Maps (opens in a new tab)</span></a>
       <a className="live-link-button" href={mapsLink(point)} target="_blank" rel="noopener noreferrer">Open in Google Maps<span className="live-sr-only"> (opens in a new tab)</span></a>
     </div>
   </div>;

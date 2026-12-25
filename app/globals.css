@@ -1363,3 +1363,97 @@ nextjs-portal {
 .live-shell .live-choice--described .live-hint { margin:0; font-weight:400; }
 .live-shell .live-email-saved { min-height:1.25em; margin:.25rem 0 0; font-size:14px; color:var(--text-secondary); }
 .live-shell .live-unsubscribe form { margin:1rem 0; }
+
+/* Offline */
+.live-shell .live-offline { display:flex; align-items:center; gap:.6rem; margin:0 0 1rem; padding:.6rem .9rem; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-sunken); color:var(--text-primary); font-size:14px; }
+.live-shell .live-offline svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.live-shell .live-quick-replies { display:flex; gap:.5rem; overflow-x:auto; padding:.5rem 0 .25rem; scrollbar-width:none; }
+.live-shell .live-quick-replies::-webkit-scrollbar { display:none; }
+.live-shell .live-quick-replies button { flex:none; width:auto; min-height:36px; padding:.35rem .85rem; border:1px solid var(--border-strong); border-radius:999px; background:var(--surface-raised); color:var(--text-primary); font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; }
+.live-shell .live-quick-replies button:hover { background:var(--action-hover-tint); }
+.live-shell .live-quick-replies button:active { transform:scale(.96); }
+
+/* Entry pass */
+.live-shell .live-pass { max-width:420px; margin:1rem 0; border:1px solid var(--border-subtle); border-radius:20px; overflow:hidden; background:var(--surface-raised); box-shadow:var(--shadow-md); }
+.live-shell .live-pass-head { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; padding:16px 20px; background:var(--p-violet-600, #7130c4); color:#fff; }
+.live-shell .live-pass-kicker { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; opacity:.85; }
+.live-shell .live-pass-name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.live-shell .live-pass-details { padding:18px 20px 16px; }
+.live-shell .live-pass-details h1 { margin:0 0 6px; font-size:26px; line-height:1.2; }
+.live-shell .live-pass-details p { margin:0; font-size:15px; }
+.live-shell .live-pass-where { color:var(--text-secondary); margin-top:2px !important; }
+.live-shell .live-pass-stub { display:grid; justify-items:center; gap:10px; padding:20px 20px 22px; border-top:2px dashed var(--border-subtle); }
+.live-shell .live-pass-qr { width:240px; height:240px; padding:12px; border-radius:14px; background:#fff; box-sizing:content-box; }
+.live-shell .live-pass-code { display:grid; justify-items:center; gap:2px; margin:0; }
+.live-shell .live-pass-code span { font-size:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.1em; }
+.live-shell .live-pass-code code { font-size:22px; font-weight:700; letter-spacing:.08em; background:none; padding:0; }
+.live-shell .live-pass-status { margin:0; font-size:14px; color:var(--text-secondary); text-align:center; }
+.live-shell .live-pass-status[data-done] { display:flex; align-items:center; gap:.4rem; color:var(--text-primary); font-weight:600; font-size:16px; }
+.live-shell .live-pass-status svg, .live-shell .live-guest-status svg { width:18px; height:18px; fill:none; stroke:var(--success); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.live-shell .live-pass-warning { max-width:420px; }
+.live-shell .live-pass-actions, .live-shell .live-today-actions, .live-shell .live-confirm-actions { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+
+/* Today */
+.live-shell .live-today { margin:0 0 1.5rem; padding:18px 20px; border:1px solid var(--border-strong); border-left:4px solid var(--action-primary); border-radius:var(--radius-card); background:var(--surface-raised); }
+.live-shell .live-today-kicker { margin:0 0 4px; font-size:13px; font-weight:700; color:var(--text-accent); text-transform:uppercase; letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+.live-shell .live-today h2 { margin:0 0 4px; font-size:22px; }
+.live-shell .live-today p { margin:0; }
+.live-shell .live-today-where, .live-shell .live-today-arrivals { color:var(--text-secondary); }
+.live-shell .live-today-arrivals strong { color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.live-shell .live-today-actions { margin-bottom:0; }
+
+/* I can't make it */
+.live-shell .live-confirm { margin:1rem 0; padding:14px 16px; border:1px solid color-mix(in oklch, var(--danger) 55%, transparent); border-radius:var(--radius-card); background:var(--surface-raised); }
+.live-shell .live-confirm p { margin:0; }
+.live-shell .live-confirm-actions { margin-bottom:0; }
+.live-shell .live-danger-fill { background:var(--danger); border-color:var(--danger); color:#fff; }
+.live-shell[data-theme="dark"] .live-danger-fill { color:#2a0a10; }
+
+/* Door check-in */
+.live-shell .live-checkin-event { margin-top:-.25rem; color:var(--text-secondary); }
+.live-shell .live-arrivals { margin:1rem 0 1.25rem; }
+.live-shell .live-arrivals p { margin:0 0 6px; font-variant-numeric:tabular-nums; }
+.live-shell .live-arrivals-bar { height:8px; border-radius:999px; background:var(--surface-sunken); overflow:hidden; }
+.live-shell .live-arrivals-bar span { display:block; height:100%; background:var(--success); transition:width 200ms ease; }
+.live-shell .live-checkin-scan { display:grid; gap:.75rem; margin-bottom:1.5rem; }
+.live-shell .live-checkin-code { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.6rem; }
+.live-shell .live-checkin-code label { flex:1 1 220px; }
+.live-shell .live-checkin-queued { padding:.6rem .9rem; border-radius:var(--radius-control); background:var(--surface-sunken); font-size:14px; }
+.live-shell .live-checkin-search { display:grid; gap:.35rem; margin-bottom:.75rem; }
+.live-shell .live-guest-list { list-style:none; margin:0; padding:0; border:1px solid var(--border-subtle); border-radius:var(--radius-card); background:var(--surface-raised); }
+.live-shell .live-guest-list li { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:56px; padding:8px 14px; border-top:1px solid var(--border-subtle); }
+.live-shell .live-guest-list li:first-child { border-top:0; }
+.live-shell .live-guest-name { font-weight:600; }
+.live-shell .live-guest-status { display:inline-flex; align-items:center; gap:.35rem; font-size:14px; color:var(--text-secondary); }
+.live-shell .live-guest-status--waiting { color:var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) { .live-shell .live-arrivals-bar span { transition:none; } }
+
+/* Share card dialog */
+.live-share-dialog { width:min(760px, calc(100vw - 32px)); max-height:calc(100vh - 32px); padding:0; border:1px solid var(--border-subtle); border-radius:16px; background:var(--surface-raised); color:var(--text-primary); }
+.live-share-dialog::backdrop { background:rgb(0 0 0 / .55); }
+.live-share-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:14px 16px 0 20px; }
+.live-share-head h2 { margin:0; font-size:20px; }
+.live-share-close { display:grid; place-items:center; width:40px !important; height:40px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--text-primary); cursor:pointer; }
+.live-share-close:hover { background:var(--action-hover-tint); }
+.live-share-close svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.live-share-body { display:grid; grid-template-columns:minmax(180px, 260px) 1fr; gap:20px; padding:16px 20px 20px; }
+.live-share-preview { display:grid; place-items:center; aspect-ratio:9 / 16; border-radius:12px; background:var(--surface-sunken); overflow:hidden; }
+.live-share-preview[data-format="post"] { aspect-ratio:4 / 5; align-self:start; }
+.live-share-preview img { width:100%; height:100%; object-fit:contain; }
+.live-share-preview p { margin:0; font-size:14px; color:var(--text-secondary); }
+.live-share-options { display:grid; align-content:start; gap:.85rem; }
+.live-share-options .live-hint { margin:0; }
+.live-share-actions { display:flex; flex-wrap:wrap; gap:.6rem; }
+.live-share-status { min-height:1.25em; margin:0; font-size:14px; color:var(--text-secondary); }
+.live-segmented { display:inline-flex; margin:0; padding:3px; border:1px solid var(--border-strong); border-radius:999px; }
+.live-segmented legend { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.live-segmented label { position:relative; }
+.live-segmented input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; }
+.live-segmented span { display:block; padding:.4rem .9rem; border-radius:999px; font-size:14px; font-weight:600; }
+.live-segmented input:checked + span { background:var(--text-primary); color:var(--surface-raised); }
+.live-segmented input:focus-visible + span { outline:2px solid var(--focus-ring); outline-offset:2px; }
+@media (max-width: 600px) {
+  .live-share-body { grid-template-columns:1fr; }
+  .live-share-preview { max-height:46vh; justify-self:center; width:auto; height:46vh; }
+  .live-share-preview[data-format="post"] { height:auto; max-height:none; width:min(100%, 280px); }
+}

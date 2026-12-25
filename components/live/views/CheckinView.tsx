@@ -2,17 +2,71 @@
 
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { dateLabel } from "@/lib/formatters";
+import { dateLabel, timeLabel } from "@/lib/formatters";
 import { useLive } from "@/components/live/LiveContext";
 import { livePost } from "@/lib/api/live";
+import { isNetworkError, passHash, queueCheckIn, queuedCheckIns } from "@/lib/offline";
 
+/**
+ * Door check-in for the host: scan a pass, type its code, or pick a guest by name. Without signal,
+ * passes are matched on this phone and check-ins are queued until it is back online.
+ */
 export default function CheckinView() {
-  const { event, isHost, busy, run, go, showError, today } = useLive();
+  const { event, isHost, busy, setBusy, go, showError, setNotice, today, state, reload } = useLive();
   const [camera, setCamera] = useState(false);
+  const [query, setQuery] = useState("");
+  const [queued, setQueued] = useState(queuedCheckIns);
   const videoRef = useRef<HTMLVideoElement>(null);
   const eventId = event?.id;
 
-  const checkIn = (qrToken: string) => run(() => livePost("/organizer/check-in", { eventId, qrToken }), "Guest checked in.");
+  const guests = state.requests
+    .filter((r) => r.eventId === eventId && r.status === "approved")
+    .sort((a, b) => (a.guestName || "").localeCompare(b.guestName || ""));
+  const waiting = queued.filter((q) => q.eventId === eventId);
+  const arrived = new Set([...guests.filter((g) => g.checkedIn).map((g) => g.id), ...waiting.map((q) => q.requestId)]);
+  const nameOf = (id?: string) => guests.find((g) => g.id === id || g.user === id)?.guestName || "Guest";
+
+  // Back online, the app sends queued check-ins; refresh what this screen shows.
+  useEffect(() => {
+    const refresh = () => setQueued(queuedCheckIns());
+    window.addEventListener("online", refresh);
+    const timer = window.setInterval(refresh, 5000);
+    return () => { window.removeEventListener("online", refresh); window.clearInterval(timer); };
+  }, []);
+
+  const checkIn = async (target: { pass?: string; requestId?: string }) => {
+    if (!eventId) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      try {
+        const result = await livePost<{ guestId: string }>("/organizer/check-in",
+          target.requestId ? { eventId, requestId: target.requestId } : { eventId, qrToken: target.pass });
+        setNotice(`${nameOf(target.requestId || result.guestId)} checked in.`);
+        await reload().catch(() => undefined);
+      } catch (error) {
+        if (!isNetworkError(error)) throw error;
+        // No signal: check the pass against the guest list saved on this phone.
+        let guest = target.requestId ? guests.find((g) => g.id === target.requestId) : undefined;
+        if (!guest && target.pass) {
+          if (!guests.some((g) => g.passHashes?.length)) {
+            throw new Error("Without signal, passes can be checked only if this phone opened Mehfil with signal today or yesterday. Check the guest in by name below.");
+          }
+          const hash = await passHash(target.pass);
+          guest = guests.find((g) => g.passHashes?.includes(hash));
+        }
+        if (!guest) throw new Error("This pass isn't on the guest list for this gathering.");
+        if (arrived.has(guest.id)) throw new Error(`${guest.guestName || "This guest"} is already checked in.`);
+        queueCheckIn({ eventId, requestId: guest.id, at: new Date().toISOString() });
+        setQueued(queuedCheckIns());
+        setNotice(`${guest.guestName || "Guest"} checked in. Saved on this phone; it syncs when you're back online.`);
+      }
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Scan frames from the rear camera until a QR code is read, then check that pass in.
   useEffect(() => {
@@ -29,7 +83,7 @@ export default function CheckinView() {
         video.srcObject = stream;
         await video.play();
         const canvas = document.createElement("canvas");
-        const context = canvas.getContext("2d");
+        const context = canvas.getContext("2d", { willReadFrequently: true });
         const tick = () => {
           if (stopped) return;
           if (video.readyState === 4 && context) {
@@ -38,14 +92,14 @@ export default function CheckinView() {
             context.drawImage(video, 0, 0);
             const image = context.getImageData(0, 0, canvas.width, canvas.height);
             const code = jsQR(image.data, image.width, image.height);
-            if (code) { setCamera(false); checkIn(code.data); return; }
+            if (code) { setCamera(false); void checkIn({ pass: code.data }); return; }
           }
           frame = requestAnimationFrame(tick);
         };
         tick();
       } catch {
         setCamera(false);
-        showError("Camera unavailable. Enter the guest's code instead.");
+        showError("Camera unavailable. Enter the guest's code, or check them in by name.");
       }
     })();
     return () => {
@@ -53,20 +107,46 @@ export default function CheckinView() {
       cancelAnimationFrame(frame);
       stream?.getTracks().forEach((track) => track.stop());
     };
+    // checkIn reads the latest guest list each time it runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, eventId, isHost]);
 
-  return <section className="live-panel"><button className="back" onClick={() => go("host")}>← Host studio</button>
-    {!event || !isHost ? <p>Only the event host can check guests in.</p> : <>
-      <h1>Door check-in · {event.title}</h1>
-      <p>Check-in opens on the gathering day, up to two hours before it starts, and closes when it ends. Used and removed passes are rejected.</p>
-      {event.date !== today ? <p className="live-next-step">Come back on {dateLabel(event.date)} to check guests in.</p> : <>
-        <form onSubmit={(e) => { e.preventDefault(); checkIn(String(new FormData(e.currentTarget).get("pass"))); }}>
-          <label>Entry code <input name="pass" required autoComplete="off" /></label>
-          <button className="primary" disabled={busy}>Check in guest</button>
-        </form>
-        {!camera ? <button className="secondary" onClick={() => setCamera(true)}>Scan QR with camera</button>
+  if (!event || !isHost) return <section className="live-panel"><button className="back" onClick={() => go("host")}>← Host studio</button><p>Only the host can check guests in.</p></section>;
+
+  const shown = guests.filter((g) => !query || (g.guestName || "").toLowerCase().includes(query.trim().toLowerCase()));
+  const share = guests.length ? Math.round((arrived.size / guests.length) * 100) : 0;
+  return <section className="live-panel live-checkin">
+    <button className="back" onClick={() => go("host", event.id)}>← Host studio</button>
+    <h1>Door check-in</h1>
+    <p className="live-checkin-event">{event.title} · {dateLabel(event.date)}, {timeLabel(event.time)} IST</p>
+    {guests.length > 0 && <div className="live-arrivals">
+      <p><strong>{arrived.size} of {guests.length}</strong> {guests.length === 1 ? "guest" : "guests"} arrived</p>
+      <div className="live-arrivals-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>
+    </div>}
+    {event.date !== today ? <p className="live-next-step">Check-in opens on {dateLabel(event.date)}, two hours before the start. Open this page with signal that day and it works even if the venue has none.</p> : <>
+      {waiting.length > 0 && <p className="live-checkin-queued" role="status">{waiting.length} {waiting.length === 1 ? "check-in is" : "check-ins are"} saved on this phone and will sync when you&apos;re back online.</p>}
+      <div className="live-checkin-scan">
+        {!camera ? <button className="primary" onClick={() => setCamera(true)}>Scan a pass</button>
           : <><video ref={videoRef} playsInline muted className="live-video" aria-label="QR camera preview" /><button className="secondary" onClick={() => setCamera(false)}>Stop camera</button></>}
-      </>}
+        <form className="live-checkin-code" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; void checkIn({ pass: String(new FormData(form).get("pass")) }).then(() => form.reset()); }}>
+          <label>Or type the entry code <input name="pass" required autoComplete="off" autoCapitalize="characters" placeholder="MF-…" /></label>
+          <button className="secondary" disabled={busy}>Check in</button>
+        </form>
+      </div>
     </>}
+    <h2>Guests</h2>
+    {guests.length > 6 && <label className="live-checkin-search">Find a guest <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Type a name" /></label>}
+    {!guests.length ? <p className="live-hint">No confirmed guests yet.</p>
+      : <ul className="live-guest-list">
+        {shown.map((guest) => <li key={guest.id} data-arrived={arrived.has(guest.id) || undefined}>
+          <span className="live-guest-name">{guest.guestName || "Guest"}</span>
+          {arrived.has(guest.id)
+            ? <span className="live-guest-status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{waiting.some((q) => q.requestId === guest.id) ? "Arrived · not synced yet" : "Arrived"}</span>
+            : event.date === today
+              ? <button type="button" className="secondary" disabled={busy} onClick={() => void checkIn({ requestId: guest.id })} aria-label={`Check in ${guest.guestName || "guest"}`}>Check in</button>
+              : <span className="live-guest-status live-guest-status--waiting">Not yet</span>}
+        </li>)}
+        {!shown.length && <li className="live-hint">No guest matches “{query}”.</li>}
+      </ul>}
   </section>;
 }

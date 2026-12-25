@@ -1,5 +1,6 @@
 "use client";
 
+import TodayCard from "@/components/live/TodayCard";
 import { dateLabel, timeLabel } from "@/lib/formatters";
 import LiveArt from "@/components/live/LiveArt";
 import { EmptyIcon, useLive } from "@/components/live/LiveContext";
@@ -16,6 +17,7 @@ export default function DiscoverView() {
   const count = `${discover.length}${feedHasMore ? "+" : ""} upcoming ${discover.length === 1 && !feedHasMore ? "gathering" : "gatherings"}`;
 
   return <>
+    <TodayCard role="guest" />
     <section className="page-heading live-discovery-heading"><div><h1>Find your next gathering.</h1><p>Meet people nearby through small gatherings.</p></div><a className="secondary" {...linkTo("host")}>Host a meetup →</a></section>
     <div className="live-filters">
       <label>Search gatherings <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Games, music, a city or neighbourhood…" /></label>
