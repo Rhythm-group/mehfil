@@ -241,9 +241,27 @@ async function expectAccessible(page: Page) {
   expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([]);
 }
 
-test("live discovery filters and a direct gathering link keep the user oriented", async ({ page }) => {
+test("visitors land on a page that shows what Mehfil is, and signed-in people skip it", async ({ page }) => {
   await mockLiveBackend(page, false);
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: /people nearby/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Join Mehfil" }).first()).toHaveAttribute("href", "/signin/");
+  await page.getByRole("button", { name: "Carrom" }).click();
+  await expect(page.getByRole("heading", { name: "Carrom on the terrace" })).toBeVisible();
+  await page.getByRole("button", { name: "Count me in" }).click();
+  await expect(page.getByRole("status")).toContainText("A practice run");
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await mockLiveBackend(page, true);
+  await page.goto("/");
+  // The first visit to /events compiles it in the dev server.
+  await expect(page).toHaveURL(/\/events\/?$/, { timeout: 20000 });
+});
+
+test("live discovery filters and a direct gathering link keep the user oriented", async ({ page }) => {
+  await mockLiveBackend(page, false);
+  await page.goto("/events");
   await expect(page.getByRole("heading", { name: "Find your next gathering." })).toBeVisible();
   await expectAccessible(page);
   await page.screenshot({ path: "test-results/live-discovery.png", fullPage: true });

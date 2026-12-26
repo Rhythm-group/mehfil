@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:3000/ (it redirects to `/events`).
+Open http://127.0.0.1:3000/. Signed-out visitors see the landing page; signed-in people are sent to `/events`.
 
 ## Checks
 
