@@ -24,3 +24,10 @@ export function momentLabel(iso: string): string {
   const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).replace(":00", "").toLowerCase();
   return `${day}, ${time}`;
 }
+
+/** The two parts of a date block: { weekday: "Sun", day: "3" }. */
+export function dayBlock(date: string) {
+  const d = new Date(date + "T12:00:00+05:30");
+  const part = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-IN", { ...options, timeZone: "Asia/Kolkata" });
+  return { weekday: part({ weekday: "short" }), day: part({ day: "numeric" }) };
+}

@@ -244,15 +244,21 @@ async function expectAccessible(page: Page) {
 test("visitors land on a page that shows what Mehfil is, and signed-in people skip it", async ({ page }) => {
   await mockLiveBackend(page, false);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: /people nearby/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Join Mehfil" }).first()).toHaveAttribute("href", "/signin/");
-  await page.getByRole("button", { name: "Carrom" }).click();
-  await expect(page.getByRole("heading", { name: "Carrom on the terrace" })).toBeVisible();
-  await page.getByRole("button", { name: "Count me in" }).click();
-  await expect(page.getByRole("status")).toContainText("A practice run");
+  await expect(page.getByRole("heading", { level: 1, name: "Carrom on a terrace. One seat left." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Join or sign in" })).toHaveAttribute("href", "/signin/");
+  await expect(page.getByRole("link", { name: "See what's on" }).first()).toHaveAttribute("href", "/events/");
+  // Picking a photo turns the headline into that gathering.
+  const cricket = page.getByRole("button", { name: "Gully cricket, all levels" });
+  await cricket.click();
+  await expect(cricket).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { level: 1, name: "Gully cricket at seven. Three short." })).toBeVisible();
+  // Without a database the listings are examples, and say so.
+  await expect(page.getByText("These are examples.")).toBeVisible();
   await expectAccessible(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}px`).toBe(true);
+  }
   await mockLiveBackend(page, true);
   await page.goto("/");
   // The first visit to /events compiles it in the dev server.

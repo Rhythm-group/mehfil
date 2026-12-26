@@ -1,26 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const footerLinks = [
-  ["/legal/guidelines/", "Community guidelines"],
-  ["/legal/host-rules/", "Host rules"],
-  ["/legal/terms/", "Terms"],
-  ["/legal/privacy/", "Privacy"],
-  ["/legal/cookies/", "Cookies"],
-  ["/grievance/", "Report a concern"],
-  ["/credits/", "Photo credits"],
-] as const;
+import { footerLinks } from "./footer-links";
 
 export function SiteFooter() {
   return <footer className="live-footer"><span>Mehfil</span><nav aria-label="Policies">{footerLinks.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav></footer>;
-}
-
-/** The name with its marigold, the flower at every Indian get-together. */
-export function Wordmark() {
-  return <span className="wordmark">
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="#e4641f">{[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <ellipse key={a} cx="12" cy="5.5" rx="3.4" ry="5" transform={`rotate(${a} 12 12)`} />)}<circle cx="12" cy="12" r="3.2" fill="#1f1b16" /></svg>mehfil
-  </span>;
 }
 
 export function ThemeIcon({ theme }: { theme: "light" | "dark" }) {

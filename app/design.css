@@ -1,0 +1,80 @@
+/* Mehfil design system: tokens and the shared pieces built on them. See docs/design-system.md.
+   Everything is scoped to .mf, so screens still on the older .live-shell styles are unaffected. */
+
+.mf {
+  /* Primitives: only the roles below may use these */
+  --p-white:#fff; --p-black:#11100f; --p-ink:#141210; --p-paper:#f6f3ef;
+  --p-orange:#ff5c22; --p-orange-light:#ff7442; --p-orange-deep:#b93600; --p-orange-pale:#ff8656;
+
+  /* Roles */
+  --surface-base:var(--p-white); --surface-sunken:#f3f1ee; --surface-ink:var(--p-ink); --on-surface-ink:var(--p-paper); --on-surface-ink-muted:#c9c1b8;
+  --text-primary:var(--p-ink); --text-secondary:#625c55;
+  --border-subtle:#dedad4; --border-strong:#8b847c;
+  --action:var(--p-orange); --action-hover:var(--p-orange-light); --on-action:var(--p-ink); /* 6.4:1. White on this orange fails. */
+  --text-accent:var(--p-orange-deep); --focus-ring:var(--p-orange-deep);
+  --photo-edge:rgb(0 0 0 / .1);
+  --radius:14px; --gutter:max(16px, 4vw, calc((100vw - 1240px) / 2), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --ease:cubic-bezier(.2,0,0,1);
+
+  min-height:100vh; background:var(--surface-base); color:var(--text-primary);
+  font-family:var(--font-archivo), system-ui, sans-serif; font-size:16px; line-height:1.5; overflow-wrap:break-word; overflow-x:clip;
+}
+.mf[data-theme="dark"] {
+  color-scheme:dark;
+  --surface-base:var(--p-black); --surface-sunken:#1e1c1a;
+  --text-primary:var(--p-paper); --text-secondary:#aba39a;
+  --border-subtle:#36322e; --border-strong:#7d756d;
+  --text-accent:var(--p-orange-pale); --focus-ring:var(--p-orange-pale);
+  --photo-edge:rgb(255 255 255 / .14);
+}
+
+/* Base */
+.mf :is(h1, h2, h3, p, ol, ul) { margin:0; padding:0; }
+.mf :is(ol, ul) { list-style:none; }
+.mf :is(h1, h2) { font-weight:850; font-stretch:80%; letter-spacing:-.022em; line-height:.95; text-wrap:balance; }
+.mf h2 { font-size:clamp(34px, 5vw, 64px); }
+.mf h3 { font-size:20px; font-weight:700; line-height:1.2; letter-spacing:-.01em; }
+.mf a { color:inherit; }
+.mf button { width:auto; font-family:inherit; color:inherit; cursor:pointer; }
+.mf :is(a, button, summary):focus-visible { outline:3px solid var(--focus-ring); outline-offset:3px; }
+.mf-wrap { padding-inline:var(--gutter); }
+
+/* Buttons: one orange action per view, everything else quiet */
+.mf .mf-btn { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:0 24px; border:0; border-radius:var(--radius); background:var(--action); color:var(--on-action); font-size:17px; font-weight:750; text-decoration:none; transition:background-color .12s, transform .15s var(--ease); }
+.mf .mf-btn:hover { background:var(--action-hover); }
+.mf .mf-btn:active { transform:scale(.96); }
+.mf .mf-btn--quiet { background:var(--surface-sunken); color:var(--text-primary); }
+.mf .mf-btn--quiet:hover { background:var(--border-subtle); }
+.mf .mf-btn--small { min-height:44px; padding:0 18px; font-size:16px; }
+
+/* Wordmark: the dot on the i is the only colour */
+.mf-mark { display:inline-flex; font-weight:900; font-stretch:80%; font-size:30px; line-height:1; letter-spacing:-.025em; font-variant-ligatures:none; }
+.mf-mark i { position:relative; margin-left:.03em; font-style:normal; }
+.mf-mark i::after { content:""; position:absolute; left:50%; top:.06em; width:.19em; height:.19em; margin-left:-.095em; border-radius:50%; background:var(--action); }
+
+/* Date block: cut out of the photo's bottom-left corner */
+.mf-date { position:absolute; z-index:1; left:0; bottom:0; display:grid; padding:8px 14px 0 0; border-top-right-radius:var(--radius); background:var(--surface-base); color:var(--text-primary); font-stretch:80%; line-height:1; text-align:left; }
+.mf-date small { font-size:15px; font-weight:750; }
+.mf-date b { font-size:46px; font-weight:900; line-height:.88; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+
+/* Cover: any photo a host uploads, or a type-only cover when there is none */
+.mf-cover { position:relative; overflow:hidden; aspect-ratio:4 / 3; border-radius:var(--radius) var(--radius) var(--radius) 0; background:var(--surface-sunken); container-type:inline-size; }
+.mf-cover::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--photo-edge); pointer-events:none; }
+.mf-cover img { display:block; width:100%; height:100%; object-fit:cover; }
+.mf-cover[data-tall] { background:var(--surface-ink); }
+.mf-cover[data-tall] .mf-cover-photo { position:relative; object-fit:contain; }
+.mf-cover .mf-cover-backdrop { position:absolute; inset:0; filter:blur(24px) brightness(.6); transform:scale(1.2); }
+.mf-cover-type { height:100%; padding:14px 18px; background:var(--action); color:var(--on-action); }
+.mf-cover-type span { display:block; font-size:calc(min(23, 180 / var(--letters)) * 1cqw); font-weight:900; font-stretch:75%; line-height:.85; letter-spacing:-.05em; white-space:nowrap; }
+
+/* Gathering card */
+.mf-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap:36px 22px; }
+.mf-card { display:block; border-radius:var(--radius); text-decoration:none; }
+.mf-card .mf-cover-photo { transition:transform .35s var(--ease); }
+a.mf-card:hover .mf-cover-photo { transform:scale(1.03); }
+.mf .mf-card h3 { margin-top:12px; font-size:21px; }
+.mf .mf-card p { margin-top:4px; color:var(--text-secondary); }
+.mf-card-facts { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-top:8px; font-weight:700; }
+.mf-few { padding:0 8px; border-radius:6px; background:var(--action); color:var(--on-action); }
+
+@media (prefers-reduced-motion: reduce) { .mf, .mf * { transition:none !important; } }
