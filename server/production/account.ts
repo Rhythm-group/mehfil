@@ -3,6 +3,7 @@ import { adminDb, ApiFailure, dbResult } from "./config";
 import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
 import { takeAction } from "./limits";
+import { emptyStorageFolder } from "./maintenance";
 
 const rows = (result: { data: any; error: any }): any[] => dbResult({ data: result.data || [], error: result.error });
 
@@ -59,14 +60,6 @@ export async function exportMyData(req: NextRequest) {
   } catch (error) { return fail(error); }
 }
 
-/** Removes every file in a storage folder (a person's photos or cover images). */
-async function emptyFolder(bucket: string, folder: string) {
-  const storage = adminDb().storage.from(bucket);
-  const { data } = await storage.list(folder, { limit: 1000 });
-  const paths = (data || []).map((file: { name: string }) => `${folder}/${file.name}`);
-  if (paths.length) await storage.remove(paths);
-}
-
 /**
  * POST /users/me/delete { confirm: "DELETE" } — deletes the account. Upcoming gatherings they host
  * are cancelled and their places given up (everyone affected is told), then their data, photos
@@ -81,7 +74,7 @@ export async function deleteMyAccount(req: NextRequest) {
     const result = dbResult(await db.rpc("mehfil_delete_account", { p_user_id: user.id }));
     // The account is gone; files and the sign-in are cleaned up after. A failure here is logged,
     // not shown, since the person's data has already been deleted.
-    await Promise.all([emptyFolder("avatars", user.id), emptyFolder("event-covers", user.id)]).catch((error) =>
+    await Promise.all([emptyStorageFolder(db, "avatars", user.id), emptyStorageFolder(db, "event-covers", user.id)]).catch((error) =>
       console.error("[account] files not removed", error));
     const { error } = await db.auth.admin.deleteUser(user.id);
     if (error) console.error(`[account] sign-in not removed: ${error.message}`);
