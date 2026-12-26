@@ -75,11 +75,11 @@ export default function ProfileView() {
       if (returnTo && profileIsComplete(signedInProfile)) {
         go(returnTo.view, returnTo.id, "", true);
         setReturnTo(null);
-        setNotice("Signed in. You can continue where you left off.");
+        setNotice("Welcome back. You can continue where you left off.");
       } else {
         setNotice(profileIsComplete(signedInProfile)
-          ? "Signed in. Your gatherings are ready."
-          : "Signed in. Add your name, email, and date of birth to continue.");
+          ? "Welcome back. Your gatherings are ready."
+          : "Welcome to Mehfil! Add your name, email and date of birth to finish setting up your account.");
       }
     } catch (error) { showError(error); }
     finally { setBusy(false); }
@@ -89,10 +89,11 @@ export default function ProfileView() {
     : returnTo?.view === "plans" ? "see your gatherings" : "return to your gathering";
 
   return <section className="live-panel">
-    <h1>{profile ? "Your profile" : "Sign in"}</h1>
+    <h1>{profile ? "Your profile" : "Sign in or sign up"}</h1>
     {returnTo && <p className="live-next-step">Next: {nextLabel}.</p>}
     {!profile ? <>
-      <p>Enter your mobile number and we'll text you a code. No password needed.</p>
+      <p>Enter your mobile number and we&apos;ll text you a code. No password needed.</p>
+      <p className="live-hint">New to Mehfil? It&apos;s the same steps: if the number is new, we&apos;ll create your account once it&apos;s verified.</p>
       {!otpSent ? <form onSubmit={sendOtp}>
         <label>Mobile number <span className="live-phone-field"><span aria-hidden="true">+91</span><input inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" pattern="[0-9]{10}" onInvalid={(e) => e.currentTarget.setCustomValidity("Enter your 10-digit mobile number.")} onInput={(e) => e.currentTarget.setCustomValidity("")} value={phone} onChange={(e) => setPhone(nationalDigits(e.target.value))} required /></span></label>
         <button className="primary" disabled={busy}>Send code</button>
@@ -100,7 +101,7 @@ export default function ProfileView() {
         <p className="live-otp-sent">Code sent to <strong>+91 {phone.slice(0, 5)} {phone.slice(5)}</strong> · <button type="button" className="live-link-button" onClick={() => { setOtpSent(false); setOtp(""); }}>Change number</button></p>
         <form onSubmit={verifyOtp}>
           <label>Code from the text message <input inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} required autoFocus /></label>
-          <button className="primary" disabled={busy}>Verify and sign in</button>
+          <button className="primary" disabled={busy}>Verify and continue</button>
         </form>
         <p className="live-otp-resend">
           {cooldown > 0

@@ -607,6 +607,8 @@ test("signing in shows where the code went, waits before resending, and allows c
   await page.route("https://mock.supabase.co/auth/v1/otp**", (route) => { codesSent++; return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
   await page.clock.install();
   await page.goto("/signin");
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  await expect(page.getByText("New to Mehfil? It's the same steps")).toBeVisible();
   await page.getByLabel("Mobile number").fill("9876543210");
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByText("Code sent to +91 98765 43210")).toBeVisible();
