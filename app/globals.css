@@ -1512,3 +1512,13 @@ nextjs-portal {
 .live-shell .live-plus-one--claim { border-left:4px solid var(--action-primary); }
 .live-shell .live-plus-one-done { margin:.75rem 0; }
 .live-shell .live-guest-name .live-chip { margin-left:.5rem; font-weight:500; }
+
+/* Your data: download and delete */
+.live-shell .live-account-data { margin:1.5rem 0; padding-top:1.25rem; border-top:1px solid var(--border-subtle); }
+.live-shell .live-account-data h2 { margin:0 0 .35rem; font-size:18px; }
+.live-shell .live-delete-account { margin-top:1.25rem; }
+.live-shell .live-delete-account summary { cursor:pointer; color:var(--danger); font-weight:600; }
+.live-shell .live-delete-account > div { display:grid; gap:.75rem; margin-top:.75rem; padding:14px 16px; border:1px solid color-mix(in oklch, var(--danger) 55%, transparent); border-radius:var(--radius-card); background:var(--surface-raised); }
+.live-shell .live-delete-account ul { margin:0; padding-left:1.2rem; display:grid; gap:.35rem; }
+.live-shell .live-delete-account p { margin:0; }
+.live-shell .live-edit-note { max-width:70ch; }

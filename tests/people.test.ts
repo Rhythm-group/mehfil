@@ -41,3 +41,26 @@ test("sentences after a name ending in an initial get one full stop", () => {
   assert.equal(withStop("You unblocked Mira"), "You unblocked Mira.");
   assert.equal(withStop("Done!"), "Done!");
 });
+
+test("editing a gathering, downloading data and deleting an account require sign-in", async () => {
+  const eventRoute = await import("../app/api/v1/events/[id]/route");
+  const exportRoute = await import("../app/api/v1/users/me/export/route");
+  const deleteRoute = await import("../app/api/v1/users/me/delete/route");
+  assert.equal((await eventRoute.PATCH(req("/api/v1/events/e1", { method: "PATCH", body: "{}" }), params({ id: "e1" }))).status, 401);
+  assert.equal((await exportRoute.GET(req("/api/v1/users/me/export"))).status, 401);
+  assert.equal((await deleteRoute.POST(req("/api/v1/users/me/delete", { method: "POST", body: '{"confirm":"DELETE"}' }))).status, 401);
+});
+
+test("a change notice says what changed and what it was before", async () => {
+  const { noticeCopy } = await import("../lib/notification-copy");
+  const copy = noticeCopy("gathering_changed", {
+    eventTitle: "Chess evening", eventDate: "2026-12-31", eventTime: "19:00", area: "Baner", city: "Pune",
+    changed: ["when", "where"], previousDate: "2026-12-31", previousTime: "18:00", previousArea: "Kothrud", previousCity: "Pune",
+  });
+  assert.equal(copy.title, "Chess evening has changed");
+  assert.match(copy.body, /now on Thu, 31 Dec at 7 pm IST \(was Thu, 31 Dec at 6 pm\)/);
+  assert.match(copy.body, /now in Baner, Pune \(was Kothrud, Pune\)\. The exact address appears in Mehfil on the day\./);
+  assert.match(copy.body, /Your place is kept/);
+  const timeOnly = noticeCopy("gathering_changed", { eventTitle: "Chess", eventDate: "2026-12-31", eventTime: "19:00", changed: ["when"] });
+  assert.doesNotMatch(timeOnly.body, /now in/);
+});

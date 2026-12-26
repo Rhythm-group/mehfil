@@ -61,7 +61,8 @@ export default function NotificationBell() {
       {state.notifications.length ? <ul>
         {state.notifications.map((notice) => {
           const copy = noticeCopy(notice.kind, notice.data);
-          const link = linkTo(copy.view, copy.view === "discover" ? "" : notice.eventId);
+          // A notice whose gathering no longer exists leads to Discover.
+          const link = notice.eventId ? linkTo(copy.view, copy.view === "discover" ? "" : notice.eventId) : linkTo("discover");
           return <li key={notice.id}>
             <a href={link.href} data-unread={fresh.has(notice.id) || undefined} onClick={(e) => { setOpen(false); link.onClick(e); }}>
               <strong>{fresh.has(notice.id) && <span className="live-sr-only">New: </span>}{copy.title}</strong>

@@ -77,6 +77,20 @@ export function listingFromEvent(event: Event): ListingForm {
   };
 }
 
+/** Editing a published gathering: everything as it is now, including its date and time. */
+export function listingForEdit(event: Event): ListingForm {
+  return { ...listingFromEvent(event), date: event.date, time: event.time, end: event.end };
+}
+
+/** What confirmed guests will be told about if this edit is saved. */
+export function majorChanges(before: ListingForm, after: ListingForm) {
+  const changed: Array<"when" | "where"> = [];
+  if (before.date !== after.date || before.time !== after.time || before.end !== after.end) changed.push("when");
+  if (before.city.trim() !== after.city.trim() || before.area.trim() !== after.area.trim() || before.address.trim() !== after.address.trim()
+    || JSON.stringify(before.pin) !== JSON.stringify(after.pin)) changed.push("where");
+  return changed;
+}
+
 /** Field-level checks for one section; mirrors the server's validation so errors appear next to the field. */
 export function validateSection(form: ListingForm, section: SectionKey, today: string): FieldErrors {
   const errors: FieldErrors = {};

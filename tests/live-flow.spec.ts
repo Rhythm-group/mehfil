@@ -13,7 +13,7 @@ const event = {
 
 type MockOptions = { people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
 const FRIEND_TOKEN = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
-const sent: { claimed?: boolean; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
+const sent: { edited?: Record<string, any>; deleted?: Record<string, unknown>; claimed?: boolean; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
   let profile = {
@@ -120,6 +120,19 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       const created = { ...payload, id: "created-event", host: "guest-1", status: "published" };
       events = [...events, created];
       return reply(created);
+    }
+    const editing = events.find((item) => pathname === `/api/v1/events/${item.id}`);
+    if (editing && method === "PATCH") {
+      sent.edited = JSON.parse(route.request().postData() || "{}");
+      events = events.map((e) => e === editing ? { ...e, ...sent.edited } : e);
+      return reply({ event: events.find((e) => e.id === editing.id), changed: ["when", "where"], told: 2 });
+    }
+    if (pathname === "/api/v1/users/me/export") {
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "Content-Disposition": 'attachment; filename="mehfil-data-2026-12-26.json"' }, body: JSON.stringify({ profile: { name: profile.name } }) });
+    }
+    if (pathname === "/api/v1/users/me/delete" && method === "POST") {
+      sent.deleted = JSON.parse(route.request().postData() || "{}");
+      return reply({ deleted: true });
     }
     const detail = events.find((item) => pathname === `/api/v1/events/${item.id}`);
     if (detail) return reply(detail);
@@ -377,7 +390,7 @@ test("a verified host publishes through the sectioned form, with inline checks a
   expect(sent.created).toMatchObject({ conditions: { friendsWelcome: true }, venuePoint: { latitude: 18.507399, longitude: 73.807648 }, priceInr: 200, questions: ["Have you played chess before?"], city: "Pune" });
   await page.getByRole("button", { name: "Manage guest list" }).click();
   await expect(page.getByRole("tab", { name: /Current/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("0 of 7 confirmed")).toBeVisible();
+  await expect(page.getByText("0 of 7 places taken")).toBeVisible();
 });
 
 test("Host studio separates current gatherings and drafts from history", async ({ page }) => {
@@ -953,4 +966,65 @@ test("hosts see parties on requests, and decide once for a guest and their frien
   await expect(riya).toBeVisible();
   await expect(riya.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await expect(page.locator(".live-row", { hasText: "Dev Iyer" })).toContainText("+1 friend · invite not accepted yet");
+});
+
+test("a host edits a gathering people have joined: limits are explained, and guests are told about a new time and place", async ({ page }) => {
+  const mine = { ...event, id: "mine-1", title: "Sunday sketching", host: "guest-1", address: "12 MG Road", capacity: 6, questions: [], conditions: { minAge: 0 } };
+  await mockLiveBackend(page, true, true, { extraEvents: [mine], requests: [
+    { id: "g1", eventId: "mine-1", user: "u1", status: "approved", guestName: "Aanya Rao", seats: 1, checkedIn: false, token: "" },
+    { id: "g2", eventId: "mine-1", user: "u2", status: "approved", guestName: "Kabir Shah", seats: 1, checkedIn: false, token: "" },
+  ] });
+  sent.edited = undefined;
+  await page.goto("/host?event=mine-1");
+  await page.locator("#host-event-mine-1").getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("heading", { name: "Edit gathering" })).toBeVisible();
+  await expect(page.getByText(/2 people have asked to join, so who can join and the questions stay as they are/)).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Sunday sketching");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(event.date);
+  await page.getByLabel("Start time").fill("19:00");
+  await page.getByLabel("End time").fill("21:00");
+  await page.getByLabel("Neighbourhood").fill("Baner");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("radio", { name: "18 and over" })).toBeDisabled();
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Places can't go below those taken (2 guests + the host).
+  await page.getByLabel("Group size").fill("2");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("2 places are already taken, so the group can't be smaller than 3 including you.")).toBeVisible();
+  await page.getByLabel("Group size").fill("6");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText(/everyone who has asked to join will be told about the new date and time and place/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved. 2 guests were told about the new date and time and place.")).toBeVisible();
+  expect(sent.edited).toMatchObject({ time: "19:00", end: "21:00", area: "Baner", capacity: 6 });
+  await expect(page).toHaveURL(/\/r\/mine-1\/?$/);
+});
+
+test("anyone can download their data and delete their account after reading what happens", async ({ page }) => {
+  const hosted = { ...event, id: "mine-1", title: "Sunday sketching", host: "guest-1" };
+  await mockLiveBackend(page, true, true, { extraEvents: [hosted], requests: [confirmedPass] });
+  sent.deleted = undefined;
+  await page.route("https://mock.supabase.co/auth/v1/logout**", (route) => route.fulfill({ status: 204 }));
+  await page.goto("/signin");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download my data" }).click();
+  expect((await download).suggestedFilename()).toBe("mehfil-data-2026-12-26.json");
+  await page.getByText("Delete my account", { exact: true }).first().click();
+  await expect(page.getByText(/Your upcoming gathering \(Sunday sketching\) will be cancelled, and guests will be told/)).toBeVisible();
+  await expect(page.getByText(/Your place or request will be given up/)).toBeVisible();
+  await expect(page.getByText(/one-way code from your DigiLocker check, for 180 days/)).toBeVisible();
+  const remove = page.getByRole("button", { name: "Delete my account" });
+  await expect(remove).toBeDisabled();
+  await page.getByLabel("Type DELETE to confirm").fill("delete");
+  await expect(remove).toBeDisabled();
+  await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await expectAccessible(page);
+  await remove.click();
+  await expect(page.getByText("Your account has been deleted.")).toBeVisible();
+  expect(sent.deleted).toEqual({ confirm: "DELETE" });
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mehfil-offline-v1"))).toBeNull();
 });

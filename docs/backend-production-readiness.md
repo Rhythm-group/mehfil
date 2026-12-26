@@ -1,14 +1,14 @@
 # Mehfil backend production readiness
 
-Last reviewed: 1 December 2026
+Last reviewed: 26 December 2026
 
-## Website flow update (1 December 2026)
+## Current state (26 December 2026)
 
-The live product now has `/events`, `/create`, `/signin?next=...`, and `/r/:id?join=1` routes. Discovery has 14 categories, date filters, search, a mobile-friendly card grid, and persistent light/dark mode. The native reservation and host flows remain backed by the atomic database operations described below.
+Since the first review the product has gained: Aadhaar host verification through DigiLocker (pluggable, not yet connected to live credentials), a sectioned listing form with drafts, cover photos and venue pins, gathering rooms with live updates over Supabase Realtime, a paged and CDN-cached public feed (the 100-event cap is gone), host trust facts on listings, email and phone notifications with an outbox, an installable app that opens offline with the guest's pass, door check-in that works without signal, profiles with photos, following, blocking, bringing a friend (+1), editing published gatherings, data download and account deletion. `docs/backend-operations.md` describes each.
 
-The grievance form writes to a private database queue and returns a reference, but alerting, human response, verified email/address, and legal review remain release gates. The legal pages are product drafts and do not establish statutory compliance on their own.
+All fourteen migrations apply in order on a fresh local PostgreSQL with the Supabase stand-ins in `scripts/local-supabase-bootstrap.sql`, and the local checks pass: reservation lifecycle, 100 concurrent attempts for one seat (exactly one confirmed), notifications, people, +1 and account deletion (`scripts/local-*-smoke.sql`). **None of this has run against a staging Supabase project yet**, which remains the first release gate.
 
-The live discovery state endpoint still has a 100-event cap. Server-side filtered pagination is needed before large-scale promotion. New migrations and complaint operations have not been verified against a staging Supabase project.
+The grievance form writes to a private queue and returns a reference, but alerting, human response, verified contact details and legal review remain release gates. The legal pages are product drafts and do not establish statutory compliance on their own.
 
 ## Assessment
 
@@ -21,7 +21,7 @@ The original website was a browser-local demo with a partial API and Supabase ad
 - Reservation, waitlist promotion, host approval/removal, one-use check-in, and event cancellation run in database functions. Seat-changing operations lock the event row.
 - A production migration removes fictional seed accounts, revokes direct browser table access, adds relevant indexes, and limits function execution to the service role.
 - Public event responses mask addresses and coordinates. Guest passes are visible only to their owners. Room access follows current approval, and feedback requires checked-in attendance.
-- The live UI includes phone sign-in, profiles, event creation, requests, room messages, QR passes and scanning, host applications, and safety reports.
+- The live UI includes phone sign-in, profiles, event creation, requests, room messages, QR passes and scanning, and safety reports. (Host applications were later replaced by DigiLocker verification.)
 - CI now runs tests, TypeScript checks, and a production build on pushes and pull requests.
 - Local PostgreSQL tests covered reservation lifecycle, cancellation, privilege grants, and 100 concurrent attempts for one seat. Staging tests remain required.
 
@@ -40,10 +40,10 @@ The original website was a browser-local demo with a partial API and Supabase ad
 
 ## Reservation rules
 
-1. `capacity` is the total group size, including the host. Available guest seats are `capacity - 1`.
+1. `capacity` is the total group size, including the host. Available guest seats are `capacity - 1`. Seats taken are the sum of confirmed requests' `seats`: a guest bringing a friend holds 2, and the friend's own request holds 0 and follows the guest's status.
 2. Open, free events confirm the earliest eligible request while a seat remains.
 3. Host-reviewed requests remain pending until the host approves them. Approval consumes a seat only when the database transaction commits. A full event puts the request on the waitlist.
-4. The waitlist is ordered by database creation time and request ID. No payment or gender category receives an implicit priority. A cancelled confirmed seat promotes the earliest eligible request. In host-review mode, promotion returns the guest to the host queue.
+4. The waitlist is ordered by database creation time and request ID; promotion takes the earliest request that fits the free seats, so a party of two is never split. No payment or gender category receives an implicit priority. A cancelled confirmed seat promotes the earliest eligible request. In host-review mode, promotion returns the guest to the host queue.
 5. One row represents a user's request for an event. Retries return its current state; a cancelled request can be reopened with a new pass token.
 6. Checked-in requests cannot be cancelled or removed through the ordinary flow. Every host override should be audited.
 7. Online payments need a short-lived seat hold, a server-created order, verified settlement, and idempotent webhooks before paid events can launch. Pay-at-venue is a separate unpaid state.
@@ -71,10 +71,12 @@ The existing gender quota code is not suitable for launch. The browser sends onl
 - Authorization tests cover public, guest, host, and unrelated user access to every private endpoint.
 - Database outage and rejected writes return errors without changing the UI to a confirmed state.
 - Duplicate request, cancellation, promotion, and check-in retries are safe and persistent.
-- No public response or browser storage contains private addresses before release, pass tokens belonging to others, phone numbers, or reports.
-- Payment and KYC claims are disabled until their providers and operational review are complete.
+- No public response or browser storage contains private addresses before release, pass tokens belonging to others, phone numbers, or reports. (By design, a signed-in person's own phone keeps a copy of their own upcoming passes and, once revealed, their own gathering's address, so they open offline; it is removed after the gathering and on sign-out.)
+- Outside services are configured and tested in staging: the SMS provider for sign-in codes, DigiLocker credentials, Resend with a verified sending domain and bounce webhook, Web Push keys, pg_cron and pg_net with the Vault secrets, and the Google Maps key restricted to the site.
+- Counsel has reviewed data retention after account deletion (safety reports kept without the account, the host identity code kept 180 days) and the privacy notice.
+- Online payment stays disabled until a provider and operational review are complete. Host identity is verified only through DigiLocker; its mock provider is refused in production builds.
 - Production health checks exercise the database, and operators have logs, alerts, backups, and a report-response process.
 
 ## Rollout recommendation
 
-Release authenticated, free events first. Enable online payment, gender quotas, and automated identity checks only after their separate integrations and tests pass. The demo, with its fixed OTP, seeded identities and simulated receipts, has been removed from the codebase.
+Release authenticated, free and pay-at-venue gatherings first, with DigiLocker host verification once its credentials are live. Enable online payment and gender quotas only after their separate integrations and tests pass. The demo, with its fixed OTP, seeded identities and simulated receipts, has been removed from the codebase.

@@ -86,7 +86,7 @@ export async function startVerification(req: NextRequest) {
 /** DigiLocker redirects the browser here. Always answers with a redirect back to the Host page. */
 export async function completeVerification(req: NextRequest) {
   const origin = siteOrigin(req);
-  const back = (result: "verified" | "cancelled" | "expired" | "mismatch" | "duplicate" | "not_linked" | "failed") => {
+  const back = (result: "verified" | "cancelled" | "expired" | "mismatch" | "duplicate" | "retired" | "not_linked" | "failed") => {
     const response = NextResponse.redirect(`${origin}/host/?verification=${result}`, 303);
     response.cookies.set(STATE_COOKIE, "", { path: "/api/v1/host/verification", maxAge: 0 });
     return response;
@@ -115,6 +115,9 @@ export async function completeVerification(req: NextRequest) {
     const idHash = identityHash(provider.id, identity.subject);
     const owner = dbResult(await db.from("host_verifications").select("user_id").eq("id_hash", idHash).maybeSingle());
     if (owner && owner.user_id !== claimed.user_id) return back("duplicate");
+    // An identity behind an account deleted in the last 180 days can't verify a new host account yet.
+    const retired = dbResult(await db.from("retired_identities").select("id_hash").eq("id_hash", idHash).maybeSingle());
+    if (retired) return back("retired");
 
     dbResult(await db.from("host_verifications").upsert({
       user_id: claimed.user_id, document_type: "aadhaar", provider: provider.id,

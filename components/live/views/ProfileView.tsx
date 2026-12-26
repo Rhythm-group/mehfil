@@ -1,5 +1,6 @@
 "use client";
 
+import AccountData from "@/components/live/AccountData";
 import { withStop } from "@/lib/formatters";
 import ProfilePhoto from "@/components/live/ProfilePhoto";
 import { LIVE_CATEGORIES } from "@/lib/live-categories";
@@ -150,6 +151,7 @@ export default function ProfileView() {
           <button type="button" className="secondary" disabled={busy} onClick={() => run(() => liveRequest(`/people/${encodeURIComponent(person.id)}/block`, { method: "DELETE" }), withStop(`You unblocked ${person.name}`))}>Unblock</button>
         </li>)}</ul>
       </section>}
+      {profileIsComplete(profile) && <AccountData />}
       <button className="secondary" disabled={busy} onClick={() => run(async () => {
         // This phone's notifications belong to this account; stop them before signing out.
         await disablePush();

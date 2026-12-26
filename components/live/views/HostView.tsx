@@ -21,6 +21,7 @@ const RESULT_MESSAGES: Record<string, { text: string; error?: boolean }> = {
   expired: { text: "That verification link expired. Please start again.", error: true },
   mismatch: { text: "We couldn't match the verification to this browser. Start again from the same device and browser.", error: true },
   duplicate: { text: "This Aadhaar is already linked to another Mehfil account. Each person can have one host account.", error: true },
+  retired: { text: "This Aadhaar was used by a Mehfil account that was deleted recently, so it can't verify a new host account yet. If you think this is a mistake, contact us through Report a concern.", error: true },
   not_linked: { text: "Your DigiLocker account isn't linked to an Aadhaar number. Link Aadhaar in DigiLocker, then try again.", error: true },
   failed: { text: "Verification didn't complete. Please try again in a few minutes.", error: true },
 };
@@ -226,13 +227,14 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
       <h3 tabIndex={-1}>{item.title}</h3>
       <p className="live-host-meta">{dateLabel(item.date)} · {timeLabel(item.time)}–{timeLabel(item.end)} IST · {item.area}, {item.city}</p>
       <p className="live-host-stats">
-        <span className="live-chip">{confirmed.length} of {item.capacity - 1} confirmed</span>
+        <span className="live-chip">{confirmed.reduce((sum, r) => sum + (r.seats ?? 1), 0)} of {item.capacity - 1} places taken</span>
         {pending.length > 0 && <span className="live-chip live-chip--attention">{pending.length} awaiting review</span>}
         {waitlisted.length > 0 && <span className="live-chip">{waitlisted.length} waitlisted</span>}
         <span className="live-chip">{priceText(item.priceInr)}</span>
       </p>
       <div className="live-host-actions">
         <button className="secondary" onClick={() => go("event", item.id)}>View listing</button>
+        {!started && <button className="secondary" onClick={() => go("create", `edit:${item.id}`)}>Edit</button>}
         {item.date === today && <button className="secondary" onClick={() => go("checkin", item.id)}>Door check-in</button>}
         <button className="secondary" onClick={() => go("room", item.id)}>Room</button>
         {!started && <button className="secondary live-danger" disabled={busy} onClick={() => {

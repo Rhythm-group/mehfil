@@ -23,6 +23,8 @@ export type NoticeData = {
   count?: number; guestName?: string; confirmed?: number; pending?: number; hostName?: string;
   /** +1: the friend's first name, or the first name of the guest who invited them. */
   friendName?: string; inviterName?: string;
+  /** A host's edit: which of "when" and "where" changed, and what they were before. */
+  changed?: Array<"when" | "where">; previousDate?: string; previousTime?: string; previousArea?: string; previousCity?: string;
 };
 
 type NoticeCopy = {
@@ -78,6 +80,13 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
     case "host_summary": {
       const pending = data.pending ? `, ${plural(data.pending, "request", "requests")} waiting for you` : "";
       return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", title: `Tomorrow you're hosting ${t}`, body: `${plural(data.confirmed || 0, "guest", "guests")} confirmed${pending}. Use door check-in to scan passes as people arrive.` };
+    }
+    case "gathering_changed": {
+      const changes = [
+        data.changed?.includes("when") && when && `It's now on ${when}${data.previousDate && data.previousTime ? ` (was ${dateLabel(data.previousDate)} at ${timeLabel(data.previousTime)})` : ""}.`,
+        data.changed?.includes("where") && `It's now in ${where || "a new place"}${data.previousArea ? ` (was ${[data.previousArea, data.previousCity].filter(Boolean).join(", ")})` : ""}. The exact address appears in Mehfil on the day.`,
+      ].filter(Boolean).join(" ");
+      return { ...base, showDetails: false, title: `${t} has changed`, body: `${changes} Your place is kept. If it no longer works for you, you can give it up from the gathering page.` };
     }
     case "friend_claimed":
       return { ...base, title: `${data.friendName || "Your friend"} accepted your +1 for ${t}`, body: "They have their own place with you, and their own entry pass once you're confirmed." };

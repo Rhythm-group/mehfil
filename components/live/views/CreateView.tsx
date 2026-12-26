@@ -9,7 +9,7 @@ import { useLive } from "@/components/live/LiveContext";
 import { livePost, liveRequest } from "@/lib/api/live";
 import { LIVE_CATEGORIES } from "@/lib/live-categories";
 import {
-  SECTIONS, emptyListing, listingFromDraft, listingFromEvent, priceText, toEventPayload, validateSection,
+  SECTIONS, emptyListing, listingForEdit, listingFromDraft, listingFromEvent, majorChanges, priceText, toEventPayload, validateSection,
   type FieldErrors, type ListingForm,
 } from "@/components/live/listing";
 
@@ -78,11 +78,24 @@ export default function CreateView() {
   const previousStep = useRef(step);
   const section = SECTIONS[step];
   const last = SECTIONS.length - 1;
+  // Editing a published gathering (?draft=edit:<eventId>).
+  const editId = route.id.startsWith("edit:") ? route.id.slice(5) : "";
+  const editing = editId ? state.events.find((e) => e.id === editId && e.host === userId) : undefined;
+  const [original, setOriginal] = useState<ListingForm | null>(null);
+  const editRequests = state.requests.filter((r) => r.eventId === editId && ["pending", "approved", "waitlisted"].includes(r.status));
+  const locked = editRequests.length > 0;
+  const seatsTaken = editRequests.filter((r) => r.status === "approved").reduce((sum, r) => sum + (r.seats ?? 1), 0);
 
   // Open a saved draft (?draft=<id>) or copy a past gathering (?draft=copy:<eventId>).
   useEffect(() => {
     const id = route.id;
     if (!id || !profile?.hostVerified) { setLoading(false); return; }
+    if (id.startsWith("edit:")) {
+      if (editing) { const current = listingForEdit(editing); setForm(current); setOriginal(current); setReached(last); }
+      else showError("That gathering can't be edited. It may have started or been cancelled.");
+      setLoading(false);
+      return;
+    }
     if (id.startsWith("copy:")) {
       const source = state.events.find((e) => e.id === id.slice(5));
       if (source) { setForm(listingFromEvent(source)); setReached(last); }
@@ -176,6 +189,23 @@ export default function CreateView() {
         return;
       }
     }
+    if (editing) {
+      // The server enforces these too; checking here keeps the error next to the field.
+      if (Number(form.capacity) - 1 < seatsTaken) { goTo(3); showErrors({ capacity: `${seatsTaken} ${seatsTaken === 1 ? "place is" : "places are"} already taken, so the group can't be smaller than ${seatsTaken + 1} including you.` }); return; }
+      const before = original?.pricing === "venue" ? Number(original.price) : 0;
+      const after = form.pricing === "venue" ? Number(form.price) : 0;
+      if (locked && after > before) { goTo(3); showErrors({ price: "The price can't go up once guests have joined. You can lower it or keep it." }); return; }
+      let result: { changed: string[]; told: number } | null = null;
+      run(async () => { result = await liveRequest<{ changed: string[]; told: number }>(`/events/${encodeURIComponent(editId)}`, { method: "PATCH", body: JSON.stringify(toEventPayload(form, userId)) }); },
+        "Changes saved.")
+        .then((saved) => {
+          if (!saved) return;
+          const outcome = result as { changed: string[]; told: number } | null;
+          go("event", editId, "", true);
+          if (outcome?.told) setNotice(`Changes saved. ${outcome.told} ${outcome.told === 1 ? "guest was" : "guests were"} told about the new ${outcome.changed.map((c) => c === "when" ? "date and time" : "place").join(" and ")}.`);
+        });
+      return;
+    }
     let created: Event | null = null;
     run(async () => { created = await livePost<Event>("/events", { ...toEventPayload(form, userId), draftId }); }, "Gathering published.")
       .then((saved) => { if (saved && created) go("event", (created as Event).id, "", true); });
@@ -201,13 +231,16 @@ export default function CreateView() {
       <div className="live-next-step"><p>Verify your identity with Aadhaar through DigiLocker before publishing a gathering. It takes about a minute.</p><button className="primary" onClick={() => go("host", "")}>Verify your identity</button></div>
     </section>;
   }
-  if (loading) return <section className="live-panel"><p role="status">Loading your draft…</p></section>;
+  if (loading) return <section className="live-panel"><p role="status">{editId ? "Loading your gathering…" : "Loading your draft…"}</p></section>;
+  if (editId && !editing) return <section className="live-panel"><button className="back" onClick={() => go("host", "")}>← Host studio</button><p>That gathering can&apos;t be edited. It may have started or been cancelled.</p></section>;
+  const toldAbout = editing && original ? majorChanges(original, form) : [];
 
   const questionsLeft = MAX_QUESTIONS - form.questions.length;
 
   return <section className="live-create">
-    <button className="back" onClick={() => go("host", "")}>← Host studio</button>
-    <h1>{draftId ? "Finish your draft" : "Host a new gathering"}</h1>
+    <button className="back" onClick={() => go("host", editId)}>← Host studio</button>
+    <h1>{editing ? "Edit gathering" : draftId ? "Finish your draft" : "Host a new gathering"}</h1>
+    {editing && locked && <p className="live-hint live-edit-note">{editRequests.length} {editRequests.length === 1 ? "person has" : "people have"} asked to join, so who can join and the questions stay as they are, places can&apos;t go below those taken, and the price can&apos;t go up. If you change the date, time or place, they&apos;ll all be told.</p>}
     <div className="live-create-layout">
       <nav className="live-stepper" aria-label="Listing sections">
         <div className="live-stepper-progress" aria-hidden="true"><span style={{ width: `${((step + 1) / SECTIONS.length) * 100}%` }} /></div>
@@ -282,13 +315,14 @@ export default function CreateView() {
         </>}
 
         {section.key === "eligibility" && <>
-          <fieldset className="live-choice-group">
+          {locked && <p className="live-next-step">Who can join and the questions can&apos;t change now that people have asked to join. Friends can still be switched on or off.</p>}
+          <fieldset className="live-choice-group" disabled={locked}>
             <legend>Age limit</legend>
             {([["0", "Everyone"], ["18", "18 and over"], ["21", "21 and over"]] as const).map(([value, label]) =>
               <label key={value} className="live-choice"><input type="radio" name="minAge" value={value} checked={form.minAge === value} onChange={() => set("minAge", value)} /><span>{label}</span></label>)}
             <p className="live-hint">Checked against each guest's date of birth.</p>
           </fieldset>
-          <fieldset className="live-choice-group">
+          <fieldset className="live-choice-group" disabled={locked}>
             <legend>Only for</legend>
             <label className="live-choice"><input type="checkbox" checked={form.studentsOnly} onChange={(e) => set("studentsOnly", e.target.checked)} /><span>Students</span></label>
             <label className="live-choice"><input type="checkbox" checked={form.womenOnly} onChange={(e) => set("womenOnly", e.target.checked)} /><span>Women</span></label>
@@ -299,7 +333,7 @@ export default function CreateView() {
             <label className="live-choice live-choice--described"><input type="checkbox" checked={form.friendsWelcome} onChange={(e) => set("friendsWelcome", e.target.checked)} />
               <span><strong>Guests may bring one friend</strong><span className="live-hint">A guest and their friend count as two places. The friend accepts with their own Mehfil account and gets their own pass; you decide once, for both.</span></span></label>
           </fieldset>
-          <fieldset className="live-choice-group">
+          <fieldset className="live-choice-group" disabled={locked}>
             <legend>Questions for guests <span className="live-optional">(optional, up to {MAX_QUESTIONS})</span></legend>
             <p className="live-hint">Guests answer these when they ask to join. You'll see the answers with each request.</p>
             {form.questions.map((question, index) => {
@@ -345,6 +379,9 @@ export default function CreateView() {
           </Field>
         </>}
 
+        {section.key === "review" && editing && <p className="live-next-step" role="status">{toldAbout.length
+          ? `When you save, everyone who has asked to join will be told about the new ${toldAbout.map((c) => c === "when" ? "date and time" : "place").join(" and ")}. Confirmed guests keep their place and can give it up in one tap.`
+          : "Nothing here changes the date, time or place, so guests won't get a notice."}</p>}
         {section.key === "review" && <div className="live-review">
           {form.photo && <img className="live-review-cover" src={form.photo} alt="Cover photo" />}
           <ReviewBlock title="Basics" onEdit={() => goTo(0)} rows={[["Title", form.title], ["Category", form.category], ["Description", form.description]]} />
@@ -372,10 +409,10 @@ export default function CreateView() {
         <div className="live-create-actions">
           {step > 0 && <button type="button" className="secondary" onClick={() => goTo(step - 1)}>Back</button>}
           <span className="live-create-actions-spacer" />
-          <button type="button" className="secondary" disabled={saving || busy} aria-busy={saving || undefined} onClick={() => void saveDraft()}>{saving ? "Saving…" : "Save draft"}</button>
+          {!editing && <button type="button" className="secondary" disabled={saving || busy} aria-busy={saving || undefined} onClick={() => void saveDraft()}>{saving ? "Saving…" : "Save draft"}</button>}
           {step < last
             ? <button type="submit" className="primary" disabled={checking || uploading} aria-busy={checking || undefined}>Continue</button>
-            : <button type="submit" className="primary" disabled={busy}>Publish gathering</button>}
+            : <button type="submit" className="primary" disabled={busy}>{editing ? "Save changes" : "Publish gathering"}</button>}
         </div>
       </form>
     </div>

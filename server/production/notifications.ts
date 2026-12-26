@@ -90,7 +90,7 @@ async function pushNotices(notices: any[]) {
   await Promise.all(notices.flatMap((notice) => {
     const copy = noticeCopy(notice.kind, notice.data as NoticeData);
     if (!prefs.get(notice.user_id)?.[copy.category]) return [];
-    const message = { title: copy.title, body: copy.body, url: pathFor(copy.view, notice.event_id || ""), tag: `${notice.kind}:${notice.event_id || notice.id}` };
+    const message = { title: copy.title, body: copy.body, url: notice.event_id ? pathFor(copy.view, notice.event_id) : pathFor("discover"), tag: `${notice.kind}:${notice.event_id || notice.id}` };
     return subscriptions.filter((sub) => sub.user_id === notice.user_id).map(async (sub) => {
       const result = await sendPush(sub, message);
       if (result === "gone") gone.push(sub.endpoint);
@@ -141,6 +141,8 @@ async function deliver(notice: any, user: any, event: any, place: string | undef
   const copy = noticeCopy(notice.kind, notice.data as NoticeData);
   if (!prefsOf(user)[copy.category]) return { status: "skipped", error: "Turned off in settings" };
   if (notice.event_id && !event) return { status: "skipped", error: "Gathering no longer exists" };
+  // A notice whose gathering was deleted (its host deleted their account) keeps only what's still true.
+  if (!event && (BEFORE_START.has(notice.kind) || NEEDS_PLACE.has(notice.kind))) return { status: "skipped", error: "Gathering no longer exists" };
   if (BEFORE_START.has(notice.kind) && (event.status !== "published" || startsAt(event) <= Date.now())) {
     return { status: "skipped", error: "Gathering started or was cancelled" };
   }
@@ -150,7 +152,7 @@ async function deliver(notice: any, user: any, event: any, place: string | undef
   const email = renderEmail({
     title: copy.title, body: copy.body,
     details: copy.showDetails ? noticeDetails(notice.data) : undefined,
-    cta: { label: copy.cta, url: `${site}${pathFor(copy.view, notice.event_id || "")}` },
+    cta: notice.event_id ? { label: copy.cta, url: `${site}${pathFor(copy.view, notice.event_id)}` } : { label: "Find a gathering", url: `${site}${pathFor("discover")}` },
     reason: REASONS[copy.category], settingsUrl: `${site}/signin/`,
     unsubscribe: { url: `${site}/email/unsubscribe/?token=${encodeURIComponent(unsubscribeToken(user.id, copy.category))}`, category: copy.category },
   });

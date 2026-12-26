@@ -1,6 +1,6 @@
 import { after, type NextRequest } from "next/server";
 import { createHash } from "node:crypto";
-import { dbEventToDomain, dbRequestToDomain, dbReviewToDomain } from "@/server/db/mappers";
+import { dbEventToDomain, dbRequestToDomain, dbReviewToDomain, domainEventToDbInsert } from "@/server/db/mappers";
 import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
 import type { Event, Request, State } from "@/types/domain";
@@ -161,6 +161,27 @@ export async function eventDetail(req: NextRequest, id: string) {
   } catch (error) { return fail(error); }
 }
 
+/** A listing from the create or edit form, checked the same way for both. */
+function listingFromBody(body: any, id: string, hostId: string): Event {
+  const event: Event = {
+    ...body, id, host: hostId,
+    questions: Array.isArray(body.questions) ? body.questions.map((q: unknown) => String(q).trim()).filter(Boolean) : [],
+    meetingPoint: typeof body.meetingPoint === "string" && body.meetingPoint.trim() ? body.meetingPoint.trim() : undefined,
+    photo: typeof body.photo === "string" && body.photo ? body.photo : undefined,
+    priceInr: Number(body.priceInr) > 0 ? Number(body.priceInr) : 0,
+    // Only a well-formed pin is stored; anything else is dropped rather than saved.
+    venuePoint: body.venuePoint && typeof body.venuePoint === "object"
+      ? { latitude: Number(body.venuePoint.latitude), longitude: Number(body.venuePoint.longitude) }
+      : undefined,
+  };
+  try { validateEvent(event, { photoPrefix: coverPhotoPrefix() }); } catch (error) { throw new ApiFailure((error as Error).message, 400); }
+  if (!event.city || !findCity(event.city)) throw new ApiFailure("Choose a supported city", 400);
+  if (event.date < indiaDate() || (event.date === indiaDate() && event.time <= indiaTime())) {
+    throw new ApiFailure("Choose an upcoming event time", 400);
+  }
+  return event;
+}
+
 export async function createEvent(req: NextRequest) {
   try {
     const user = await currentUser(req);
@@ -169,29 +190,29 @@ export async function createEvent(req: NextRequest) {
     const body = await req.json();
     const draftId = typeof body.draftId === "string" ? body.draftId : "";
     delete body.draftId;
-    const event: Event = {
-      ...body, id: crypto.randomUUID(), host: user.id,
-      questions: Array.isArray(body.questions) ? body.questions.map((q: unknown) => String(q).trim()).filter(Boolean) : [],
-      meetingPoint: typeof body.meetingPoint === "string" && body.meetingPoint.trim() ? body.meetingPoint.trim() : undefined,
-      photo: typeof body.photo === "string" && body.photo ? body.photo : undefined,
-      priceInr: Number(body.priceInr) > 0 ? Number(body.priceInr) : 0,
-      // Only a well-formed pin is stored; anything else is dropped rather than saved.
-      venuePoint: body.venuePoint && typeof body.venuePoint === "object"
-        ? { latitude: Number(body.venuePoint.latitude), longitude: Number(body.venuePoint.longitude) }
-        : undefined,
-    };
-    try { validateEvent(event, { photoPrefix: coverPhotoPrefix() }); } catch (error) { throw new ApiFailure((error as Error).message, 400); }
-    if (!event.city || !findCity(event.city)) throw new ApiFailure("Choose a supported city", 400);
-    if (event.date < indiaDate() || (event.date === indiaDate() && event.time <= indiaTime())) {
-      throw new ApiFailure("Choose an upcoming event time", 400);
-    }
-    const { domainEventToDbInsert } = await import("@/server/db/mappers");
+    const event = listingFromBody(body, crypto.randomUUID(), user.id);
     const { data, error } = await adminDb().from("events")
       .insert(domainEventToDbInsert(event)).select("*").single();
     const created = dbResult({ data, error });
     // Publishing from a draft removes the draft; a failure here should not undo the published event.
     if (draftId) await adminDb().from("event_drafts").delete().eq("id", draftId).eq("host_id", user.id);
     return ok(visibleEvent(created, user.id), 201);
+  } catch (error) { return fail(error); }
+}
+
+/**
+ * PATCH /events/:id — the host edits a published gathering. The database applies the limits once
+ * guests have joined and tells guests about a new date, time or place.
+ */
+export async function editEvent(req: NextRequest, id: string) {
+  try {
+    const user = await currentUser(req);
+    const event = listingFromBody(await req.json(), id, user.id);
+    const { id: _id, host_id: _host, ...patch } = domainEventToDbInsert(event);
+    const result = await rpc("mehfil_edit_event", { p_event_id: id, p_host_id: user.id, p_patch: patch });
+    sendQueuedSoon();
+    const row = dbResult(await adminDb().from("events").select("*").eq("id", id).single());
+    return ok({ event: visibleEvent(row, user.id), changed: result.changed as string[], told: result.told as number });
   } catch (error) { return fail(error); }
 }
 
