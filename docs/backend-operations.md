@@ -14,9 +14,9 @@ The production frontend signs users in through Supabase phone OTP. Every private
 
 ## Host approval
 
-Users can submit a host application in Host studio. An operator must review the person, venue permission, and safety information outside the app. The application cannot approve itself. After a successful review, an operator with direct database access updates `public.host_applications.status` to `approved` and `public.users.host_verified` to `true` for the same `user_id`. Record the decision and reviewer in an operational audit system before launch; the current schema does not yet provide that audit trail.
+Hosts verify their identity with Aadhaar through DigiLocker (see "Host identity verification" below); a successful check sets `public.users.host_verified`. The older manual flow (`public.host_applications`, approved by an operator in the database) is no longer used by the app.
 
-The public app accepts only free events. Paid creation and checkout are deliberately rejected until a real payment provider, settlement verification, refunds, and reconciliation exist.
+Free and priced gatherings are both supported. For priced ones, guests pay the host directly by UPI; there is no payment gateway, and Mehfil never holds the money. See "Payments by UPI" below.
 
 ## Safety reports
 
@@ -106,6 +106,8 @@ Money goes straight from guest to host; Mehfil never holds it and can't see it. 
 - **The host** marks it `received`, or `not received` (back to `due` with at least 12 more hours), from Host studio: `POST /api/v1/requests/:id/payment/`. They can also mark a guest paid in cash.
 - **Every 5 minutes** `mehfil_payment_deadlines` reminds guests 6 hours before their deadline and releases unpaid (`due`) places past it (`expired`), promoting the waitlist. A place with a reference entered is never released automatically. For 30 minutes after a release the guest can still enter their reference (paid right at the deadline): the place comes back, marked `sent`, if it's still free and the gathering hasn't started; otherwise it becomes `refund_due` and the host is asked to refund.
 - **Refunds.** A paid place (`sent` or `received`) ended by the guest more than 24 hours before, by the host removing them, or by the host cancelling the gathering becomes `refund_due`. The host is reminded and marks it `refunded` from the "Refunds to send" list. Leaving within 24 hours keeps the payment.
+
+A UPI reference can be given for one booking only (a unique index, and a clear error). Lowering a gathering's price re-prices places not yet paid; guests who already paid the old price are owed the difference, and the host is told (`host_price_lowered`). Making it free cancels what's owed. At the door, checking in a guest who hasn't paid asks the host to confirm (they may pay in cash); after a scan, the host is told if the payment isn't confirmed. Mehfil can't verify a reference against the bank: a made-up one only delays the release until the host marks it not received.
 
 Only the guest who pays and the host see a payment. Room members see nothing; the host sees each guest's status in the room and at door check-in.
 

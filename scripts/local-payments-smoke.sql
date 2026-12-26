@@ -191,3 +191,30 @@ BEGIN
   PERFORM pg_temp.expect('bad UPI ID refused', pg_temp.refused($q$INSERT INTO public.host_payment_details VALUES ('pay-host2', 'not a upi id')$q$, 'new row for relation "host_payment_details" violates check constraint "host_payment_details_upi_id_check"')::text, 'true');
   RAISE NOTICE 'payments smoke: all checks passed';
 END $$;
+
+-- Review fixes (migration 19): one booking per UPI reference; price cuts follow through.
+INSERT INTO public.events (id, title, category, area, city, date, time, end_time, capacity, host_id, description, address, join_mode, friends_welcome, price_inr)
+VALUES ('pay-cut', 'Pottery II', 'Creative', 'Kothrud', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 5, '18:00', '20:00', 6, 'pay-host', 'Clay.', 'Private', 'open', true, 500);
+DO $$
+DECLARE r public.requests;
+BEGIN
+  PERFORM public.mehfil_reserve('pay-cut', 'pay-a', 'Hi');
+  PERFORM public.mehfil_reserve('pay-cut', 'pay-b', 'Hi', 2);
+  PERFORM public.mehfil_reserve('pay-cut', 'pay-c', 'Hi');
+  -- A reference already used for another booking is refused; the same guest can resend their own.
+  PERFORM public.mehfil_mark_paid('pay-cut', 'pay-a', '555500001111');
+  PERFORM pg_temp.expect('reference reuse refused', pg_temp.refused($q$SELECT public.mehfil_mark_paid('pay-cut', 'pay-c', '555500001111')$q$, 'This UPI reference has already been used')::text, 'true');
+  PERFORM pg_temp.expect('own reference again is fine', (public.mehfil_mark_paid('pay-cut', 'pay-a', '555500001111')).payment_status, 'sent');
+  PERFORM pg_temp.expect('the index backs it up', pg_temp.refused($q$UPDATE public.requests SET payment_ref = '555500001111' WHERE event_id = 'pay-cut' AND user_id = 'pay-c'$q$, 'duplicate key value violates unique constraint "uniq_requests_payment_ref"')::text, 'true');
+
+  -- Lowering the price: unpaid places are re-priced (both seats for a +1); the host hears about the guest who paid ₹500.
+  UPDATE public.events SET price_inr = 400 WHERE id = 'pay-cut';
+  PERFORM pg_temp.expect('unpaid +1 re-priced', (pg_temp.req('pay-cut', 'pay-b')).payment_amount::text, '800');
+  PERFORM pg_temp.expect('unpaid single re-priced', (pg_temp.req('pay-cut', 'pay-c')).payment_amount::text, '400');
+  PERFORM pg_temp.expect('paid amount kept', (pg_temp.req('pay-cut', 'pay-a')).payment_amount::text, '500');
+  PERFORM pg_temp.expect('host told the difference', (SELECT (data->>'amount') || ' from ' || (data->>'count') FROM public.notifications WHERE user_id = 'pay-host' AND event_id = 'pay-cut' AND kind = 'host_price_lowered'), '100 from 1');
+  -- Making it free cancels what's still owed.
+  UPDATE public.events SET price_inr = NULL WHERE id = 'pay-cut';
+  PERFORM pg_temp.expect('free: nothing owed', (pg_temp.req('pay-cut', 'pay-c')).payment_status, 'void');
+  RAISE NOTICE 'payment review fixes: all checks passed';
+END $$;

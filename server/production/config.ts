@@ -74,6 +74,7 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
       "No payment is due for this place": 409,
       "Only the host may confirm payments": 403,
       "Invalid payment update": 409,
+      "This UPI reference has already been used": 409,
     };
     if (expected[message]) throw new ApiFailure(message, expected[message]);
     if (result.error.code === "23505") throw new ApiFailure("This action was already completed", 409);

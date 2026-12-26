@@ -1239,3 +1239,26 @@ test("people add their socials by link or username, and they show on their profi
   await expect(socials.getByRole("link", { name: /Riya on X \(Twitter\)/ })).toHaveAttribute("target", "_blank");
   await expectAccessible(page);
 });
+
+test("at the door, checking in a guest who hasn't paid asks the host first", async ({ page }) => {
+  await page.clock.install({ time: new Date(`${event.date}T17:45:00+05:30`) });
+  const hosted = { ...event, id: "hosted-paid", host: "guest-1", priceInr: 300 };
+  await mockLiveBackend(page, true, true, { extraEvents: [hosted], requests: [
+    { id: "p1", eventId: hosted.id, user: "u1", status: "approved", guestName: "Aanya Rao", checkedIn: false, token: "", passHashes: [], payment: { status: "due", amount: 300, code: "MEHFIL P1" } },
+    { id: "p2", eventId: hosted.id, user: "u2", status: "approved", guestName: "Kabir Shah", checkedIn: false, token: "", passHashes: [], payment: { status: "received", amount: 300, code: "MEHFIL P2" } },
+  ] });
+  sent.checkIns = [];
+  await page.goto(`/events/#view=checkin&event=${hosted.id}`);
+  // Saying no leaves them waiting.
+  page.once("dialog", (d) => { expect(d.message()).toContain("Aanya Rao hasn't paid yet (₹300 due)"); void d.dismiss(); });
+  await page.getByRole("button", { name: "Check in Aanya Rao" }).click();
+  await expect(page.getByRole("button", { name: "Check in Aanya Rao" })).toBeVisible();
+  expect(sent.checkIns).toEqual([]);
+  // Saying yes checks them in; a paid guest goes straight through.
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Check in Aanya Rao" }).click();
+  await expect(page.getByText("Aanya Rao checked in.")).toBeVisible();
+  await page.getByRole("button", { name: "Check in Kabir Shah" }).click();
+  await expect(page.getByText("Kabir Shah checked in.")).toBeVisible();
+  expect(sent.checkIns).toEqual([{ eventId: hosted.id, requestId: "p1" }, { eventId: hosted.id, requestId: "p2" }]);
+});

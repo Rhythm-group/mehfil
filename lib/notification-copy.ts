@@ -125,6 +125,8 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
       return { ...base, showDetails: false, title: `A refund is owed for ${t}`, body: `You gave up your place more than a day ahead, so ${data.hostName || "the host"} owes you ${rupees(data.amount)} back by UPI. We'll let you know when they mark it sent.` };
     case "refunded":
       return { ...base, showDetails: false, title: `${data.hostName || "The host"} sent your refund for ${t}`, body: `They marked ${rupees(data.amount)} as sent back to you. Check your UPI app; if it isn't there in a day, report a concern from the gathering page.` };
+    case "host_price_lowered":
+      return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", showDetails: false, title: `Refunds owed after lowering the price of ${t}`, body: `${plural(data.count || 1, "guest", "guests")} had already paid the old price, ${rupees(data.amount)} more in total. Send each of them the difference by UPI. Guests who hadn't paid yet now owe the new price.` };
     case "late_payment_kept":
       return { ...base, title: `You're back in: ${t}`, body: `Your payment came in just after the deadline, and your place was still free, so it's yours again with a new entry pass. ${data.hostName || "The host"} will confirm the payment once they see it.` };
     case "late_payment_refund":

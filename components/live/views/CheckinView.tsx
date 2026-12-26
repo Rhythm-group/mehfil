@@ -6,6 +6,11 @@ import { dateLabel, timeLabel } from "@/lib/formatters";
 import { useLive } from "@/components/live/LiveContext";
 import { livePost } from "@/lib/api/live";
 import { isNetworkError, passHash, queueCheckIn, queuedCheckIns } from "@/lib/offline";
+import type { Request } from "@/types/domain";
+
+/** Whether a guest's place still needs paying (or the host hasn't confirmed it yet). */
+const unpaid = (r: Request) => r.payment?.status === "due" || r.payment?.status === "sent";
+const unpaidText = (r: Request) => `₹${(r.payment?.amount || 0).toLocaleString("en-IN")} ${r.payment?.status === "sent" ? "sent, not confirmed by you" : "due"}`;
 
 /**
  * Door check-in for the host: scan a pass, type its code, or pick a guest by name. Without signal,
@@ -38,11 +43,18 @@ export default function CheckinView() {
     if (!eventId) return;
     setBusy(true);
     setNotice("");
+    // Payment is between guest and host, so an unpaid guest isn't blocked, but the host decides knowingly.
+    const listed = target.requestId ? guests.find((g) => g.id === target.requestId) : undefined;
+    if (listed && unpaid(listed) && !window.confirm(`${listed.guestName || "This guest"} hasn't paid yet (${unpaidText(listed)}). Check them in anyway? If they pay you in cash, mark it in Host studio.`)) {
+      setBusy(false);
+      return;
+    }
     try {
       try {
         const result = await livePost<{ guestId: string }>("/organizer/check-in",
           target.requestId ? { eventId, requestId: target.requestId } : { eventId, qrToken: target.pass });
-        setNotice(`${nameOf(target.requestId || result.guestId)} checked in.`);
+        const scanned = listed || guests.find((g) => g.user === result.guestId && !g.companionOf);
+        setNotice(`${nameOf(target.requestId || result.guestId)} checked in.${scanned && unpaid(scanned) ? ` Their payment isn't confirmed yet (${unpaidText(scanned)}).` : ""}`);
         await reload().catch(() => undefined);
       } catch (error) {
         if (!isNetworkError(error)) throw error;
@@ -59,7 +71,7 @@ export default function CheckinView() {
         if (arrived.has(guest.id)) throw new Error(`${guest.guestName || "This guest"} is already checked in.`);
         queueCheckIn({ eventId, requestId: guest.id, at: new Date().toISOString() });
         setQueued(queuedCheckIns());
-        setNotice(`${guest.guestName || "Guest"} checked in. Saved on this phone; it syncs when you're back online.`);
+        setNotice(`${guest.guestName || "Guest"} checked in. Saved on this phone; it syncs when you're back online.${unpaid(guest) ? ` Their payment isn't confirmed yet (${unpaidText(guest)}).` : ""}`);
       }
     } catch (error) {
       showError(error);

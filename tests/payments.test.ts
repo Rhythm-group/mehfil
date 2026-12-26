@@ -44,6 +44,7 @@ test("Payments: notices say what is owed", () => {
   assert.match(noticeCopy("late_payment_kept", facts).body, /still free, so it's yours again/);
   assert.match(noticeCopy("late_payment_refund", facts).body, /Mira owes you ₹800/);
   assert.match(noticeCopy("host_refund_due", { ...facts, guestName: "Aanya", latePayment: true, paymentRef: "9012" }).body, /just after the deadline \(UPI reference ending 9012\)/);
+  assert.match(noticeCopy("host_price_lowered", { eventTitle: "Pottery", count: 2, amount: 300 }).body, /2 guests had already paid the old price, ₹300 more in total/);
   for (const kind of ["payment_reminder", "payment_expired", "payment_received", "payment_not_received", "refund_due", "refunded", "host_payment_expired", "host_refund_due"]) {
     assert.notEqual(noticeCopy(kind, facts).body, "There's an update about this gathering.", kind);
   }
