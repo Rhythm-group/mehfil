@@ -78,6 +78,27 @@ export type Request = {
   friendToken?: string;
   /** The other person in a party: the friend (for the guest) or the guest who invited them (for the friend). */
   partnerName?: string;
+  /** Paying the host by UPI, for priced gatherings. Seen only by the guest who pays and the host. */
+  payment?: Payment;
+};
+
+/**
+ * What a guest owes the host. Money goes straight from guest to host by UPI; Mehfil only keeps
+ * what each of them said: the guest's UPI reference and the host's confirmation.
+ */
+export type Payment = {
+  status: "pay-at-venue" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void";
+  /** Rupees, for every seat the guest holds (a +1 included). */
+  amount: number;
+  /** When an unpaid place is released. Missing when it's too close to the gathering to release. */
+  dueAt?: string;
+  /** The 12-digit UPI reference the guest gave. */
+  ref?: string;
+  /** Short code put in the UPI note so the host can match the payment, e.g. "MEHFIL 3F9A2C". */
+  code: string;
+  /** For the guest while they owe: who to pay. */
+  upiId?: string;
+  payeeName?: string;
 };
 
 export type Message = {
@@ -96,7 +117,11 @@ export type Message = {
   removedByHost?: boolean;
 };
 
-export type RoomMember = { id: string; name: string; role: "host" | "guest"; checkedIn?: boolean; avatar?: string };
+export type RoomMember = {
+  id: string; name: string; role: "host" | "guest"; checkedIn?: boolean; avatar?: string;
+  /** For the host only: where each guest's payment stands. */
+  payment?: Payment["status"];
+};
 
 /** Someone's public profile page. */
 export type Person = {

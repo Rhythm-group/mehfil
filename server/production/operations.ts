@@ -15,6 +15,7 @@ import { categoryMembers } from "@/lib/live-categories";
 import { blockedBetween } from "./people";
 import { takeAction } from "./limits";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
+import { hostUpis, paymentOf, requireUpiForPrice, type HostUpi } from "./payments";
 
 function ageOn(dateOfBirth: string, onDate: string) {
   return Number(onDate.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
@@ -31,7 +32,7 @@ function visibleEvent(row: any, userId?: string, approved = false): Event {
   };
 }
 
-function visibleRequest(row: any): Request {
+function visibleRequest(row: any, payee?: HostUpi): Request {
   const req = dbRequestToDomain(row);
   const active = ["pending", "approved", "waitlisted"].includes(req.status);
   return {
@@ -40,6 +41,7 @@ function visibleRequest(row: any): Request {
     ticketCode: req.status === "approved" ? row.ticket_code || undefined : undefined,
     checkedIn: row.checked_in,
     friendToken: active && row.friend_token ? row.friend_token : undefined,
+    payment: paymentOf(row, payee),
   };
 }
 
@@ -68,7 +70,7 @@ async function partnerNames(own: any[]) {
 
 /** A request as its host sees it: no pass, and no +1 invite code (that link is the guest's to send). */
 function hostRequest(row: any): Request {
-  return { ...visibleRequest(row), token: "", ticketCode: undefined, friendToken: undefined };
+  return { ...visibleRequest(row), token: "", ticketCode: undefined, friendToken: undefined, payment: paymentOf(row) };
 }
 
 async function rpc(name: string, args: Record<string, unknown>) {
@@ -104,8 +106,9 @@ export async function state(req: NextRequest) {
       ? (dbResult(await db.rpc("mehfil_attended", { p_user_ids: guestIds })) as any[] || []).map((a) => [a.user_id, a.attended])
       : []);
     const approvedIds = new Set(own.filter((r) => r.status === "approved").map((r) => r.event_id));
-    // The other person in each of the user's parties: who invited them, or the friend coming along.
-    const partners = await partnerNames(own);
+    // The other person in each of the user's parties, and who to pay for places still owing.
+    const owingHosts = own.filter((r) => r.status === "approved" && ["due", "sent"].includes(r.payment_status) && r.event).map((r) => r.event.host_id);
+    const [partners, payees] = await Promise.all([partnerNames(own), hostUpis(owingHosts)]);
     const events = new Map<string, Event>();
     for (const r of own) if (r.event) events.set(r.event.id, visibleEvent(r.event, user.id, approvedIds.has(r.event.id)));
     for (const e of hosted) events.set(e.id, visibleEvent(e, user.id));
@@ -115,7 +118,7 @@ export async function state(req: NextRequest) {
       blocked: (dbResult({ data: blockResult.data || [], error: blockResult.error }) as any[]).map((b) => ({ id: b.blocked_id, name: b.person?.name || "Someone" })),
       events: [...events.values()],
       requests: [
-        ...own.map((r) => ({ ...visibleRequest(r), partnerName: partners.get(r.id) })),
+        ...own.map((r) => ({ ...visibleRequest(r, payees.get(r.event?.host_id)), partnerName: partners.get(r.id) })),
         ...hosted.flatMap((e) => (e.requests || []).map((r: any) => ({
           ...hostRequest(r), guestName: r.guest?.name || "Guest",
           guestAvatar: r.guest?.avatar_url || undefined, guestBio: r.guest?.bio || undefined, guestAttended: attended.get(r.user_id) ?? 0,
@@ -192,6 +195,7 @@ export async function createEvent(req: NextRequest) {
     const draftId = typeof body.draftId === "string" ? body.draftId : "";
     delete body.draftId;
     const event = listingFromBody(body, crypto.randomUUID(), user.id);
+    await requireUpiForPrice(user.id, event.priceInr);
     const { data, error } = await adminDb().from("events")
       .insert(domainEventToDbInsert(event)).select("*").single();
     const created = dbResult({ data, error });
@@ -209,6 +213,7 @@ export async function editEvent(req: NextRequest, id: string) {
   try {
     const user = await currentUser(req);
     const event = listingFromBody(await req.json(), id, user.id);
+    await requireUpiForPrice(user.id, event.priceInr);
     const { id: _id, host_id: _host, ...patch } = domainEventToDbInsert(event);
     const result = await rpc("mehfil_edit_event", { p_event_id: id, p_host_id: user.id, p_patch: patch });
     sendQueuedSoon();
@@ -250,7 +255,8 @@ export async function reserve(req: NextRequest, id: string) {
       row = dbResult(await adminDb().from("requests").update({ answers }).eq("id", row.id).select("*").single());
     }
     sendQueuedSoon();
-    return ok({ request: visibleRequest(row), status: row.status }, row.status === "waitlisted" ? 202 : 200);
+    const payee = row.payment_status === "due" ? (await hostUpis([event.host_id])).get(event.host_id) : undefined;
+    return ok({ request: visibleRequest(row, payee), status: row.status }, row.status === "waitlisted" ? 202 : 200);
   } catch (error) { return fail(error); }
 }
 

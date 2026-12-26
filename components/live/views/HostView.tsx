@@ -11,6 +11,7 @@ import { priceText } from "@/components/live/listing";
 import CopyInviteButton from "@/components/live/CopyInviteButton";
 import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete } from "@/lib/live-flow";
+import { HostPayment, UpiSettings } from "@/components/live/Payments";
 
 type Verification = { verified: boolean; maskedId: string | null; verifiedName: string | null; available: boolean };
 type Draft = { id: string; data: { title?: string; date?: string; city?: string }; updatedAt: string };
@@ -135,6 +136,10 @@ function HostDashboard({ verification }: { verification: Verification | null }) 
       <button className="primary" onClick={() => go("create", "")}>+ Host a new gathering</button>
     </header>
     <TodayCard role="host" />
+    <details className="live-host-payments">
+      <summary>Payments by UPI</summary>
+      <UpiSettings intro="Guests at your priced gatherings pay you directly by UPI once their place is confirmed. Mehfil never handles the money; you confirm each payment when it arrives." />
+    </details>
 
     <div className="live-tabs" role="tablist" aria-label="Your gatherings">
       {tabs.map((t) => <button key={t.key} ref={(el) => { tabRefs.current[t.key] = el; }} role="tab" id={`host-tab-${t.key}`} aria-selected={tab === t.key} aria-controls={`host-panel-${t.key}`} tabIndex={tab === t.key ? 0 : -1} onClick={() => setTab(t.key)} onKeyDown={onTabKey}>
@@ -199,6 +204,7 @@ function RequestRow({ request, item, started }: { request: Request; item: Event;
       {request.seats === 2 && <span className="live-chip">{friend ? `+1: ${friend.guestName || "friend"}` : "+1 friend · invite not accepted yet"}</span>}
       {request.companionOf && <span className="live-chip">{inviter?.guestName ? `${inviter.guestName.split(" ")[0]}'s +1` : "Friend of a guest"}</span>}
       <span className="live-request-meta">{request.guestAttended ? `Attended ${request.guestAttended} ${request.guestAttended === 1 ? "gathering" : "gatherings"}` : "New to Mehfil gatherings"}</span>
+      {request.status === "approved" && <HostPayment request={request} />}
       {request.status === "pending" && request.guestBio && <p className="live-request-bio">{request.guestBio}</p>}
       {request.status === "pending" && <p>{request.note}</p>}
       {request.status === "pending" && item.questions?.map((question, i) => <p key={i} className="live-answer"><span>{question}</span>{request.answers?.[i] || "—"}</p>)}
@@ -221,6 +227,7 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
   const pending = requests.filter((r) => r.status === "pending");
   const confirmed = requests.filter((r) => r.status === "approved");
   const waitlisted = requests.filter((r) => r.status === "waitlisted");
+  const toConfirm = confirmed.filter((r) => r.payment?.status === "sent").length;
   return <article className="live-host-card" id={`host-event-${item.id}`} data-focused={focused || undefined}>
     <div className="live-host-card-art"><LiveArt event={item} thumbnail /></div>
     <div className="live-host-card-body">
@@ -231,6 +238,7 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
         {pending.length > 0 && <span className="live-chip live-chip--attention">{pending.length} awaiting review</span>}
         {waitlisted.length > 0 && <span className="live-chip">{waitlisted.length} waitlisted</span>}
         <span className="live-chip">{priceText(item.priceInr)}</span>
+        {toConfirm > 0 && <span className="live-chip live-chip--attention">{toConfirm} {toConfirm === 1 ? "payment" : "payments"} to confirm</span>}
       </p>
       <div className="live-host-actions">
         <button className="secondary" onClick={() => go("event", item.id)}>View listing</button>
@@ -241,6 +249,7 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
           if (window.confirm("Cancel this gathering and all reservations?")) run(() => livePost(`/events/${item.id}/cancel-event`, {}), "Gathering cancelled.");
         }}>Cancel gathering</button>}
       </div>
+      <RefundsOwed item={item} />
       <details className="live-host-requests" open={pending.length > 0 || focused}>
         <summary>Requests and guests ({pending.length + confirmed.length})</summary>
         {pending.length > 0 && <><h4>Awaiting your review</h4>{pending.map((r) => <RequestRow key={r.id} request={r} item={item} started={started} />)}</>}
@@ -268,6 +277,7 @@ function PastEvent({ item, focused }: { item: Event; focused: boolean }) {
       <h3 tabIndex={-1}>{item.title}</h3>
       <p className="live-host-meta">{dateLabel(item.date)} · {item.area}, {item.city}</p>
       {!cancelled && <p className="live-host-stats"><span className="live-chip">{attended} attended</span><span className="live-chip">{confirmed} confirmed</span></p>}
+      <RefundsOwed item={item} />
       <div className="live-host-actions">
         <button className="secondary" onClick={() => go("event", item.id)}>View listing</button>
         {!cancelled && <button className="secondary" onClick={() => go("reviews", item.id)}>Feedback</button>}
@@ -275,4 +285,19 @@ function PastEvent({ item, focused }: { item: Event; focused: boolean }) {
       </div>
     </div>
   </article>;
+}
+
+/** Guests who paid and then lost their place in a way that earns a refund. Stays until sent. */
+function RefundsOwed({ item }: { item: Event }) {
+  const { state } = useLive();
+  const owed = state.requests.filter((r) => r.eventId === item.id && r.status !== "approved" && r.payment?.status === "refund_due");
+  if (!owed.length) return null;
+  return <div className="live-refunds" role="region" aria-label={`Refunds to send for ${item.title}`}>
+    <h4>Refunds to send</h4>
+    <p className="live-hint">These guests paid and then left more than a day before, were removed, paid after their place had gone, or the gathering was cancelled. Send each amount back by UPI, then mark it refunded.</p>
+    {owed.map((r) => <div className="live-row" key={r.id}>
+      <Avatar name={r.guestName || "Guest"} id={r.user} src={r.guestAvatar} />
+      <div className="live-request"><strong>{r.guestName || "Guest"}</strong><HostPayment request={r} /></div>
+    </div>)}
+  </div>;
 }

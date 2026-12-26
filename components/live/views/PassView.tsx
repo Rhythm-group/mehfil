@@ -8,6 +8,7 @@ import AddToCalendar from "@/components/live/AddToCalendar";
 import CantMakeIt from "@/components/live/CantMakeIt";
 import ShareCard, { downloadFile } from "@/components/live/ShareCard";
 import VenueMap from "@/components/live/VenueMap";
+import { PaymentNudge } from "@/components/live/Payments";
 
 /** The guest's ticket. It is saved on the phone, so it opens without signal at the venue. */
 export default function PassView() {
@@ -43,6 +44,7 @@ export default function PassView() {
 
   return <section className="live-panel live-pass-page">
     <a className="back" {...linkTo("plans")}>← My gatherings</a>
+    <PaymentNudge request={mine} hostName={event.hostInfo?.name} onOpen={() => go("event", event.id)} />
     <article className="live-pass" aria-labelledby="pass-title">
       <header className="live-pass-head">
         <span className="live-pass-kicker">Entry pass</span>

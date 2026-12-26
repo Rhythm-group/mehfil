@@ -70,6 +70,10 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
       "Invalid message": 400,
       "You're sending messages very quickly. Wait a moment and try again.": 429,
       "Checked-in event cannot be cancelled here": 409,
+      "Enter the 12-digit UPI reference": 400,
+      "No payment is due for this place": 409,
+      "Only the host may confirm payments": 403,
+      "Invalid payment update": 409,
     };
     if (expected[message]) throw new ApiFailure(message, expected[message]);
     if (result.error.code === "23505") throw new ApiFailure("This action was already completed", 409);

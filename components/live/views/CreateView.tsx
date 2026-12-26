@@ -7,6 +7,7 @@ import type { Event } from "@/types/domain";
 import { dateLabel, timeLabel } from "@/lib/formatters";
 import { useLive } from "@/components/live/LiveContext";
 import { livePost, liveRequest } from "@/lib/api/live";
+import { UpiSettings } from "@/components/live/Payments";
 import { LIVE_CATEGORIES } from "@/lib/live-categories";
 import {
   SECTIONS, emptyListing, listingForEdit, listingFromDraft, listingFromEvent, majorChanges, priceText, toEventPayload, validateSection,
@@ -82,6 +83,8 @@ export default function CreateView() {
   const editId = route.id.startsWith("edit:") ? route.id.slice(5) : "";
   const editing = editId ? state.events.find((e) => e.id === editId && e.host === userId) : undefined;
   const [original, setOriginal] = useState<ListingForm | null>(null);
+  // The host's UPI ID: a priced gathering needs one so guests can pay. null until loaded.
+  const [hostUpi, setHostUpi] = useState<string | null>(null);
   const editRequests = state.requests.filter((r) => r.eventId === editId && ["pending", "approved", "waitlisted"].includes(r.status));
   const locked = editRequests.length > 0;
   const seatsTaken = editRequests.filter((r) => r.status === "approved").reduce((sum, r) => sum + (r.seats ?? 1), 0);
@@ -188,6 +191,11 @@ export default function CreateView() {
         showError(`Fix the highlighted fields in “${SECTIONS[i].label}” before publishing.`);
         return;
       }
+    }
+    if (form.pricing === "venue" && Number(form.price) > 0 && hostUpi === "") {
+      goTo(3);
+      showError("Add your UPI ID under Price so guests can pay you.");
+      return;
     }
     if (editing) {
       // The server enforces these too; checking here keeps the error next to the field.
@@ -364,7 +372,7 @@ export default function CreateView() {
           <fieldset className="live-choice-group">
             <legend>Price</legend>
             <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "free"} onChange={() => set("pricing", "free")} /><span><strong>Free</strong></span></label>
-            <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "venue"} onChange={() => set("pricing", "venue")} /><span><strong>Guests pay at the venue</strong><small>Mehfil doesn't collect payments. Guests pay you directly.</small></span></label>
+            <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "venue"} onChange={() => set("pricing", "venue")} /><span><strong>Guests pay you by UPI</strong><small>Once their place is confirmed, guests pay you directly within 24 hours. Mehfil never handles the money.</small></span></label>
             {form.pricing === "venue" && <div className="live-field-row live-field-row--2">
               <Field id="listing-price" label="Price per guest (₹)" error={errors.price}>
                 <span className="live-prefix-field"><span aria-hidden="true">₹</span><input {...describe("listing-price", false, errors.price)} type="number" inputMode="numeric" min={1} max={100000} value={form.price} onChange={(e) => set("price", e.target.value)} /></span>
@@ -373,6 +381,8 @@ export default function CreateView() {
                 <input {...describe("listing-includes", true, errors.includes)} value={form.includes} maxLength={300} onChange={(e) => set("includes", e.target.value)} />
               </Field>
             </div>}
+            {form.pricing === "venue" && <UpiSettings onSaved={setHostUpi}
+              intro="Unpaid places are released after 24 hours (sooner close to the gathering) and go to the waitlist. If a guest who paid leaves more than a day before, you refund them; Host studio keeps track." />}
           </fieldset>
           <Field id="listing-rules" label="House rules" error={errors.rules}>
             <textarea {...describe("listing-rules", false, errors.rules)} value={form.rules} maxLength={1000} rows={4} placeholder="e.g. Arrive on time, be kind to first-timers." onChange={(e) => set("rules", e.target.value)} />

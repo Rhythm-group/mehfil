@@ -151,5 +151,5 @@ export function toEventPayload(form: ListingForm, userId: string) {
 }
 
 export function priceText(priceInr?: number) {
-  return priceInr ? `₹${priceInr.toLocaleString("en-IN")} · pay at venue` : "Free";
+  return priceInr ? `₹${priceInr.toLocaleString("en-IN")} · paid to the host by UPI` : "Free";
 }

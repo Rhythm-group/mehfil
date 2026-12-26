@@ -5,10 +5,15 @@ import CantMakeIt from "@/components/live/CantMakeIt";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import VenueMap from "@/components/live/VenueMap";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Message, RoomMember } from "@/types/domain";
+import type { Message, Payment, RoomMember } from "@/types/domain";
 import { dateLabel, timeLabel } from "@/lib/formatters";
 import { useLive } from "@/components/live/LiveContext";
 import { liveAuth, livePost, liveRequest } from "@/lib/api/live";
+import { PaymentNudge } from "@/components/live/Payments";
+
+const MEMBER_PAYMENT: Partial<Record<Payment["status"], string>> = {
+  due: "Not paid yet", sent: "Payment to confirm", received: "Paid", "pay-at-venue": "Pays at the venue",
+};
 
 type Page = { items: Message[]; nextCursor?: string | null; syncToken: string; pinned?: Message | null };
 type Pending = { clientId: string; text: string; status: "sending" | "failed"; error?: string };
@@ -302,6 +307,7 @@ export default function RoomView() {
         {showDetails ? "Hide details" : "Details"}
       </button>
     </header>
+    {mine && !isHost && <PaymentNudge request={mine} hostName={hostName} onOpen={() => go("event")} />}
 
     <div className="live-room-layout">
       <div className="live-chat">
@@ -389,6 +395,8 @@ export default function RoomView() {
               <a className="live-member-name" {...linkTo("person", member.id)}>{member.name}{member.id === userId ? " (you)" : ""}</a>
               {member.role === "host" && <span className="live-chip live-chip--attention">Host</span>}
               {isHost && member.role === "guest" && member.checkedIn && <span className="live-chip">Checked in</span>}
+              {/* Only the host sees who has paid. */}
+              {isHost && member.payment && MEMBER_PAYMENT[member.payment] && <span className={`live-chip${member.payment === "sent" ? " live-chip--attention" : ""}`}>{MEMBER_PAYMENT[member.payment]}</span>}
             </li>)}
           </ul>
           {isHost && members.length <= 1 && <p className="live-hint">Guests appear here once you confirm them.</p>}

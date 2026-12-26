@@ -16,3 +16,11 @@ export function timeLabel(time: string): string {
 export function withStop(text: string) {
   return /[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
 }
+
+/** A moment as "Sat, 28 Dec, 6:30 pm" in India time, e.g. a payment deadline. */
+export function momentLabel(iso: string): string {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).replace(":00", "").toLowerCase();
+  return `${day}, ${time}`;
+}

@@ -5,6 +5,7 @@ import type { Event } from "@/types/domain";
 import { dateLabel } from "@/lib/formatters";
 import { EmptyIcon, useLive } from "@/components/live/LiveContext";
 import { eventHasStarted, requestStatusText } from "@/lib/live-flow";
+import { paymentSummary } from "@/components/live/Payments";
 
 export default function PlansView() {
   const { state, profile, userId, today, nowTime, go, goThroughProfile } = useLive();
@@ -26,8 +27,10 @@ export default function PlansView() {
         <span className="eyebrow">{dateLabel(item.date)} · {item.city}</span>
         <h2>{item.title}</h2>
         <p>{item.status === "cancelled" ? "Gathering cancelled" : started(item) && ["pending", "waitlisted"].includes(request.status) ? "Place was not confirmed" : requestStatusText(request)}</p>
+        {request.payment && paymentSummary(request.payment, item.hostInfo?.name) && <p className="live-plan-pay" data-state={request.payment.status}>{paymentSummary(request.payment, item.hostInfo?.name)}</p>}
       </div>
       <div className="live-plan-actions">
+        {request.status === "approved" && request.payment?.status === "due" && item.status !== "cancelled" && <button className="primary" onClick={() => go("event", item.id)}>Pay now</button>}
         <button className="secondary" onClick={() => go("event", item.id)}>Details</button>
         {request.status === "approved" && item.status !== "cancelled" && <><button className="secondary" onClick={() => go("room", item.id)}>Room</button><button className="secondary" onClick={() => go("pass", item.id)}>Pass</button></>}
       </div>

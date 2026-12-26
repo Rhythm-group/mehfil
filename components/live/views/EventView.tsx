@@ -14,6 +14,7 @@ import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete, requestStatusText } from "@/lib/live-flow";
 import { priceText } from "@/components/live/listing";
 import CopyInviteButton from "@/components/live/CopyInviteButton";
+import { GuestPayment } from "@/components/live/Payments";
 
 type Quota = { totalCapacity: number; totalTaken: number; availableSpots: number };
 
@@ -73,6 +74,7 @@ export default function EventView() {
     {hostTools && event.status !== "cancelled" && quota?.totalTaken === 0 && <div className="live-next-step"><strong>Your meetup is live.</strong><p>Share the link with friends or in your community groups to get your first guests.</p></div>}
     <CopyInviteButton eventId={event.id} title={event.title} primary={hostTools} />
     {inviteJoin && <p className="live-next-step">You were invited to this meetup. Sign in or request a place below to join.</p>}
+    {mine && !isHost && <div id="payment"><GuestPayment event={event} request={mine} /></div>}
 
     {friendToken && !activeMine && !isHost && event.status !== "cancelled" && !started && <FriendClaim event={event} token={friendToken} onDone={() => setFriendToken("")} />}
     {event.status === "cancelled" ? <p>This gathering was cancelled by the host.</p>
@@ -105,7 +107,7 @@ export default function EventView() {
         {declaration && <label className="live-choice"><input type="checkbox" name="eligible" required /><span>I confirm I'm {declaration}, as this gathering is for {eligibility.filter((x) => x === "Students" || x === "Women").join(" and ").toLowerCase()} only.</span></label>}
         {event.conditions?.friendsWelcome && <label className="live-choice live-choice--described"><input type="checkbox" name="bringFriend" />
           <span><strong>Bring a friend (+1)</strong><span className="live-hint">You&apos;ll get a link to send them; they accept with their own Mehfil account. If only one place is left, you both join the waitlist.</span></span></label>}
-                {event.priceInr ? <p className="live-hint">This gathering costs {priceText(event.priceInr).replace(" · pay at venue", "")}, paid to the host at the venue.</p> : null}
+        {event.priceInr ? <p className="live-hint">This gathering costs ₹{event.priceInr.toLocaleString("en-IN")} a place. Once your place is confirmed, you pay the host directly by UPI within 24 hours, or the place goes to the next person. Leave more than a day before and the host refunds you.</p> : null}
         <button className="primary" disabled={busy}>{event.joinMode === "approval" ? "Request a place" : "Reserve a place"}</button>
       </form>
       : <button className="primary live-invite-action" onClick={() => goThroughProfile("event", event.id)}>Sign in to join</button>}

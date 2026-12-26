@@ -16,8 +16,8 @@ export async function exportMyData(req: NextRequest) {
     await takeAction(user.id, "export");
     const profile = await ensureProfile(user);
     const db = adminDb();
-    const [requests, hosted, messages, reviews, reports, notifications, follows, blocks, verification, pushes] = await Promise.all([
-      db.from("requests").select("status,note,answers,seats,checked_in,checked_in_at,created_at,event:events(title,date,time,area,city)").eq("user_id", user.id),
+    const [requests, hosted, messages, reviews, reports, notifications, follows, blocks, verification, pushes, upi] = await Promise.all([
+      db.from("requests").select("status,note,answers,seats,checked_in,checked_in_at,created_at,payment_status,payment_amount,payment_due_at,payment_ref,payment_sent_at,payment_received_at,payment_refunded_at,event:events(title,date,time,area,city)").eq("user_id", user.id),
       db.from("events").select("title,category,description,rules,date,time,end_time,area,city,address,capacity,price_inr,status,created_at").eq("host_id", user.id),
       db.from("messages").select("text,created_at,deleted_at,event:events(title,date)").eq("user_id", user.id),
       db.from("reviews").select("rating,tags,created_at,event:events(title,date)").eq("from_user_id", user.id),
@@ -27,6 +27,7 @@ export async function exportMyData(req: NextRequest) {
       db.from("blocks").select("created_at,person:users!blocked_id(name)").eq("blocker_id", user.id),
       db.from("host_verifications").select("document_type,id_masked,full_name,verified_at").eq("user_id", user.id).maybeSingle(),
       db.from("push_subscriptions").select("created_at,last_success_at").eq("user_id", user.id),
+      db.from("host_payment_details").select("upi_id,updated_at").eq("user_id", user.id).maybeSingle(),
     ]);
     const first = (name?: string) => (name || "").split(" ")[0] || null;
     const data = {
@@ -39,6 +40,7 @@ export async function exportMyData(req: NextRequest) {
         interests: profile.interests, photo: profile.avatar_url, emailSettings: profile.email_prefs, createdAt: profile.created_at,
       },
       hostVerification: dbResult(verification),
+      upiIdForGuestPayments: dbResult(upi),
       requests: rows(requests), gatheringsHosted: rows(hosted),
       messages: rows(messages).map((m) => ({ ...m, text: m.deleted_at ? null : m.text })),
       reviewsYouWrote: rows(reviews), reportsYouMade: rows(reports), notifications: rows(notifications),

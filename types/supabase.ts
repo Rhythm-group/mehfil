@@ -169,7 +169,15 @@ export interface Database {
           ticket_code: string | null;
           checked_in: boolean;
           checked_in_at: string | null;
-          payment_status: "pay-at-venue" | "paid" | null;
+          payment_status: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void" | null;
+          /** Paying the host by UPI (migration 17). */
+          payment_amount: number | null;
+          payment_requested_at: string | null;
+          payment_due_at: string | null;
+          payment_ref: string | null;
+          payment_sent_at: string | null;
+          payment_received_at: string | null;
+          payment_refunded_at: string | null;
           answers: string[];
           /** Places held: 2 for a guest bringing a friend, 0 for the friend's own request. */
           seats: number;
@@ -188,7 +196,7 @@ export interface Database {
           ticket_code?: string | null;
           checked_in?: boolean;
           checked_in_at?: string | null;
-          payment_status?: "pay-at-venue" | "paid" | null;
+          payment_status?: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void" | null;
           answers?: string[];
           created_at?: string;
           updated_at?: string;
@@ -203,11 +211,16 @@ export interface Database {
           ticket_code?: string | null;
           checked_in?: boolean;
           checked_in_at?: string | null;
-          payment_status?: "pay-at-venue" | "paid" | null;
+          payment_status?: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void" | null;
           answers?: string[];
           created_at?: string;
           updated_at?: string;
         };
+      };
+      host_payment_details: {
+        Row: { user_id: string; upi_id: string; updated_at: string };
+        Insert: { user_id: string; upi_id: string; updated_at?: string };
+        Update: { user_id?: string; upi_id?: string; updated_at?: string };
       };
       host_verifications: {
         Row: {

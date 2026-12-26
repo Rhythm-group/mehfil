@@ -3,6 +3,7 @@ import { dbMessageToDomain } from "@/server/db/mappers";
 import type { Message, RoomMember } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { fail, ok } from "./http";
+import { paymentOf } from "./payments";
 import { roomMember } from "./operations";
 import { currentUser } from "./auth";
 
@@ -120,7 +121,7 @@ export async function roomInfo(req: NextRequest, id: string) {
     const { user, event } = await roomMember(req, id);
     const db = adminDb();
     const [guestResult, hostResult] = await Promise.all([
-      db.from("requests").select("user_id,checked_in,guest:users!user_id(name,avatar_url)").eq("event_id", id).eq("status", "approved").limit(100),
+      db.from("requests").select("id,user_id,checked_in,status,companion_of,payment_status,payment_amount,payment_due_at,payment_ref,guest:users!user_id(name,avatar_url)").eq("event_id", id).eq("status", "approved").limit(100),
       db.from("users").select("name,avatar_url").eq("id", event.host_id).maybeSingle(),
     ]);
     const guests = rows(guestResult);
@@ -129,7 +130,9 @@ export async function roomInfo(req: NextRequest, id: string) {
     const members: RoomMember[] = [
       { id: event.host_id, name: host?.name || "Host", role: "host", avatar: host?.avatar_url || undefined },
       ...guests
-        .map((g) => ({ id: g.user_id, name: g.guest?.name || "Guest", role: "guest" as const, avatar: g.guest?.avatar_url || undefined, checkedIn: isHost ? Boolean(g.checked_in) : undefined }))
+        .map((g) => ({ id: g.user_id, name: g.guest?.name || "Guest", role: "guest" as const, avatar: g.guest?.avatar_url || undefined, checkedIn: isHost ? Boolean(g.checked_in) : undefined,
+          // Who has paid is between each guest and the host.
+          payment: isHost ? paymentOf(g)?.status : undefined }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     ];
     return ok({ members });

@@ -34,7 +34,7 @@ To revoke a host, set `users.host_verified = false` and delete their `host_verif
 
 ## Listings, prices and photos
 
-Hosts can save drafts (`public.event_drafts`, up to 20 each), upload a cover photo (JPEG, PNG or WebP up to 2 MB, checked by file signature, stored in the public `event-covers` bucket) and ask guests up to three questions. A price is shown on the listing and collected by the host at the venue; Mehfil does not process payments, and requests for priced events are marked `pay-at-venue`. "Students only" and "women only" are self-declared by guests and not verified.
+Hosts can save drafts (`public.event_drafts`, up to 20 each), upload a cover photo (JPEG, PNG or WebP up to 2 MB, checked by file signature, stored in the public `event-covers` bucket) and ask guests up to three questions. A price is shown on the listing and paid to the host directly by UPI (see "Payments by UPI"). A host with no UPI ID on file can't publish a priced gathering; older priced gatherings from such a host are marked `pay-at-venue`. "Students only" and "women only" are self-declared by guests and not verified.
 
 ## Gathering rooms
 
@@ -86,7 +86,24 @@ To switch phone notifications on: make a key pair (the command is in `.env.examp
 
 **+1.** A gathering can welcome friends (`events.friends_welcome`). A guest bringing a friend holds two seats on their own request; places left, the waitlist, "full" and quota all count seats (`mehfil_taken`). The friend accepts a link (`?friend=<code>`) with their own account and gets a request with no seats of their own that follows the guest's status (accepted, waitlisted, declined, removed, cancelled). The host decides once, on the guest. If the friend cancels or is removed, one seat frees and the waitlist moves; if the guest cancels or is removed, the friend's place ends and they are told. A party is never split: if only one place is free, the earliest request that fits moves up instead.
 
-**Local checks.** `scripts/local-people-smoke.sql`, `scripts/local-plus-one-smoke.sql`, `scripts/local-account-smoke.sql` and `scripts/local-room-retention-smoke.sql` run against a disposable PostgreSQL after the bootstrap and every migration, alongside the reservation, race and notification checks.
+**Local checks.** `scripts/local-people-smoke.sql`, `scripts/local-plus-one-smoke.sql`, `scripts/local-account-smoke.sql`, `scripts/local-room-retention-smoke.sql` and `scripts/local-payments-smoke.sql` run against a disposable PostgreSQL after the bootstrap and every migration, alongside the reservation, race and notification checks.
+
+## Payments by UPI
+
+Money goes straight from guest to host; Mehfil never holds it and can't see it. Migration 17 records what each side says:
+
+- **Host's UPI ID** in `public.host_payment_details` (server-only, closed to signed-in users). Set from Host studio or the price step of the create form (`GET/PUT /api/v1/host/payment/`). Sent to a guest only while their confirmed place is unpaid (`due` or `sent`).
+- **When a place is confirmed** (host approval, open joining, or a waitlist promotion), the `mehfil_payment_state` trigger makes it `due` for price × seats (a +1 included; the friend's own request carries nothing), with a deadline of 24 hours, no later than a day before the gathering (2 hours when close; none in the last 15 minutes).
+- **The guest** pays from the gathering page (UPI app button on phones, QR on computers, copyable UPI ID, note `MEHFIL XXXXXX`), then enters the 12-digit UPI reference: `POST /api/v1/events/:id/payment/` → `sent`, and the host is told.
+- **The host** marks it `received`, or `not received` (back to `due` with at least 12 more hours), from Host studio: `POST /api/v1/requests/:id/payment/`. They can also mark a guest paid in cash.
+- **Every 5 minutes** `mehfil_payment_deadlines` reminds guests 6 hours before their deadline and releases unpaid (`due`) places past it (`expired`), promoting the waitlist. A place with a reference entered is never released automatically. For 30 minutes after a release the guest can still enter their reference (paid right at the deadline): the place comes back, marked `sent`, if it's still free and the gathering hasn't started; otherwise it becomes `refund_due` and the host is asked to refund.
+- **Refunds.** A paid place (`sent` or `received`) ended by the guest more than 24 hours before, by the host removing them, or by the host cancelling the gathering becomes `refund_due`. The host is reminded and marks it `refunded` from the "Refunds to send" list. Leaving within 24 hours keeps the payment.
+
+Only the guest who pays and the host see a payment. Room members see nothing; the host sees each guest's status in the room and at door check-in.
+
+**Transactions and locking.** Each payment action is one database function, so a status change and its notices commit together or not at all. Everything that changes a place locks the gathering row first and the request second (joining, cancelling, host decisions, "I've paid", the host's confirmations, and releasing unpaid places), so a release and a new booking can't count the same free seat and the paths can't deadlock. The release job skips a gathering that is busy and retries 5 minutes later, and handles each place separately so one failure doesn't stop the rest.
+
+**Local checks:** `scripts/local-payments-smoke.sql` (the whole lifecycle), and `scripts/local-payments-race.sql` with `pgbench -n -c 25 -j 4 -t 200 --failures-detailed -f scripts/local-payments-race.pgbench`. That runs 25 clients joining, leaving, paying, expiring and confirming on one 3-place gathering; expect 0 failed transactions and `mehfil_taken('pay-race') <= 3`.
 
 ## Limits, clean-up and error tracking
 
