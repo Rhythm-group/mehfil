@@ -87,6 +87,9 @@ BEGIN
   PERFORM pg_temp.expect('host summary once', pg_temp.n('n-host', 'host_summary'), 1);
   PERFORM pg_temp.expect('summary counts confirmed guests',
     (SELECT (data->>'confirmed')::int FROM public.notifications WHERE event_id = 'n-event' AND kind = 'host_summary'), 2);
+  -- 08:55 on the day, before an 18:00 start: too early (do not wake evening guests).
+  PERFORM public.mehfil_queue_reminders((v_tomorrow::text || ' 08:55' || ist)::timestamptz);
+  PERFORM pg_temp.expect('no morning reminder before 09:00 for an evening gathering', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'reminder_day'), 0);
   -- 09:30 on the day, before an 18:00 start: morning reminders.
   PERFORM public.mehfil_queue_reminders((v_tomorrow::text || ' 09:30' || ist)::timestamptz);
   PERFORM pg_temp.expect('morning reminders', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'reminder_day'), 2);
@@ -129,6 +132,77 @@ BEGIN
   UPDATE public.notifications SET email_claimed_at = now() - interval '11 minutes' WHERE email_status = 'sending';
   SELECT count(*) INTO again FROM public.mehfil_claim_emails(500);
   PERFORM pg_temp.expect('stale claims are released and claimed again', again, claimed);
+END $$;
+
+-- host_summary counts confirmed seats (including unclaimed +1s) and excludes companion rows from pending requests.
+INSERT INTO public.events (id, title, category, area, city, date, time, end_time, capacity, host_id, description, address, join_mode, friends_welcome)
+VALUES
+  ('n-plus-open', 'Sunrise chai', 'Food', 'Kothrud', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 6, '10:00', '12:00', 6, 'n-host', 'Chai.', 'Private', 'open', true),
+  ('n-plus-approval', 'Supper club', 'Food', 'Baner', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 6, '19:00', '21:00', 6, 'n-host', 'Food.', 'Private', 'approval', true);
+
+DO $$
+DECLARE
+  v_day DATE := (now() AT TIME ZONE 'Asia/Kolkata')::date + 6;
+  ist TEXT := ' Asia/Kolkata';
+  p public.requests;
+BEGIN
+  PERFORM public.mehfil_reserve('n-plus-open', 'n-a', 'Coming with a friend', 2);
+  PERFORM public.mehfil_reserve('n-plus-open', 'n-b', 'Coming solo', 1);
+  p := public.mehfil_reserve('n-plus-approval', 'n-c', 'Two of us', 2);
+  PERFORM public.mehfil_claim_friend(p.friend_token, 'n-d');
+  PERFORM public.mehfil_queue_reminders(((v_day - 1)::text || ' 19:05' || ist)::timestamptz);
+  PERFORM pg_temp.expect('summary counts unclaimed +1 seats',
+    (SELECT (data->>'confirmed')::int FROM public.notifications WHERE event_id = 'n-plus-open' AND kind = 'host_summary'), 3);
+  PERFORM pg_temp.expect('summary pending is zero on open gathering',
+    (SELECT (data->>'pending')::int FROM public.notifications WHERE event_id = 'n-plus-open' AND kind = 'host_summary'), 0);
+  PERFORM pg_temp.expect('summary pending excludes claimed +1 companion',
+    (SELECT (data->>'pending')::int FROM public.notifications WHERE event_id = 'n-plus-approval' AND kind = 'host_summary'), 1);
+  PERFORM pg_temp.expect('summary confirmed is zero while pending',
+    (SELECT (data->>'confirmed')::int FROM public.notifications WHERE event_id = 'n-plus-approval' AND kind = 'host_summary'), 0);
+END $$;
+
+-- Early-morning reminder_day windows (<= 11:00 IST open 2 hours before start).
+INSERT INTO public.events (id, title, category, area, city, date, time, end_time, capacity, host_id, description, address, join_mode)
+VALUES
+  ('n-early', 'Sunrise run', 'Outdoors', 'Kothrud', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 10, '07:00', '08:00', 5, 'n-host', 'Run.', 'Private', 'open'),
+  ('n-nine', 'Morning walk', 'Outdoors', 'Kothrud', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 10, '09:00', '10:00', 5, 'n-host', 'Walk.', 'Private', 'open'),
+  ('n-eight', 'Coffee meetup', 'Food', 'Kothrud', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 11, '08:00', '09:00', 5, 'n-host', 'Coffee.', 'Private', 'open');
+SELECT public.mehfil_reserve('n-early', 'n-a', 'In'),
+       public.mehfil_reserve('n-nine', 'n-a', 'In'),
+       public.mehfil_reserve('n-eight', 'n-a', 'In');
+UPDATE public.requests SET updated_at = now() - interval '3 days' WHERE event_id IN ('n-early', 'n-nine', 'n-eight');
+DO $$
+DECLARE
+  v_early DATE := (now() AT TIME ZONE 'Asia/Kolkata')::date + 10;
+  v_eight DATE := (now() AT TIME ZONE 'Asia/Kolkata')::date + 11;
+  ist TEXT := ' Asia/Kolkata';
+BEGIN
+  PERFORM public.mehfil_queue_reminders((v_early::text || ' 04:55' || ist)::timestamptz);
+  PERFORM pg_temp.expect('no 07:00 reminder at 04:55', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-early' AND kind = 'reminder_day'), 0);
+  PERFORM public.mehfil_queue_reminders((v_early::text || ' 05:05' || ist)::timestamptz);
+  PERFORM pg_temp.expect('07:00 reminder queued at 05:05', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-early' AND kind = 'reminder_day'), 1);
+  PERFORM pg_temp.expect('no 09:00 reminder at 05:05', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-nine' AND kind = 'reminder_day'), 0);
+  PERFORM public.mehfil_queue_reminders((v_early::text || ' 06:55' || ist)::timestamptz);
+  PERFORM pg_temp.expect('no 09:00 reminder at 06:55', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-nine' AND kind = 'reminder_day'), 0);
+  PERFORM public.mehfil_queue_reminders((v_early::text || ' 07:05' || ist)::timestamptz);
+  PERFORM pg_temp.expect('09:00 reminder queued at 07:05', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-nine' AND kind = 'reminder_day'), 1);
+  PERFORM public.mehfil_queue_reminders((v_eight::text || ' 08:00' || ist)::timestamptz);
+  PERFORM pg_temp.expect('no reminder once gathering has started', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-eight' AND kind = 'reminder_day'), 0);
+END $$;
+
+-- mehfil_feed_cities omits gatherings that have already started today.
+INSERT INTO public.events (id, title, category, area, city, date, time, end_time, capacity, host_id, description, address, join_mode)
+VALUES
+  ('n-city-past', 'Earlier today', 'Games', 'Center', 'SmokePast', (now() AT TIME ZONE 'Asia/Kolkata')::date, '00:00', '01:00', 5, 'n-host', 'Past.', 'Private', 'open'),
+  ('n-city-next', 'Tomorrow night', 'Games', 'Center', 'SmokeUpcoming', (now() AT TIME ZONE 'Asia/Kolkata')::date + 1, '18:00', '20:00', 5, 'n-host', 'Next.', 'Private', 'open');
+DO $$
+BEGIN
+  IF (now() AT TIME ZONE 'Asia/Kolkata')::time > TIME '00:00' THEN
+    PERFORM pg_temp.expect('already-started city excluded',
+      (SELECT count(*) FROM public.mehfil_feed_cities() WHERE city = 'SmokePast'), 0);
+  END IF;
+  PERFORM pg_temp.expect('upcoming city included',
+    (SELECT gatherings FROM public.mehfil_feed_cities() WHERE city = 'SmokeUpcoming'), 1);
 END $$;
 
 SELECT 'notifications smoke: ok' AS result;

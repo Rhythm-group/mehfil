@@ -4,6 +4,7 @@ import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
 import { takeAction } from "./limits";
 import { emptyStorageFolder } from "./maintenance";
+import { sendQueuedSoon } from "./notifications";
 
 const rows = (result: { data: any; error: any }): any[] => dbResult({ data: result.data || [], error: result.error });
 
@@ -72,6 +73,7 @@ export async function deleteMyAccount(req: NextRequest) {
     if (body?.confirm !== "DELETE") throw new ApiFailure("Type DELETE to confirm", 400);
     const db = adminDb();
     const result = dbResult(await db.rpc("mehfil_delete_account", { p_user_id: user.id }));
+    sendQueuedSoon();
     // The account is gone; files and the sign-in are cleaned up after. A failure here is logged,
     // not shown, since the person's data has already been deleted.
     await Promise.all([emptyStorageFolder(db, "avatars", user.id), emptyStorageFolder(db, "event-covers", user.id)]).catch((error) =>

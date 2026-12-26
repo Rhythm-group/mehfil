@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import type { EmailCategory } from "@/lib/notification-copy";
+import { CATEGORY_LABELS, type EmailCategory } from "@/lib/notification-copy";
 
 /**
  * Email goes out one of two ways, whichever is configured (Resend wins if both are):
@@ -142,7 +142,7 @@ export function readVerificationToken(token: string, now = Date.now()) {
   return { userId, matches: (email: string) => emailPrint(email) === print };
 }
 
-const CATEGORIES: EmailCategory[] = ["updates", "reminders", "hostAlerts"];
+const CATEGORIES = Object.keys(CATEGORY_LABELS) as EmailCategory[];
 
 /** Unsubscribe links never expire: an old email must still let someone stop the emails. */
 export function unsubscribeToken(userId: string, category: EmailCategory) {
