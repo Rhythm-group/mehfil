@@ -9,6 +9,7 @@ import { useLive } from "./LiveContext";
 const OPTIONS: Array<{ key: EmailCategory; label: string; hint: string; hostOnly?: boolean }> = [
   { key: "updates", label: "Updates on my requests", hint: "When a host accepts or declines you, a place opens up, or a gathering is cancelled." },
   { key: "reminders", label: "Reminders", hint: "The evening before and the morning of a gathering, and a feedback request after." },
+  { key: "followedHosts", label: "Hosts I follow", hint: "When a host you follow publishes a new gathering." },
   { key: "hostAlerts", label: "Host alerts", hint: "New requests, guests who can't make it, a full gathering, and a summary the day before.", hostOnly: true },
 ];
 

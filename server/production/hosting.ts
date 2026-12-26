@@ -193,7 +193,7 @@ export function coverPhotoPrefix() {
   return base ? `${base}/storage/v1/object/public/${COVER_BUCKET}/` : undefined;
 }
 
-function imageType(bytes: Uint8Array): { mime: string; ext: string } | null {
+export function imageType(bytes: Uint8Array): { mime: string; ext: string } | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return { mime: "image/png", ext: "png" };
   if (String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return { mime: "image/webp", ext: "webp" };

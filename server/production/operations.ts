@@ -11,6 +11,8 @@ import { coverPhotoPrefix } from "./hosting";
 import { sendQueuedSoon, sendVerificationEmail, userNotifications } from "./notifications";
 import { emailEnabled } from "./email";
 import { prefsOf, type EmailPrefs } from "@/lib/notification-copy";
+import { categoryMembers } from "@/lib/live-categories";
+import { blockedBetween } from "./people";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
 
 function ageOn(dateOfBirth: string, onDate: string) {
@@ -30,11 +32,13 @@ function visibleEvent(row: any, userId?: string, approved = false): Event {
 
 function visibleRequest(row: any): Request {
   const req = dbRequestToDomain(row);
+  const active = ["pending", "approved", "waitlisted"].includes(req.status);
   return {
     ...req,
     token: req.status === "approved" ? req.token : "",
     ticketCode: req.status === "approved" ? row.ticket_code || undefined : undefined,
     checkedIn: row.checked_in,
+    friendToken: active && row.friend_token ? row.friend_token : undefined,
   };
 }
 
@@ -44,8 +48,26 @@ function passHashes(row: any) {
   return [row.token, row.ticket_code].filter(Boolean).map((pass: string) => createHash("sha256").update(pass).digest("hex"));
 }
 
+/** First names of the other person in each party: the inviter for a friend, the friend for a guest. */
+async function partnerNames(own: any[]) {
+  const names = new Map<string, string>();
+  const inviterIds = own.filter((r) => r.companion_of).map((r) => r.companion_of);
+  const partyIds = own.filter((r) => !r.companion_of && r.seats === 2 && !r.friend_token).map((r) => r.id);
+  if (!inviterIds.length && !partyIds.length) return names;
+  const filters = [inviterIds.length && `id.in.(${inviterIds.join(",")})`, partyIds.length && `companion_of.in.(${partyIds.join(",")})`].filter(Boolean).join(",");
+  const result = await adminDb().from("requests").select("id,companion_of,status,person:users!user_id(name)").or(filters);
+  for (const row of (dbResult({ data: result.data || [], error: result.error }) as any[])) {
+    const first = (row.person?.name || "").split(" ")[0] || "your friend";
+    const mine = own.find((r) => r.companion_of === row.id);
+    if (mine) names.set(mine.id, first);
+    if (row.companion_of && ["pending", "approved", "waitlisted"].includes(row.status)) names.set(row.companion_of, first);
+  }
+  return names;
+}
+
+/** A request as its host sees it: no pass, and no +1 invite code (that link is the guest's to send). */
 function hostRequest(row: any): Request {
-  return { ...visibleRequest(row), token: "", ticketCode: undefined };
+  return { ...visibleRequest(row), token: "", ticketCode: undefined, friendToken: undefined };
 }
 
 async function rpc(name: string, args: Record<string, unknown>) {
@@ -61,29 +83,41 @@ async function rpc(name: string, args: Record<string, unknown>) {
 export async function state(req: NextRequest) {
   try {
     const user = await optionalUser(req);
-    const empty: State = { events: [], requests: [], notifications: [] };
+    const empty: State = { events: [], requests: [], notifications: [], following: [], blocked: [] };
     if (!user) return okPublic(empty);
     const db = adminDb();
-    const [ownResult, hostedResult, notifications] = await Promise.all([
+    const [ownResult, hostedResult, notifications, followResult, blockResult] = await Promise.all([
       db.from("requests").select("*, event:events(*)").eq("user_id", user.id)
         .order("created_at", { ascending: false }).limit(200),
-      db.from("events").select("*, requests(*, guest:users!user_id(name))").eq("host_id", user.id)
+      db.from("events").select("*, requests(*, guest:users!user_id(name,avatar_url,bio))").eq("host_id", user.id)
         .order("date", { ascending: false }).limit(100),
       userNotifications(user.id),
+      db.from("follows").select("host_id").eq("follower_id", user.id).limit(500),
+      db.from("blocks").select("blocked_id, person:users!blocked_id(name)").eq("blocker_id", user.id).limit(500),
     ]);
     const own: any[] = dbResult({ data: ownResult.data || [], error: ownResult.error });
     const hosted: any[] = dbResult({ data: hostedResult.data || [], error: hostedResult.error });
+    // How many gatherings each guest asking to join has attended, for the host deciding.
+    const guestIds = [...new Set(hosted.flatMap((e) => (e.requests || []).map((r: any) => r.user_id)))];
+    const attended = new Map<string, number>(guestIds.length
+      ? (dbResult(await db.rpc("mehfil_attended", { p_user_ids: guestIds })) as any[] || []).map((a) => [a.user_id, a.attended])
+      : []);
     const approvedIds = new Set(own.filter((r) => r.status === "approved").map((r) => r.event_id));
+    // The other person in each of the user's parties: who invited them, or the friend coming along.
+    const partners = await partnerNames(own);
     const events = new Map<string, Event>();
     for (const r of own) if (r.event) events.set(r.event.id, visibleEvent(r.event, user.id, approvedIds.has(r.event.id)));
     for (const e of hosted) events.set(e.id, visibleEvent(e, user.id));
     const result: State = {
       notifications,
+      following: (dbResult({ data: followResult.data || [], error: followResult.error }) as any[]).map((f) => f.host_id),
+      blocked: (dbResult({ data: blockResult.data || [], error: blockResult.error }) as any[]).map((b) => ({ id: b.blocked_id, name: b.person?.name || "Someone" })),
       events: [...events.values()],
       requests: [
-        ...own.map(visibleRequest),
+        ...own.map((r) => ({ ...visibleRequest(r), partnerName: partners.get(r.id) })),
         ...hosted.flatMap((e) => (e.requests || []).map((r: any) => ({
           ...hostRequest(r), guestName: r.guest?.name || "Guest",
+          guestAvatar: r.guest?.avatar_url || undefined, guestBio: r.guest?.bio || undefined, guestAttended: attended.get(r.user_id) ?? 0,
           // For door check-in without signal, on the day before and the day of the gathering.
           passHashes: r.status === "approved" && (e.date === indiaDate() || e.date === indiaDate(1)) ? passHashes(r) : undefined,
         }))),
@@ -187,7 +221,9 @@ export async function reserve(req: NextRequest, id: string) {
     if ((event.students_only || event.women_only) && body.confirmEligibility !== true) {
       throw new ApiFailure("Confirm that you meet who this gathering is for", 400);
     }
-    let row = await rpc("mehfil_reserve", { p_event_id: id, p_user_id: user.id, p_note: note });
+    // Either person having blocked the other closes the gathering to this guest, without saying why.
+    if (await blockedBetween(user.id, event.host_id)) throw new ApiFailure("This gathering isn't available to you", 403);
+    let row = await rpc("mehfil_reserve", { p_event_id: id, p_user_id: user.id, p_note: note, p_seats: body.bringFriend === true ? 2 : 1 });
     if (questions.length) {
       row = dbResult(await adminDb().from("requests").update({ answers }).eq("id", row.id).select("*").single());
     }
@@ -250,10 +286,9 @@ export async function quota(id: string) {
     const eventResult = await db.from("events").select("capacity").eq("id", id).maybeSingle();
     const event = dbResult(eventResult);
     if (!event) throw new ApiFailure("Event not found", 404);
-    const countResult = await db.from("requests").select("id", { count: "exact", head: true })
-      .eq("event_id", id).eq("status", "approved");
-    if (countResult.error) dbResult({ data: null, error: countResult.error });
-    const totalTaken = countResult.count || 0;
+    // Places taken count seats: a guest bringing a friend takes two.
+    const taken = dbResult(await db.rpc("mehfil_taken", { p_event_id: id }));
+    const totalTaken = Number(taken) || 0;
     return ok({ totalCapacity: event.capacity - 1, totalTaken,
       availableSpots: Math.max(0, event.capacity - 1 - totalTaken) });
   } catch (error) { return fail(error); }
@@ -262,7 +297,10 @@ export async function quota(id: string) {
 export async function myProfile(req: NextRequest) {
   try {
     const user = await currentUser(req);
-    return ok(publicProfile(await ensureProfile(user)));
+    const profile = publicProfile(await ensureProfile(user));
+    if (!profile.hostVerified) return ok(profile);
+    const followers = await adminDb().from("follows").select("follower_id", { count: "exact", head: true }).eq("host_id", user.id);
+    return ok({ ...profile, followerCount: followers.count || 0 });
   } catch (error) { return fail(error); }
 }
 
@@ -289,9 +327,19 @@ export async function updateProfile(req: NextRequest) {
       }
       updates.dob = dob;
     }
+    if (body.bio !== undefined) {
+      const bio = requireText(body.bio, "about me", 160, true).replace(/\s+/g, " ");
+      updates.bio = bio || null;
+    }
+    if (body.interests !== undefined) {
+      if (!Array.isArray(body.interests) || body.interests.length > 5 || body.interests.some((i: unknown) => typeof i !== "string" || !categoryMembers(i))) {
+        throw new ApiFailure("Choose up to 5 interests from the categories", 400);
+      }
+      updates.interests = [...new Set(body.interests as string[])];
+    }
     if (body.emailPrefs !== undefined) {
       const given = body.emailPrefs;
-      const keys: Array<keyof EmailPrefs> = ["updates", "reminders", "hostAlerts"];
+      const keys: Array<keyof EmailPrefs> = ["updates", "reminders", "hostAlerts", "followedHosts"];
       if (!given || typeof given !== "object" || Object.entries(given).some(([k, v]) => !keys.includes(k as keyof EmailPrefs) || typeof v !== "boolean")) {
         throw new ApiFailure("Invalid email settings", 400);
       }
@@ -396,4 +444,52 @@ export async function health() {
 
 export function unavailable(feature: string) {
   return fail(new ApiFailure(`${feature} is not available in production yet`, 501));
+}
+
+
+/** GET /friend-invites/:token — what a +1 invite link is for, before the friend signs in. */
+export async function friendInvite(token: string) {
+  try {
+    if (!/^[0-9a-f]{40}$/.test(token)) throw new ApiFailure("This invite link isn't valid", 404);
+    const row = dbResult(await adminDb().from("requests").select("event_id,status,seats,inviter:users!user_id(name),event:events(title,status)")
+      .eq("friend_token", token).maybeSingle());
+    if (!row || row.seats !== 2 || !["pending", "approved", "waitlisted"].includes(row.status) || row.event?.status !== "published") {
+      throw new ApiFailure("This invite has already been used or is no longer valid", 404);
+    }
+    return ok({ eventId: row.event_id, eventTitle: row.event.title, inviterName: (row.inviter?.name || "Your friend").split(" ")[0], status: row.status });
+  } catch (error) { return fail(error); }
+}
+
+/** POST /friend-invites/:token/claim — the friend accepts with their own account. */
+export async function claimFriendInvite(req: NextRequest, token: string) {
+  try {
+    const user = await currentUser(req);
+    const profile = await ensureProfile(user);
+    if (profile.name === "New member" || profile.email.endsWith("@placeholder.invalid")) {
+      throw new ApiFailure("Complete your profile before accepting", 403);
+    }
+    if (!/^[0-9a-f]{40}$/.test(token)) throw new ApiFailure("This invite link isn't valid", 404);
+    const invite = dbResult(await adminDb().from("requests").select("event:events(id,host_id,date,min_age,adults_only)").eq("friend_token", token).maybeSingle());
+    if (!invite?.event) throw new ApiFailure("This invite has already been used or is no longer valid", 404);
+    const event = invite.event;
+    const requiredAge = Math.max(event.min_age || 0, event.adults_only ? 18 : 0);
+    if (requiredAge) {
+      if (!profile.dob) throw new ApiFailure("Add your date of birth before accepting", 403);
+      if (ageOn(profile.dob, event.date) < requiredAge) throw new ApiFailure("Age requirement is not met", 403);
+    }
+    if (await blockedBetween(user.id, event.host_id)) throw new ApiFailure("This gathering isn't available to you", 403);
+    const row = await rpc("mehfil_claim_friend", { p_token: token, p_user_id: user.id });
+    sendQueuedSoon();
+    return ok({ request: visibleRequest(row), eventId: event.id });
+  } catch (error) { return fail(error); }
+}
+
+/** POST /events/:id/friend/remove — the guest drops a +1 nobody has accepted yet. */
+export async function dropFriend(req: NextRequest, id: string) {
+  try {
+    const user = await currentUser(req);
+    const row = await rpc("mehfil_drop_friend", { p_event_id: id, p_user_id: user.id });
+    sendQueuedSoon();
+    return ok({ request: visibleRequest(row) });
+  } catch (error) { return fail(error); }
 }

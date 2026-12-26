@@ -6,6 +6,11 @@ export type Profile = {
   email: string;
   verified: boolean;
   hostVerified: boolean;
+  avatar?: string;
+  bio?: string;
+  interests?: string[];
+  /** For hosts: how many people follow them. */
+  followerCount?: number;
   /** The email address has been confirmed through the link we sent. */
   emailVerified?: boolean;
   /** Which emails the person wants. */

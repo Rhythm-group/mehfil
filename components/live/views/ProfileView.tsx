@@ -1,5 +1,8 @@
 "use client";
 
+import { withStop } from "@/lib/formatters";
+import ProfilePhoto from "@/components/live/ProfilePhoto";
+import { LIVE_CATEGORIES } from "@/lib/live-categories";
 import NotificationSettings from "@/components/live/NotificationSettings";
 import { disablePush } from "@/lib/push-client";
 import { openPicker } from "@/components/live/openPicker";
@@ -18,7 +21,9 @@ function nationalDigits(value: string) {
 }
 
 export default function ProfileView() {
-  const { profile, returnTo, setReturnTo, go, run, reload, busy, setBusy, setNotice, showError, clearPrivateData, today } = useLive();
+  const { profile, returnTo, setReturnTo, go, run, reload, busy, setBusy, setNotice, showError, clearPrivateData, today, state, linkTo } = useLive();
+  const [bioLength, setBioLength] = useState(profile?.bio?.length || 0);
+  const [interests, setInterests] = useState<string[]>(profile?.interests || []);
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -106,18 +111,45 @@ export default function ProfileView() {
       <p>{profile.phone} · {profile.hostVerified ? "Approved host" : "Guest account"}</p>
       {!profileIsComplete(profile) && <p>Hosts see your name when you ask to join. {profile.emailDelivery ? "We email you when hosts reply and before your gatherings, and" : "We"} use your date of birth for gatherings with an age limit.</p>}
       {returnTo && profileIsComplete(profile) && <button className="primary" onClick={() => { go(returnTo.view, returnTo.id); setReturnTo(null); }}>Continue</button>}
+      {profileIsComplete(profile) && <ProfilePhoto profile={profile} />}
       <form key={profile.id} onSubmit={(e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
-        run(() => liveRequest("/users/me", { method: "PATCH", body: JSON.stringify(Object.fromEntries(form)) }), "Profile saved.")
+        const fields = { name: form.get("name"), email: form.get("email"), dob: form.get("dob"),
+          ...(profileIsComplete(profile) ? { bio: String(form.get("bio") || ""), interests: form.getAll("interests") } : {}) };
+        run(() => liveRequest("/users/me", { method: "PATCH", body: JSON.stringify(fields) }), "Profile saved.")
           .then((saved) => { if (saved && returnTo) { go(returnTo.view, returnTo.id, "", true); setReturnTo(null); } });
       }}>
         <label>Name <input name="name" defaultValue={profile.name === "New member" ? "" : profile.name} required maxLength={80} /></label>
         <label>Email <input name="email" type="email" defaultValue={profile.email} required maxLength={160} /></label>
         <label>Date of birth <input name="dob" onClick={openPicker} type="date" max={today} defaultValue={profile.dob || ""} required /></label>
+        {profileIsComplete(profile) && <>
+          <label>About me <span className="live-optional">(optional)</span>
+            <textarea name="bio" rows={2} maxLength={160} defaultValue={profile.bio || ""} placeholder="A line about you, e.g. “Weekend cyclist, always up for board games.”" onInput={(e) => setBioLength(e.currentTarget.value.length)} />
+            <span className="live-hint">{160 - bioLength} characters left · Shown on your profile and to hosts when you ask to join.</span>
+          </label>
+          <fieldset className="live-interest-picker">
+            <legend>Interests <span className="live-optional">(up to 5)</span></legend>
+            {LIVE_CATEGORIES.map((name) => <label key={name}>
+              <input type="checkbox" name="interests" value={name} checked={interests.includes(name)}
+                disabled={!interests.includes(name) && interests.length >= 5}
+                onChange={(e) => setInterests((current) => e.target.checked ? [...current, name] : current.filter((i) => i !== name))} />
+              <span>{name}</span>
+            </label>)}
+          </fieldset>
+        </>}
         <button className={returnTo && profileIsComplete(profile) ? "secondary" : "primary"} disabled={busy}>Save profile</button>
       </form>
+      {profileIsComplete(profile) && <a className="live-link-button live-own-profile" {...linkTo("person", profile.id)}>See your profile as others see it</a>}
       {profileIsComplete(profile) && <NotificationSettings key={`${profile.email}:${profile.emailVerified}`} />}
+      {state.blocked.length > 0 && <section className="live-blocked" aria-labelledby="blocked-heading">
+        <h2 id="blocked-heading">People you&apos;ve blocked</h2>
+        <p className="live-hint">They can&apos;t ask to join your gatherings, and their messages are hidden from you. They aren&apos;t told.</p>
+        <ul>{state.blocked.map((person) => <li key={person.id}>
+          <span>{person.name}</span>
+          <button type="button" className="secondary" disabled={busy} onClick={() => run(() => liveRequest(`/people/${encodeURIComponent(person.id)}/block`, { method: "DELETE" }), withStop(`You unblocked ${person.name}`))}>Unblock</button>
+        </li>)}</ul>
+      </section>}
       <button className="secondary" disabled={busy} onClick={() => run(async () => {
         // This phone's notifications belong to this account; stop them before signing out.
         await disablePush();

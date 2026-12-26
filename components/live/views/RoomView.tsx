@@ -1,5 +1,6 @@
 "use client";
 
+import Avatar from "@/components/live/Avatar";
 import CantMakeIt from "@/components/live/CantMakeIt";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import VenueMap from "@/components/live/VenueMap";
@@ -26,25 +27,12 @@ const istDay = (iso?: string) => iso ? new Intl.DateTimeFormat("en-CA", { timeZo
 const istTime = (iso?: string) => iso ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : "";
 const fullTime = (iso?: string) => iso ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "";
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || "").join("") || "?";
-}
-/** Stable, well-spread colour per person (golden-angle steps keep similar ids visibly different). */
-function hue(seed: string) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  return Math.round((h % 1000) * 137.508) % 360;
-}
-function Avatar({ name, id }: { name: string; id: string }) {
-  return <span className="live-avatar" aria-hidden="true" style={{ "--avatar-hue": hue(id) } as React.CSSProperties}>{initials(name)}</span>;
-}
-
 /** One-tap messages on the gathering day, for when you're on the way. */
 const GUEST_QUICK = ["Running late, about 15 min", "I'm here", "Can't find the place"];
 const HOST_QUICK = ["We're starting soon", "Come in, we're inside"];
 
 export default function RoomView() {
-  const { event, hasRoom, mine, isHost, userId, profile, go, today } = useLive();
+  const { event, hasRoom, mine, isHost, userId, profile, go, linkTo, today, state } = useLive();
   const eventId = event?.id;
   const [messages, setMessages] = useState<Message[]>([]);
   const [pinned, setPinned] = useState<Message | null>(null);
@@ -293,6 +281,8 @@ export default function RoomView() {
   }
 
   const hostName = members.find((m) => m.role === "host")?.name || "Host";
+  const avatars = new Map(members.map((m) => [m.id, m.avatar]));
+  const blockedIds = new Set(state.blocked.map((b) => b.id));
   const remaining = MAX_LENGTH - draft.length;
   const ended = event.date < today;
 
@@ -329,7 +319,8 @@ export default function RoomView() {
             {rows.map((row) => row.kind === "day"
               ? <li key={row.key} className="live-day-separator"><span>{row.label}</span></li>
               : <MessageRow key={row.key} message={row.message} first={row.first} last={row.last} own={row.message.user === userId}
-                  fromHost={row.message.user === event.host} canModerate={isHost} onAction={moderate} />)}
+                  fromHost={row.message.user === event.host} canModerate={isHost} onAction={moderate}
+                  avatar={avatars.get(row.message.user)} hidden={blockedIds.has(row.message.user)} />)}
             {pending.map((p) => <li key={p.clientId} className="live-msg live-msg--own live-msg--first live-msg--last" data-status={p.status}>
               <div className="live-msg-body">
                 <div className="live-bubble">{p.text}</div>
@@ -388,8 +379,8 @@ export default function RoomView() {
           <h2>In this room <span className="live-tab-count">{members.length}</span></h2>
           <ul className="live-members">
             {members.map((member) => <li key={member.id}>
-              <Avatar name={member.name} id={member.id} />
-              <span className="live-member-name">{member.name}{member.id === userId ? " (you)" : ""}</span>
+              <Avatar name={member.name} id={member.id} src={member.avatar} />
+              <a className="live-member-name" {...linkTo("person", member.id)}>{member.name}{member.id === userId ? " (you)" : ""}</a>
               {member.role === "host" && <span className="live-chip live-chip--attention">Host</span>}
               {isHost && member.role === "guest" && member.checkedIn && <span className="live-chip">Checked in</span>}
             </li>)}
@@ -402,9 +393,12 @@ export default function RoomView() {
   </section>;
 }
 
-function MessageRow({ message, first, last, own, fromHost, canModerate, onAction }: {
+function MessageRow({ message, first, last, own, fromHost, canModerate, onAction, avatar, hidden }: {
   message: Message; first: boolean; last: boolean; own: boolean; fromHost: boolean; canModerate: boolean;
   onAction: (message: Message, action: "pin" | "unpin" | "delete") => void;
+  avatar?: string;
+  /** From someone the reader blocked: the text isn't shown. */
+  hidden: boolean;
 }) {
   const menuRef = useRef<HTMLDetailsElement>(null);
   const name = own ? "You" : message.senderName || (fromHost ? "Host" : "Guest");
@@ -413,7 +407,7 @@ function MessageRow({ message, first, last, own, fromHost, canModerate, onAction
   const act = (action: "pin" | "unpin" | "delete") => { if (menuRef.current) menuRef.current.open = false; onAction(message, action); };
 
   return <li className={`live-msg${own ? " live-msg--own" : ""}${first ? " live-msg--first" : ""}${last ? " live-msg--last" : ""}`}>
-    {!own && <div className="live-msg-avatar">{first && <Avatar name={name} id={message.user} />}</div>}
+    {!own && <div className="live-msg-avatar">{first && <Avatar name={name} id={message.user} src={avatar} />}</div>}
     <div className="live-msg-body">
       {first && <div className="live-msg-head">
         {!own && <strong>{name}</strong>}
@@ -422,8 +416,8 @@ function MessageRow({ message, first, last, own, fromHost, canModerate, onAction
         {message.pinnedAt && <span className="live-chip">Pinned</span>}
       </div>}
       <div className="live-bubble-row">
-        <div className={`live-bubble${message.deleted ? " live-bubble--deleted" : ""}`} title={first ? undefined : fullTime(message.createdAt)}>
-          {message.deleted ? (message.removedByHost ? "Removed by the host" : "Message deleted") : message.text}
+        <div className={`live-bubble${message.deleted || hidden ? " live-bubble--deleted" : ""}`} title={first ? undefined : fullTime(message.createdAt)}>
+          {message.deleted ? (message.removedByHost ? "Removed by the host" : "Message deleted") : hidden ? "Hidden: you blocked this person" : message.text}
         </div>
         {(canDelete || canPin) && <details className="live-msg-menu" ref={menuRef} onKeyDown={(e) => { if (e.key === "Escape" && menuRef.current) { menuRef.current.open = false; menuRef.current.querySelector("summary")?.focus(); } }}>
           <summary aria-label={`Actions for message from ${name}`}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg></summary>

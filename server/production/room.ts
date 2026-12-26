@@ -120,16 +120,16 @@ export async function roomInfo(req: NextRequest, id: string) {
     const { user, event } = await roomMember(req, id);
     const db = adminDb();
     const [guestResult, hostResult] = await Promise.all([
-      db.from("requests").select("user_id,checked_in,guest:users!user_id(name)").eq("event_id", id).eq("status", "approved").limit(100),
-      db.from("users").select("name").eq("id", event.host_id).maybeSingle(),
+      db.from("requests").select("user_id,checked_in,guest:users!user_id(name,avatar_url)").eq("event_id", id).eq("status", "approved").limit(100),
+      db.from("users").select("name,avatar_url").eq("id", event.host_id).maybeSingle(),
     ]);
     const guests = rows(guestResult);
     const host = dbResult(hostResult);
     const isHost = event.host_id === user.id;
     const members: RoomMember[] = [
-      { id: event.host_id, name: host?.name || "Host", role: "host" },
+      { id: event.host_id, name: host?.name || "Host", role: "host", avatar: host?.avatar_url || undefined },
       ...guests
-        .map((g) => ({ id: g.user_id, name: g.guest?.name || "Guest", role: "guest" as const, checkedIn: isHost ? Boolean(g.checked_in) : undefined }))
+        .map((g) => ({ id: g.user_id, name: g.guest?.name || "Guest", role: "guest" as const, avatar: g.guest?.avatar_url || undefined, checkedIn: isHost ? Boolean(g.checked_in) : undefined }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     ];
     return ok({ members });

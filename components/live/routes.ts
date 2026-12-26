@@ -1,7 +1,7 @@
-export type View = "discover" | "event" | "plans" | "host" | "create" | "room" | "pass" | "checkin" | "reviews" | "profile";
+export type View = "discover" | "event" | "plans" | "host" | "create" | "room" | "pass" | "checkin" | "reviews" | "profile" | "person";
 export type Route = { view: View; id: string };
 
-const views: View[] = ["discover", "event", "plans", "host", "create", "room", "pass", "checkin", "reviews", "profile"];
+const views: View[] = ["discover", "event", "plans", "host", "create", "room", "pass", "checkin", "reviews", "profile", "person"];
 
 /** The URL for a screen. Screens without their own page use a `/events#view=…` fragment. */
 export function pathFor(view: View, id = "") {
@@ -13,6 +13,8 @@ export function pathFor(view: View, id = "") {
   // For host, `id` is a gathering to scroll to and open in Host studio.
   if (view === "host") return id ? `/host?event=${encodeURIComponent(id)}` : "/host";
   if (view === "event") return `/r/${encodeURIComponent(id)}`;
+  // Someone's profile; `id` is their user id.
+  if (view === "person") return `/u/${encodeURIComponent(id)}`;
   return `/events#${new URLSearchParams({ view, event: id })}`;
 }
 
@@ -25,6 +27,8 @@ export function routeFromPath(pathname: string): Route | null {
   if (pathname === "/host") return { view: "host", id: "" };
   const invite = pathname.match(/^\/r\/([^/]+)\/?$/);
   if (invite) return { view: "event", id: decodeURIComponent(invite[1]) };
+  const person = pathname.match(/^\/u\/([^/]+)\/?$/);
+  if (person) return { view: "person", id: decodeURIComponent(person[1]) };
   return null;
 }
 

@@ -8,11 +8,13 @@ import { LIVE_CATEGORIES } from "@/lib/live-categories";
 import { HostByline, spotsText } from "@/components/live/HostInfo";
 
 export default function DiscoverView() {
-  const { feed, feedHasMore, feedStatus, loadMoreFeed, retryFeed, linkTo, go, search, setSearch, category, setCategory, dateFilter, setDateFilter, city, setCity, cities } = useLive();
+  const { state, feed, feedHasMore, feedStatus, loadMoreFeed, retryFeed, linkTo, go, search, setSearch, category, setCategory, dateFilter, setDateFilter, city, setCity, cities } = useLive();
   // Keep a remembered city selectable even when it has no gatherings right now.
   const cityOptions = city && !cities.some((c) => c.city === city) ? [{ city, gatherings: 0 }, ...cities] : cities;
   // Filtering and paging happen on the server; cancelled gatherings never reach the feed.
-  const discover = feed.filter((item) => item.status !== "cancelled");
+  // Gatherings by people you've blocked don't appear.
+  const blocked = new Set(state.blocked.map((b) => b.id));
+  const discover = feed.filter((item) => item.status !== "cancelled" && !blocked.has(item.host));
   const loading = feedStatus === "loading";
   const count = `${discover.length}${feedHasMore ? "+" : ""} upcoming ${discover.length === 1 && !feedHasMore ? "gathering" : "gatherings"}`;
 

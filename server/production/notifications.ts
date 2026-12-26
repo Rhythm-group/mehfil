@@ -21,6 +21,7 @@ const REASONS: Record<EmailCategory, string> = {
   updates: "You're getting this because you asked to join or host a gathering on Mehfil.",
   reminders: "You're getting this because you have a place at this gathering on Mehfil.",
   hostAlerts: "You're getting this because you host this gathering on Mehfil.",
+  followedHosts: "You're getting this because you follow this host on Mehfil.",
 };
 
 const rows = (result: { data: any; error: any }): any[] => dbResult({ data: result.data || [], error: result.error });

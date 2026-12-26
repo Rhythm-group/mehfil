@@ -139,7 +139,7 @@ export default function CheckinView() {
     {!guests.length ? <p className="live-hint">No confirmed guests yet.</p>
       : <ul className="live-guest-list">
         {shown.map((guest) => <li key={guest.id} data-arrived={arrived.has(guest.id) || undefined}>
-          <span className="live-guest-name">{guest.guestName || "Guest"}</span>
+          <span className="live-guest-name">{guest.guestName || "Guest"}{guest.companionOf && <span className="live-chip">+1 of {guests.find((g) => g.id === guest.companionOf)?.guestName?.split(" ")[0] || "a guest"}</span>}</span>
           {arrived.has(guest.id)
             ? <span className="live-guest-status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{waiting.some((q) => q.requestId === guest.id) ? "Arrived · not synced yet" : "Arrived"}</span>
             : event.date === today

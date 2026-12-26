@@ -23,7 +23,7 @@ export function indiaTime() {
 }
 
 /** A public listing: the venue is never included. */
-function publicEvent(row: any): Event {
+export function publicEvent(row: any): Event {
   return { ...dbEventToDomain(row), address: HIDDEN_ADDRESS, venuePoint: undefined };
 }
 
@@ -103,7 +103,7 @@ export async function withListingFacts(events: Event[]): Promise<Event[]> {
     const row = facts.get(event.id);
     if (!row) return event;
     const hostInfo: HostInfo = {
-      name: publicName(row.host_name), verified: Boolean(row.host_verified), hosted: row.hosted ?? 0,
+      name: publicName(row.host_name), avatar: row.host_avatar || undefined, verified: Boolean(row.host_verified), hosted: row.hosted ?? 0,
       rating: row.rating == null ? undefined : Number(row.rating), ratingCount: row.rating_count ?? 0,
     };
     return { ...event, hostInfo, spotsLeft: Math.max(0, event.capacity - 1 - (row.taken ?? 0)) };

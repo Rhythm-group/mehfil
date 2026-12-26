@@ -295,6 +295,11 @@ export default function CreateView() {
             <p className="live-hint">Guests confirm this when they ask to join. Mehfil can't verify it, so you may want to check at the door.</p>
           </fieldset>
           <fieldset className="live-choice-group">
+            <legend>Friends</legend>
+            <label className="live-choice live-choice--described"><input type="checkbox" checked={form.friendsWelcome} onChange={(e) => set("friendsWelcome", e.target.checked)} />
+              <span><strong>Guests may bring one friend</strong><span className="live-hint">A guest and their friend count as two places. The friend accepts with their own Mehfil account and gets their own pass; you decide once, for both.</span></span></label>
+          </fieldset>
+          <fieldset className="live-choice-group">
             <legend>Questions for guests <span className="live-optional">(optional, up to {MAX_QUESTIONS})</span></legend>
             <p className="live-hint">Guests answer these when they ask to join. You'll see the answers with each request.</p>
             {form.questions.map((question, index) => {
@@ -353,6 +358,7 @@ export default function CreateView() {
           <ReviewBlock title="Who can join" onEdit={() => goTo(2)} rows={[
             ["Age", form.minAge === "0" ? "Everyone" : `${form.minAge} and over`],
             ["Only for", [form.studentsOnly && "Students", form.womenOnly && "Women"].filter(Boolean).join(", ") || "Anyone"],
+            ["Friends", form.friendsWelcome ? "Guests may bring one friend" : "One person per request"],
             ["Questions", form.questions.filter((q) => q.trim()).join(" · ") || "None"],
           ]} />
           <ReviewBlock title="Guests and price" onEdit={() => goTo(3)} rows={[

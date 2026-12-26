@@ -170,6 +170,10 @@ export interface Database {
           checked_in_at: string | null;
           payment_status: "pay-at-venue" | "paid" | null;
           answers: string[];
+          /** Places held: 2 for a guest bringing a friend, 0 for the friend's own request. */
+          seats: number;
+          companion_of: string | null;
+          friend_token: string | null;
           created_at: string;
           updated_at: string;
         };

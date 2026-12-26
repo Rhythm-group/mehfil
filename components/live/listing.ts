@@ -19,6 +19,8 @@ export type ListingForm = {
   minAge: "0" | "18" | "21";
   studentsOnly: boolean;
   womenOnly: boolean;
+  /** Guests may bring one friend, who joins with their own account. */
+  friendsWelcome: boolean;
   questions: string[];
   capacity: string;
   joinMode: "approval" | "open";
@@ -41,7 +43,7 @@ export type FieldErrors = Partial<Record<keyof ListingForm | `question${number}`
 export const emptyListing: ListingForm = {
   title: "", category: "Games", description: "", photo: "",
   date: "", time: "", end: "", city: "", area: "", meetingPoint: "", address: "", pin: null,
-  minAge: "0", studentsOnly: false, womenOnly: false, questions: [],
+  minAge: "0", studentsOnly: false, womenOnly: false, friendsWelcome: false, questions: [],
   capacity: "8", joinMode: "approval", pricing: "free", price: "", includes: "", rules: "",
 };
 
@@ -68,6 +70,7 @@ export function listingFromEvent(event: Event): ListingForm {
     pin: validPin(event.venuePoint),
     minAge: String(event.conditions?.minAge || 0) as ListingForm["minAge"],
     studentsOnly: Boolean(event.conditions?.studentsOnly), womenOnly: Boolean(event.conditions?.womenOnly),
+    friendsWelcome: Boolean(event.conditions?.friendsWelcome),
     questions: event.questions || [], capacity: String(event.capacity), joinMode: event.joinMode || "approval",
     pricing: event.priceInr ? "venue" : "free", price: event.priceInr ? String(event.priceInr) : "",
     includes: event.includes || "", rules: event.rules,
@@ -121,7 +124,7 @@ export function toEventPayload(form: ListingForm, userId: string) {
     date: form.date, time: form.time, end: form.end,
     city: form.city.trim(), area: form.area.trim(), meetingPoint: form.meetingPoint.trim() || undefined, address: form.address.trim(),
     venuePoint: validPin(form.pin) || undefined,
-    conditions: { minAge: Number(form.minAge), studentsOnly: form.studentsOnly, womenOnly: form.womenOnly },
+    conditions: { minAge: Number(form.minAge), studentsOnly: form.studentsOnly, womenOnly: form.womenOnly, friendsWelcome: form.friendsWelcome },
     questions: form.questions.map((q) => q.trim()).filter(Boolean),
     capacity: Number(form.capacity), joinMode: form.joinMode,
     priceInr: form.pricing === "venue" ? Number(form.price) : 0,

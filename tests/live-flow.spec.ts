@@ -11,8 +11,9 @@ const event = {
   hostInfo: { name: "Mira K.", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
 };
 
-type MockOptions = { requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
-const sent: { cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
+type MockOptions = { people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string };
+const FRIEND_TOKEN = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
+const sent: { claimed?: boolean; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean> } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
   let profile = {
@@ -23,6 +24,8 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
     emailPrefs: { updates: true, reminders: true, hostAlerts: true } as Record<string, boolean>,
   };
   let notifications: Array<Record<string, unknown>> = options.notifications || [];
+  let following: string[] = [];
+  let blocked = options.blocked || [];
   let events: Array<Record<string, any>> = [event, ...(options.extraEvents || [])];
   let drafts = options.drafts || [];
   let requests: Array<Record<string, any>> = options.requests || [];
@@ -45,7 +48,26 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       const q = (new URL(route.request().url()).searchParams.get("q") || "").toLowerCase();
       return reply(q.startsWith("pun") ? [{ name: "Pune", state: "Maharashtra", value: "Pune" }] : []);
     }
-    if (pathname === "/api/v1/state") return reply({ events, requests, notifications });
+    if (pathname === "/api/v1/state") return reply({ events, requests, notifications, following, blocked });
+    const people = /^\/api\/v1\/people\/([^/]+)(?:\/(follow|block|report))?$/.exec(pathname);
+    if (people) {
+      const [, personId, action] = people;
+      const person = options.people?.[personId];
+      if (!person) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ success: false, error: "Person not found" }) });
+      if (!action) return reply({ interests: [], attended: 0, hosted: 0, ratingCount: 0, followers: 0, upcoming: [], host: false, ...person, id: personId, following: following.includes(personId), blockedByMe: blocked.some((b) => b.id === personId) });
+      if (action === "follow") following = method === "POST" ? [...following, personId] : following.filter((f) => f !== personId);
+      if (action === "block") {
+        blocked = method === "POST" ? [...blocked, { id: personId, name: person.name }] : blocked.filter((b) => b.id !== personId);
+        following = following.filter((f) => f !== personId);
+      }
+      if (action === "report") sent.personReport = { personId, ...JSON.parse(route.request().postData() || "{}") };
+      return reply({ ok: true });
+    }
+    if (pathname === "/api/v1/uploads/avatar") {
+      profile = { ...profile, avatar: method === "POST" ? "https://mock.supabase.co/storage/v1/object/public/avatars/guest-1/photo.jpg" : undefined } as typeof profile;
+      sent.avatarUploads = (sent.avatarUploads || 0) + (method === "POST" ? 1 : 0);
+      return reply(profile);
+    }
     if (pathname === "/api/v1/notifications/read" && method === "POST") {
       sent.markedRead = true;
       notifications = notifications.map((n) => ({ ...n, read: true }));
@@ -106,7 +128,8 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
     const rsvpEvent = events.find((item) => pathname === `/api/v1/events/${item.id}/rsvp`);
     if (rsvpEvent && method === "POST") {
       sent.rsvp = JSON.parse(route.request().postData() || "{}");
-      requests = [{ id: "request-1", eventId: rsvpEvent.id, user: "guest-1", note: "Hello", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-123" }];
+      const party = sent.rsvp?.bringFriend === true ? { seats: 2, friendToken: FRIEND_TOKEN } : { seats: 1 };
+      requests = [{ id: "request-1", eventId: rsvpEvent.id, user: "guest-1", note: "Hello", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-123", ...party }];
       return reply({ status: "approved", request: requests[0] });
     }
     const cancelled = /^\/api\/v1\/events\/([^/]+)\/cancel$/.exec(pathname);
@@ -114,6 +137,20 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       sent.cancelled = cancelled[1];
       requests = requests.map((r) => r.eventId === cancelled[1] && r.user === "guest-1" ? { ...r, status: "cancelled" } : r);
       return reply({ cancelled: true });
+    }
+    const friendInvite = /^\/api\/v1\/friend-invites\/([0-9a-f]{40})(\/claim)?$/.exec(pathname);
+    if (friendInvite) {
+      if (friendInvite[1] !== FRIEND_TOKEN) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ success: false, error: "This invite has already been used or is no longer valid" }) });
+      if (!friendInvite[2]) return reply({ eventId: event.id, eventTitle: event.title, inviterName: "Aanya", status: "approved" });
+      sent.claimed = true;
+      requests = [...requests, { id: "friend-req", eventId: event.id, user: "guest-1", note: "Coming as a friend", status: "approved", token: "pass-f", ticketCode: "MF-F1", checkedIn: false, seats: 0, companionOf: "inviter-req", partnerName: "Aanya" }];
+      return reply({ request: requests[requests.length - 1], eventId: event.id });
+    }
+    const dropFriend = /^\/api\/v1\/events\/([^/]+)\/friend\/remove$/.exec(pathname);
+    if (dropFriend && method === "POST") {
+      sent.droppedFriend = true;
+      requests = requests.map((r) => r.eventId === dropFriend[1] && r.user === "guest-1" ? { ...r, seats: 1, friendToken: undefined } : r);
+      return reply({ ok: true });
     }
     if (pathname === "/api/v1/organizer/check-in" && method === "POST") {
       const body = JSON.parse(route.request().postData() || "{}");
@@ -316,6 +353,7 @@ test("a verified host publishes through the sectioned form, with inline checks a
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Who can join" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Guests may bring one friend/ }).check();
   await page.getByRole("button", { name: "+ Add a question" }).click();
   await page.getByLabel("Question 1", { exact: true }).fill("Have you played chess before?");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -336,7 +374,7 @@ test("a verified host publishes through the sectioned form, with inline checks a
   await page.getByRole("button", { name: "Publish gathering" }).click();
 
   await expect(page.getByRole("heading", { name: "Neighbourhood chess evening" })).toBeVisible();
-  expect(sent.created).toMatchObject({ venuePoint: { latitude: 18.507399, longitude: 73.807648 }, priceInr: 200, questions: ["Have you played chess before?"], city: "Pune" });
+  expect(sent.created).toMatchObject({ conditions: { friendsWelcome: true }, venuePoint: { latitude: 18.507399, longitude: 73.807648 }, priceInr: 200, questions: ["Have you played chess before?"], city: "Pune" });
   await page.getByRole("button", { name: "Manage guest list" }).click();
   await expect(page.getByRole("tab", { name: /Current/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("0 of 7 confirmed")).toBeVisible();
@@ -769,4 +807,150 @@ test("with no connection at all, the app and the saved pass still open (producti
   await expect(page.getByText(/You're offline. Showing what's saved on this phone/)).toBeVisible();
   await expect(page.getByText("MF-123")).toBeVisible();
   await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
+});
+
+const hostPerson = { name: "Mira K.", host: true, bio: "I run small sketching and board game evenings.", interests: ["Games", "Creative"], hosted: 4, rating: 4.8, ratingCount: 12, followers: 30, attended: 2, upcoming: [event] };
+
+test("a guest opens the host's profile from a gathering, follows them, and can report them privately", async ({ page }) => {
+  await mockLiveBackend(page, true, false, { people: { "host-1": hostPerson } });
+  sent.personReport = undefined;
+  await page.goto(`/r/${event.id}`);
+  await page.getByRole("link", { name: "Mira K." }).click();
+  await expect(page).toHaveURL(/\/u\/host-1\/?$/);
+  await expect(page.getByRole("heading", { name: "Mira K." })).toBeVisible();
+  await expect(page.getByText("Host · ID verified with DigiLocker")).toBeVisible();
+  await expect(page.getByText("I run small sketching and board game evenings.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Interests" })).toContainText("Creative");
+  await expect(page.getByText("30 followers")).toBeVisible();
+  await expect(page.getByRole("link", { name: /A small board game evening/ })).toBeVisible();
+  await page.getByRole("button", { name: "Follow" }).click();
+  await expect(page.getByText("You're following Mira K., and we'll tell you when they host something new.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("31 followers")).toBeVisible();
+  await page.getByText("More", { exact: true }).click();
+  await page.getByRole("button", { name: "Report Mira K." }).click();
+  await page.getByLabel("What happened?").fill("Asked guests to pay in advance.");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Report sent.")).toBeVisible();
+  expect(sent.personReport).toEqual({ personId: "host-1", reason: "Asked guests to pay in advance." });
+  await expectAccessible(page);
+});
+
+test("blocking someone hides their messages in a room and is undone from the profile", async ({ page }) => {
+  await mockLiveBackend(page, true, true, {
+    people: { "guest-9": { name: "Kabir S." } },
+    members: [{ id: "host-1", name: "Mira", role: "host" }, { id: "guest-1", name: "Mira", role: "guest" }, { id: "guest-9", name: "Kabir S.", role: "guest" }],
+    messages: [{ id: "m1", eventId: event.id, user: "guest-9", senderName: "Kabir S.", text: "Something unkind", createdAt: new Date().toISOString() }],
+    requests: [confirmedPass],
+  });
+  await page.goto(`/events/#view=room&event=${event.id}`);
+  await expect(page.getByRole("log").getByText("Something unkind")).toBeVisible();
+  await page.getByRole("link", { name: "Kabir S." }).click();
+  await page.getByText("More", { exact: true }).click();
+  await page.getByRole("button", { name: "Block Kabir S." }).click();
+  await expect(page.locator(".live-notice")).toHaveText("You blocked Kabir S. They can't ask to join your gatherings and you won't see their messages. They aren't told.");
+  await page.goto(`/events/#view=room&event=${event.id}`);
+  await expect(page.getByRole("log").getByText("Hidden: you blocked this person")).toBeVisible();
+  await expect(page.getByRole("log").getByText("Something unkind")).toHaveCount(0);
+  await page.goto("/signin");
+  await expect(page.getByRole("heading", { name: "People you've blocked" })).toBeVisible();
+  await page.getByRole("button", { name: "Unblock" }).click();
+  await expect(page.getByText("You unblocked Kabir S.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "People you've blocked" })).toHaveCount(0);
+});
+
+test("the profile takes a photo, an about line and interests", async ({ page }) => {
+  await mockLiveBackend(page, true, true);
+  sent.avatarUploads = 0;
+  await page.goto("/signin");
+  await page.getByLabel("Add a photo").setInputFiles({ name: "me.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  await expect(page.getByText("Profile photo saved.")).toBeVisible();
+  expect(sent.avatarUploads).toBe(1);
+  await expect(page.getByRole("button", { name: "Remove" })).toBeVisible();
+  await page.getByLabel(/About me/).fill("Weekend cyclist, always up for board games.");
+  await expect(page.getByText("117 characters left")).toBeVisible();
+  for (const name of ["Games", "Outdoors", "Music", "Books", "Film"]) await page.getByRole("checkbox", { name, exact: true }).check();
+  await expect(page.getByRole("checkbox", { name: "Tech", exact: true })).toBeDisabled(); // Five at most.
+  const save = page.waitForRequest((r) => r.url().endsWith("/api/v1/users/me") && r.method() === "PATCH");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  expect(JSON.parse((await save).postData() || "{}")).toMatchObject({ bio: "Weekend cyclist, always up for board games.", interests: ["Games", "Outdoors", "Music", "Books", "Film"] });
+  await expectAccessible(page);
+});
+
+test("hosts see who is asking to join, and can block them from the request", async ({ page }) => {
+  const mine = { ...event, id: "mine-1", title: "Sunday sketching", host: "guest-1", questions: [] };
+  await mockLiveBackend(page, true, true, { extraEvents: [mine], people: { "u7": { name: "Zoya A." } }, requests: [
+    { id: "q1", eventId: "mine-1", user: "u7", status: "pending", note: "I'd love to join!", guestName: "Zoya Ali", guestBio: "Architect who sketches on weekends.", guestAttended: 3, checkedIn: false, token: "" },
+  ] });
+  await page.goto("/host?event=mine-1");
+  const card = page.locator(".live-row", { hasText: "Zoya Ali" });
+  await expect(card).toContainText("Attended 3 gatherings");
+  await expect(card).toContainText("Architect who sketches on weekends.");
+  await expect(card.getByRole("link", { name: "Zoya Ali" })).toHaveAttribute("href", "/u/u7");
+  page.once("dialog", (d) => d.accept());
+  await card.getByRole("button", { name: "Block" }).click();
+  await expect(page.getByText("Zoya Ali is blocked. They aren't told.")).toBeVisible();
+});
+
+test("a guest brings a friend: the link goes to the friend, and an unaccepted +1 can be removed", async ({ page, context }) => {
+  const friendly = { ...event, conditions: { friendsWelcome: true }, joinMode: "open" };
+  await mockLiveBackend(page, true, true, { extraEvents: [], requests: [] });
+  await page.route(`**/api/v1/events/${event.id}`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: friendly }) }));
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  sent.droppedFriend = false;
+  await page.goto(`/r/${event.id}`);
+  await page.getByRole("checkbox", { name: /Bring a friend \(\+1\)/ }).check();
+  await page.getByRole("button", { name: "Reserve a place" }).click();
+  await expect(page.getByText("Your place is confirmed. Now send your +1 their invite link.")).toBeVisible();
+  expect(sent.rsvp).toMatchObject({ bringFriend: true });
+  await expect(page.getByRole("heading", { name: "Your +1" })).toBeVisible();
+  await page.getByRole("button", { name: "Send invite link" }).click();
+  await expect(page.getByText("Invite link copied. Send it to your friend.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${event.id}\\?friend=${FRIEND_TOKEN}$`));
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Remove my +1" }).click();
+  await expect(page.getByText("Your +1 was removed. You're still going.")).toBeVisible();
+  expect(sent.droppedFriend).toBe(true);
+  await expect(page.getByRole("heading", { name: "Your +1" })).toHaveCount(0);
+});
+
+test("the friend opens the +1 link, sees who invited them, and accepts with their own account", async ({ page }) => {
+  await mockLiveBackend(page, true, true);
+  sent.claimed = false;
+  await page.goto(`/r/${event.id}?friend=${FRIEND_TOKEN}`);
+  await expect(page.getByRole("heading", { name: "Aanya invited you as their +1" })).toBeVisible();
+  await expect(page.getByText("Aanya is confirmed, so you're in as soon as you accept.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Accept invite" }).click();
+  await expect(page.getByText("You're Aanya's +1.").first()).toBeVisible();
+  expect(sent.claimed).toBe(true);
+  await expect(page.getByText(/You're Aanya's \+1\. Your place goes with theirs/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entry pass" })).toBeVisible();
+  // The invite is not offered again once accepted.
+  await expect(page.getByRole("heading", { name: "Aanya invited you as their +1" })).toHaveCount(0);
+});
+
+test("a used or wrong +1 link says so plainly", async ({ page }) => {
+  await mockLiveBackend(page, true, true);
+  await page.goto(`/r/${event.id}?friend=${"f".repeat(40)}`);
+  await expect(page.getByText("This +1 invite can't be used.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Request a place" })).toBeVisible();
+});
+
+test("hosts see parties on requests, and decide once for a guest and their friend", async ({ page }) => {
+  const mine = { ...event, id: "mine-1", title: "Supper club", host: "guest-1", questions: [], conditions: { friendsWelcome: true } };
+  await mockLiveBackend(page, true, true, { extraEvents: [mine], requests: [
+    { id: "p1", eventId: "mine-1", user: "u1", status: "pending", note: "Can I bring Riya?", guestName: "Aanya Rao", seats: 2, checkedIn: false, token: "" },
+    { id: "p2", eventId: "mine-1", user: "u2", status: "pending", note: "Coming as a friend", guestName: "Riya Sen", seats: 0, companionOf: "p1", checkedIn: false, token: "" },
+    { id: "p3", eventId: "mine-1", user: "u3", status: "pending", note: "Hi", guestName: "Dev Iyer", seats: 2, checkedIn: false, token: "" },
+  ] });
+  await page.goto("/host?event=mine-1");
+  const aanya = page.locator(".live-row", { hasText: "Aanya Rao" });
+  await expect(aanya).toContainText("+1: Riya Sen");
+  await expect(aanya.getByRole("button", { name: "Approve" })).toBeVisible();
+  const riya = page.locator(".live-row", { hasText: "Riya Sen" }).filter({ hasText: "Aanya's +1" });
+  await expect(riya).toBeVisible();
+  await expect(riya.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(page.locator(".live-row", { hasText: "Dev Iyer" })).toContainText("+1 friend · invite not accepted yet");
 });

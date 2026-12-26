@@ -1,4 +1,5 @@
 import type { Event, HostInfo as Host } from "@/types/domain";
+import Avatar from "./Avatar";
 
 /** "3 places left", "1 place left", or "Full · join the waitlist". */
 export function spotsText(event: Pick<Event, "spotsLeft">) {
@@ -24,11 +25,11 @@ export function HostByline({ host }: { host: Host }) {
 }
 
 /** The host block on a gathering page: who they are and why a stranger might trust them. */
-export default function HostCard({ host }: { host: Host }) {
+export default function HostCard({ host, hostId, profile }: { host: Host; hostId: string; profile: { href: string; onClick: (e: React.MouseEvent) => void } }) {
   return <div className="live-host-info">
-    <span className="live-host-avatar" aria-hidden="true">{host.name.slice(0, 1)}</span>
+    <Avatar name={host.name} id={hostId} src={host.avatar} size="lg" />
     <div>
-      <p className="live-host-name">Hosted by <strong>{host.name}</strong></p>
+      <p className="live-host-name">Hosted by <a {...profile}><strong>{host.name}</strong></a></p>
       <p className="live-host-facts">
         {host.verified && <span className="live-verified"><VerifiedMark />ID verified with DigiLocker</span>}
         <span>{trackRecord(host)}</span>

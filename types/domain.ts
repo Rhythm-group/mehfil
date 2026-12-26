@@ -39,6 +39,8 @@ export type Event = {
 export type HostInfo = {
   /** First name and last initial, e.g. "Aman V." */
   name: string;
+  /** Profile photo, if they added one. */
+  avatar?: string;
   /** Verified their identity with DigiLocker. */
   verified: boolean;
   /** Gatherings they have hosted that are now in the past. */
@@ -60,8 +62,20 @@ export type Request = {
   guestName?: string;
   /** For the host's door check-in without signal: fingerprints of this guest's pass, on the gathering day. */
   passHashes?: string[];
+  /** For the host reviewing a request: the guest's photo, "about me" and gatherings attended. */
+  guestAvatar?: string;
+  guestBio?: string;
+  guestAttended?: number;
   /** Answers to the event's questions, in the same order. Visible to the guest and the host. */
   answers?: string[];
+  /** Places this request holds: 2 for a guest bringing a friend, 0 for the friend's own request. */
+  seats?: number;
+  /** Set on a friend's request: the request of the guest who invited them. */
+  companionOf?: string;
+  /** For a guest bringing a friend who hasn't accepted yet: the code in the link they send. */
+  friendToken?: string;
+  /** The other person in a party: the friend (for the guest) or the guest who invited them (for the friend). */
+  partnerName?: string;
 };
 
 export type Message = {
@@ -80,7 +94,30 @@ export type Message = {
   removedByHost?: boolean;
 };
 
-export type RoomMember = { id: string; name: string; role: "host" | "guest"; checkedIn?: boolean };
+export type RoomMember = { id: string; name: string; role: "host" | "guest"; checkedIn?: boolean; avatar?: string };
+
+/** Someone's public profile page. */
+export type Person = {
+  id: string;
+  /** First name and last initial. */
+  name: string;
+  avatar?: string;
+  bio?: string;
+  interests: string[];
+  /** Verified their identity to host. */
+  host: boolean;
+  /** Gatherings they were checked in at. */
+  attended: number;
+  hosted: number;
+  rating?: number;
+  ratingCount: number;
+  followers: number;
+  /** Their upcoming public gatherings, if they host. */
+  upcoming: Event[];
+  /** For the signed-in viewer. */
+  following?: boolean;
+  blockedByMe?: boolean;
+};
 
 export type Review = {
   eventId: string;
@@ -95,6 +132,10 @@ export type State = {
   events: Event[];
   requests: Request[];
   notifications: AppNotification[];
+  /** Hosts the user follows. */
+  following: string[];
+  /** People the user blocked. */
+  blocked: Array<{ id: string; name: string }>;
 };
 
 /** A notice in the bell: news about the user's requests and gatherings. */

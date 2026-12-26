@@ -1,5 +1,6 @@
 "use client";
 
+import Avatar from "@/components/live/Avatar";
 import TodayCard from "@/components/live/TodayCard";
 import { useEffect, useRef, useState } from "react";
 import type { Event, Request } from "@/types/domain";
@@ -87,7 +88,7 @@ function VerifyIdentity({ available }: { available: boolean | null }) {
 }
 
 function HostDashboard({ verification }: { verification: Verification | null }) {
-  const { state, userId, today, nowTime, go, route } = useLive();
+  const { state, userId, today, nowTime, go, route, profile, linkTo } = useLive();
   const focusId = route.id;
   const isPastEvent = (e: Event) => e.status === "cancelled" || e.date < today || (e.date === today && e.end <= nowTime);
   const focused = state.events.find((e) => e.id === focusId && e.host === userId);
@@ -127,6 +128,7 @@ function HostDashboard({ verification }: { verification: Verification | null }) 
     <header className="live-host-header">
       <div>
         <h1>Host studio</h1>
+        {profile && profile.followerCount !== undefined && <p className="live-follower-count"><a {...linkTo("person", profile.id)}>{profile.followerCount} {profile.followerCount === 1 ? "follower" : "followers"}</a> · Followers hear when you publish a gathering.</p>}
         {verification?.maskedId && <p className="live-verified-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6Z" /><path d="M9 12l2 2 4-4" /></svg>Verified · Aadhaar {verification.maskedId}</p>}
       </div>
       <button className="primary" onClick={() => go("create", "")}>+ Host a new gathering</button>
@@ -178,18 +180,32 @@ function DraftRow({ draft, onDeleted }: { draft: Draft; onDeleted: () => void })
 }
 
 function RequestRow({ request, item, started }: { request: Request; item: Event; started: boolean }) {
-  const { busy, run } = useLive();
+  const { busy, run, linkTo, state } = useLive();
+  const name = request.guestName || "Guest";
+  // Parties: a guest bringing a friend, and the friend's own request (decided with the guest's).
+  const inviter = request.companionOf ? state.requests.find((r) => r.id === request.companionOf) : undefined;
+  const friend = request.seats === 2 ? state.requests.find((r) => r.companionOf === request.id && ["pending", "approved", "waitlisted"].includes(r.status)) : undefined;
   const decide = (status: "approved" | "declined" | "removed", message: string | ((r: { status: string }) => string)) =>
     run(() => livePost<{ status: string }>(`/requests/${request.id}/status`, { status }), message);
+  const block = () => {
+    if (!window.confirm(`Block ${name}? They won't be able to ask to join your gatherings, and you won't see their messages. Blocking doesn't remove them from gatherings they're already confirmed for.`)) return;
+    void run(() => livePost(`/people/${encodeURIComponent(request.user)}/block`, {}), `${name} is blocked. They aren't told.`);
+  };
   return <div className="live-row">
+    <Avatar name={name} id={request.user} src={request.guestAvatar} size="lg" />
     <div className="live-request">
-      <strong>{request.guestName || "Guest"}{request.checkedIn ? " · Checked in" : ""}</strong>
+      <strong><a {...linkTo("person", request.user)}>{name}</a>{request.checkedIn ? " · Checked in" : ""}</strong>
+      {request.seats === 2 && <span className="live-chip">{friend ? `+1: ${friend.guestName || "friend"}` : "+1 friend · invite not accepted yet"}</span>}
+      {request.companionOf && <span className="live-chip">{inviter?.guestName ? `${inviter.guestName.split(" ")[0]}'s +1` : "Friend of a guest"}</span>}
+      <span className="live-request-meta">{request.guestAttended ? `Attended ${request.guestAttended} ${request.guestAttended === 1 ? "gathering" : "gatherings"}` : "New to Mehfil gatherings"}</span>
+      {request.status === "pending" && request.guestBio && <p className="live-request-bio">{request.guestBio}</p>}
       {request.status === "pending" && <p>{request.note}</p>}
       {request.status === "pending" && item.questions?.map((question, i) => <p key={i} className="live-answer"><span>{question}</span>{request.answers?.[i] || "—"}</p>)}
     </div>
-    {!started && request.status === "pending" && <div>
+    {!started && request.status === "pending" && !request.companionOf && <div>
       <button className="secondary" disabled={busy} onClick={() => decide("approved", (r) => r.status === "waitlisted" ? "The gathering is full; this guest joined the waitlist." : "Guest approved.")}>Approve</button>
       <button className="secondary" disabled={busy} onClick={() => decide("declined", "Request declined.")}>Decline</button>
+      <button className="live-link-button" disabled={busy} onClick={block}>Block</button>
     </div>}
     {!started && request.status === "approved" && !request.checkedIn && <button className="secondary live-danger" disabled={busy} onClick={() => {
       if (window.confirm(`Remove ${request.guestName || "this guest"} from the gathering?`)) decide("removed", "Guest removed. The next eligible guest was promoted.");

@@ -17,8 +17,9 @@ import PlansView from "./views/PlansView";
 import ProfileView from "./views/ProfileView";
 import ReviewsView from "./views/ReviewsView";
 import RoomView from "./views/RoomView";
+import PersonView from "./views/PersonView";
 
-const emptyState: State = { events: [], requests: [], notifications: [] };
+const emptyState: State = { events: [], requests: [], notifications: [], following: [], blocked: [] };
 
 /** Messages for arriving from the link in a confirmation email (/signin?email=…). */
 const EMAIL_RESULTS: Record<string, { text: string; error?: boolean }> = {
@@ -36,7 +37,7 @@ const CreateView = lazy(() => import("./views/CreateView"));
 
 const screens: Record<View, React.ComponentType> = {
   discover: DiscoverView, event: EventView, profile: ProfileView, plans: PlansView, host: HostView,
-  create: CreateView, room: RoomView, reviews: ReviewsView, pass: PassView, checkin: CheckinView,
+  create: CreateView, room: RoomView, reviews: ReviewsView, pass: PassView, checkin: CheckinView, person: PersonView,
 };
 
 /** Tells the service worker which app files this page loaded, so they work offline too. */

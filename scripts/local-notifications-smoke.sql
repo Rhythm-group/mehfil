@@ -1,11 +1,11 @@
 -- Notification queue checks. Run only against a disposable local database after all migrations
 -- (scripts/local-supabase-bootstrap.sql first). Fails with an exception on the first wrong result.
 INSERT INTO public.users (id, phone, name, email, verified, host_verified) VALUES
-  ('n-host', '9200000001', 'Mira Kapoor', 'mira@example.test', true, true),
-  ('n-a', '9200000002', 'Aanya Rao', 'a@example.test', true, false),
-  ('n-b', '9200000003', 'Kabir Shah', 'b@example.test', true, false),
-  ('n-c', '9200000004', 'Zoya Ali', 'c@example.test', true, false),
-  ('n-d', '9200000005', 'Dev Iyer', 'd@example.test', true, false);
+  ('n-host', '9250000001', 'Mira Kapoor', 'mira@example.test', true, true),
+  ('n-a', '9250000002', 'Aanya Rao', 'a@example.test', true, false),
+  ('n-b', '9250000003', 'Kabir Shah', 'b@example.test', true, false),
+  ('n-c', '9250000004', 'Zoya Ali', 'c@example.test', true, false),
+  ('n-d', '9250000005', 'Dev Iyer', 'd@example.test', true, false);
 
 -- An approval gathering with two guest places, tomorrow evening.
 INSERT INTO public.events (id, title, category, area, city, date, time, end_time, capacity, host_id, description, address, join_mode)
@@ -35,7 +35,7 @@ BEGIN
   PERFORM pg_temp.expect('host alert counts all three',
     (SELECT (data->>'count')::int FROM public.notifications WHERE user_id = 'n-host' AND kind = 'host_new_request'), 3);
   PERFORM pg_temp.expect('host alert waits to bundle',
-    (SELECT count(*) FROM public.notifications WHERE kind = 'host_new_request' AND email_send_after > now() + interval '9 minutes'), 1);
+    (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'host_new_request' AND email_send_after > now() + interval '9 minutes'), 1);
 
   -- A declined request.
   PERFORM public.mehfil_decide(d.id, 'n-host', 'declined');
@@ -79,20 +79,20 @@ DECLARE
 BEGIN
   -- 18:00 the day before: too early.
   PERFORM public.mehfil_queue_reminders(((v_tomorrow - 1)::text || ' 18:00' || ist)::timestamptz);
-  PERFORM pg_temp.expect('no evening reminder before 19:00', (SELECT count(*) FROM public.notifications WHERE kind = 'reminder_eve'), 0);
+  PERFORM pg_temp.expect('no evening reminder before 19:00', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'reminder_eve'), 0);
   -- 19:05 the day before: confirmed guests (B and C) and the host's summary; running twice adds nothing.
   PERFORM public.mehfil_queue_reminders(((v_tomorrow - 1)::text || ' 19:05' || ist)::timestamptz);
   PERFORM public.mehfil_queue_reminders(((v_tomorrow - 1)::text || ' 19:10' || ist)::timestamptz);
-  PERFORM pg_temp.expect('evening reminders for confirmed guests only', (SELECT count(*) FROM public.notifications WHERE kind = 'reminder_eve'), 2);
+  PERFORM pg_temp.expect('evening reminders for confirmed guests only', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'reminder_eve'), 2);
   PERFORM pg_temp.expect('host summary once', pg_temp.n('n-host', 'host_summary'), 1);
   PERFORM pg_temp.expect('summary counts confirmed guests',
-    (SELECT (data->>'confirmed')::int FROM public.notifications WHERE kind = 'host_summary'), 2);
+    (SELECT (data->>'confirmed')::int FROM public.notifications WHERE event_id = 'n-event' AND kind = 'host_summary'), 2);
   -- 09:30 on the day, before an 18:00 start: morning reminders.
   PERFORM public.mehfil_queue_reminders((v_tomorrow::text || ' 09:30' || ist)::timestamptz);
-  PERFORM pg_temp.expect('morning reminders', (SELECT count(*) FROM public.notifications WHERE kind = 'reminder_day'), 2);
+  PERFORM pg_temp.expect('morning reminders', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'reminder_day'), 2);
   -- The day after, nobody checked in: no feedback requests.
   PERFORM public.mehfil_queue_reminders(((v_tomorrow + 1)::text || ' 10:30' || ist)::timestamptz);
-  PERFORM pg_temp.expect('no feedback without check-ins', (SELECT count(*) FROM public.notifications WHERE kind IN ('feedback', 'host_feedback')), 0);
+  PERFORM pg_temp.expect('no feedback without check-ins', (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind IN ('feedback', 'host_feedback')), 0);
   -- One guest checked in: they and the host are asked for feedback.
   UPDATE public.requests SET checked_in = true WHERE event_id = 'n-event' AND user_id = 'n-b';
   PERFORM public.mehfil_queue_reminders(((v_tomorrow + 1)::text || ' 10:30' || ist)::timestamptz);
@@ -122,7 +122,7 @@ BEGIN
   SELECT count(*) INTO again FROM public.mehfil_claim_emails(500);
   PERFORM pg_temp.expect('nothing is claimed twice', again, 0);
   PERFORM pg_temp.expect('the bundled host alert waits',
-    (SELECT count(*) FROM public.notifications WHERE kind = 'host_new_request' AND email_status = 'pending'), 1);
+    (SELECT count(*) FROM public.notifications WHERE event_id = 'n-event' AND kind = 'host_new_request' AND email_status = 'pending'), 1);
   PERFORM pg_temp.expect('everything else due was claimed', claimed,
     (SELECT count(*) FROM public.notifications WHERE email_status = 'sending'));
   -- A sender that died: its claims are released after ten minutes.

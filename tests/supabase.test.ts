@@ -95,6 +95,9 @@ describe("Supabase Integration Suite", () => {
       checked_in_at: null,
       payment_status: "pay-at-venue",
       answers: [],
+      seats: 1,
+      companion_of: null,
+      friend_token: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

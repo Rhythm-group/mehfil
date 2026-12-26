@@ -2,9 +2,9 @@ import { dateLabel, timeLabel } from "@/lib/formatters";
 import type { View } from "@/components/live/routes";
 
 /** Which email setting covers a notice. "updates" are decisions about your own requests and gatherings. */
-export type EmailCategory = "updates" | "reminders" | "hostAlerts";
+export type EmailCategory = "updates" | "reminders" | "hostAlerts" | "followedHosts";
 export type EmailPrefs = Record<EmailCategory, boolean>;
-export const DEFAULT_EMAIL_PREFS: EmailPrefs = { updates: true, reminders: true, hostAlerts: true };
+export const DEFAULT_EMAIL_PREFS: EmailPrefs = { updates: true, reminders: true, hostAlerts: true, followedHosts: true };
 
 /** Stored settings over the defaults, so a setting added later starts switched on. */
 export function prefsOf(row: { email_prefs?: Partial<EmailPrefs> | null }): EmailPrefs {
@@ -15,11 +15,14 @@ export const CATEGORY_LABELS: Record<EmailCategory, string> = {
   updates: "updates on your requests and gatherings",
   reminders: "reminders before a gathering and feedback requests after",
   hostAlerts: "host alerts: new requests, cancellations and summaries",
+  followedHosts: "new gatherings from hosts you follow",
 };
 
 export type NoticeData = {
   eventTitle?: string; eventDate?: string; eventTime?: string; area?: string; city?: string;
-  count?: number; guestName?: string; confirmed?: number; pending?: number;
+  count?: number; guestName?: string; confirmed?: number; pending?: number; hostName?: string;
+  /** +1: the friend's first name, or the first name of the guest who invited them. */
+  friendName?: string; inviterName?: string;
 };
 
 type NoticeCopy = {
@@ -76,6 +79,14 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
       const pending = data.pending ? `, ${plural(data.pending, "request", "requests")} waiting for you` : "";
       return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", title: `Tomorrow you're hosting ${t}`, body: `${plural(data.confirmed || 0, "guest", "guests")} confirmed${pending}. Use door check-in to scan passes as people arrive.` };
     }
+    case "friend_claimed":
+      return { ...base, title: `${data.friendName || "Your friend"} accepted your +1 for ${t}`, body: "They have their own place with you, and their own entry pass once you're confirmed." };
+    case "friend_pending":
+      return { ...base, title: `You're ${data.inviterName ? `${data.inviterName}'s` : "a friend's"} +1 for ${t}`, body: `The host is reviewing ${data.inviterName || "your friend"}'s request. You'll both hear as soon as they decide.` };
+    case "companion_cancelled":
+      return { ...base, view: "discover", cta: "Find another gathering", title: `Your +1 place at ${t} has ended`, body: `${data.inviterName || "The friend who invited you"} can no longer go, so your place went with theirs. You can ask for a place yourself if there's room.` };
+    case "host_new_gathering":
+      return { ...base, category: "followedHosts", title: `${data.hostName || "A host you follow"} is hosting: ${t}`, body: "Places at small gatherings go quickly. Have a look and ask to join if it suits you." };
     case "host_feedback":
       return { ...base, view: "reviews", cta: "Rate your guests", category: "hostAlerts", showDetails: false, title: `How did ${t} go?`, body: "Rate the guests who came. It helps every host on Mehfil." };
     default:

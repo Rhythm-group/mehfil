@@ -104,6 +104,8 @@ export function dbRequestToDomain(row: DbRequest): Request {
     token: row.token,
     checkedIn: row.checked_in,
     answers: Array.isArray(row.answers) ? row.answers : [],
+    seats: row.seats ?? 1,
+    companionOf: row.companion_of || undefined,
   };
 }
 
