@@ -41,7 +41,8 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
     });
   }
   await page.route("**/api/v1/**", async (route) => {
-    const { pathname } = new URL(route.request().url());
+    // The app calls the API with a trailing slash; compare paths without it.
+    const pathname = new URL(route.request().url()).pathname.replace(/\/+$/, "");
     const method = route.request().method();
     const reply = (data: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data }) });
     if (pathname === "/api/v1/cities") {
@@ -259,7 +260,7 @@ test("Live routes, invite join, sign-in return, and theme choice work", async ({
 });
 
 test("a visitor can submit a grievance without signing in", async ({ page }) => {
-  await page.route("**/api/v1/grievances", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "report-ref-123", received: true } }) }));
+  await page.route("**/api/v1/grievances/", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "report-ref-123", received: true } }) }));
   await page.goto("/grievance");
   await page.getByLabel("Your name").fill("Aman");
   await page.getByLabel("Email for follow-up").fill("aman@example.com");
@@ -329,7 +330,7 @@ test("a new host completes their profile, verifies with DigiLocker and lands on 
 
 test("verification shows a clear message while DigiLocker isn't connected", async ({ page }) => {
   await mockLiveBackend(page, true, false, { verificationAvailable: false });
-  await page.route("**/api/v1/users/me", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "guest-1", phone: "+919000000001", name: "Aanya", email: "a@example.com", dob: "2000-01-01", verified: true, hostVerified: false } }) }));
+  await page.route("**/api/v1/users/me/", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "guest-1", phone: "+919000000001", name: "Aanya", email: "a@example.com", dob: "2000-01-01", verified: true, hostVerified: false } }) }));
   await page.goto("/host/");
   await expect(page.getByText("Identity verification isn't available yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Verify with DigiLocker" })).toHaveCount(0);
@@ -509,7 +510,7 @@ test("guests can delete only their own messages, and a failed send can be retrie
     failFirstSend: true,
     messages: [{ id: "m1", eventId: event.id, user: "host-1", senderName: "Mira", text: "Welcome, everyone!", createdAt: new Date().toISOString() }],
   });
-  await page.route("**/api/v1/state", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: {
+  await page.route("**/api/v1/state/", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: {
     events: [event], requests: [{ id: "r1", eventId: event.id, user: "guest-1", note: "Hi", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-1" }], notifications: [] } }) }));
   await page.goto(`/events/#view=room&event=${event.id}`);
   await expect(page.getByRole("log").getByText("Welcome, everyone!")).toBeVisible();
@@ -536,10 +537,10 @@ test("sign-out clears a previously revealed address even when refreshing fails",
   await mockLiveBackend(page, true);
   let signedOut = false;
   const privateEvent = { ...event, address: "Private home address, Kothrud", venuePoint: { latitude: 18.5074, longitude: 73.8076 } };
-  await page.route("**/api/v1/state", (route) => signedOut
+  await page.route("**/api/v1/state/", (route) => signedOut
     ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) })
     : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { events: [privateEvent], requests: [], notifications: [] } }) }));
-  await page.route(`**/api/v1/events/${event.id}`, (route) => signedOut
+  await page.route(`**/api/v1/events/${event.id}/`, (route) => signedOut
     ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) })
     : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: privateEvent }) }));
   await page.route("https://mock.supabase.co/auth/v1/logout**", (route) => {
@@ -560,7 +561,7 @@ test("the feed is searched on the server and loads more on request", async ({ pa
   const extra = [1, 2].map((n) => ({ ...event, id: `extra-${n}`, title: `Poetry night ${n}`, category: "Creative", description: "Read a poem you love." }));
   await mockLiveBackend(page, false, false, { extraEvents: extra, feedPageSize: 2 });
   const feedRequests: string[] = [];
-  page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/v1/events") feedRequests.push(request.url()); });
+  page.on("request", (request) => { if (new URL(request.url()).pathname.replace(/\/$/, "") === "/api/v1/events") feedRequests.push(request.url()); });
   await page.goto("/events");
   await expect(page.getByText("2+ upcoming gatherings")).toBeVisible();
   await page.getByRole("button", { name: "Show more gatherings" }).click();
@@ -887,7 +888,7 @@ test("the profile takes a photo, an about line and interests", async ({ page }) 
   await expect(page.getByText("117 characters left")).toBeVisible();
   for (const name of ["Games", "Outdoors", "Music", "Books", "Film"]) await page.getByRole("checkbox", { name, exact: true }).check();
   await expect(page.getByRole("checkbox", { name: "Tech", exact: true })).toBeDisabled(); // Five at most.
-  const save = page.waitForRequest((r) => r.url().endsWith("/api/v1/users/me") && r.method() === "PATCH");
+  const save = page.waitForRequest((r) => new URL(r.url()).pathname.replace(/\/$/, "").endsWith("/api/v1/users/me") && r.method() === "PATCH");
   await page.getByRole("button", { name: "Save profile" }).click();
   expect(JSON.parse((await save).postData() || "{}")).toMatchObject({ bio: "Weekend cyclist, always up for board games.", interests: ["Games", "Outdoors", "Music", "Books", "Film"] });
   await expectAccessible(page);
@@ -911,7 +912,7 @@ test("hosts see who is asking to join, and can block them from the request", asy
 test("a guest brings a friend: the link goes to the friend, and an unaccepted +1 can be removed", async ({ page, context }) => {
   const friendly = { ...event, conditions: { friendsWelcome: true }, joinMode: "open" };
   await mockLiveBackend(page, true, true, { extraEvents: [], requests: [] });
-  await page.route(`**/api/v1/events/${event.id}`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: friendly }) }));
+  await page.route(`**/api/v1/events/${event.id}/`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: friendly }) }));
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   sent.droppedFriend = false;
   await page.goto(`/r/${event.id}`);
@@ -1039,7 +1040,7 @@ test("rooms say when their messages are deleted, and a cleared room takes no new
   await expect(page.getByLabel(/^Message /)).toBeVisible();
 
   const cleared = { ...event, id: "cleared-1", messagesDeletedAt: "2099-01-04T15:30:00.000Z" };
-  await page.route(`**/api/v1/events/cleared-1`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: cleared }) }));
+  await page.route(`**/api/v1/events/cleared-1/`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: cleared }) }));
   await mockLiveBackend(page, true, true, { extraEvents: [cleared], requests: [{ ...confirmedPass, eventId: "cleared-1" }] });
   await page.goto("about:blank"); // A fresh load, so the app reads the new data (a hash change alone wouldn't).
   await page.goto(`/events/#view=room&event=cleared-1`);
@@ -1047,4 +1048,21 @@ test("rooms say when their messages are deleted, and a cleared room takes no new
   await expect(page.getByLabel(/^Message /)).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Quick messages" })).toHaveCount(0);
   await expectAccessible(page);
+});
+
+test("the app calls the API at its canonical addresses, so no request is redirected first", async ({ page }) => {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/v1/")) paths.push(url.pathname);
+  });
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  await page.goto("/events");
+  await expect(page.getByRole("link", { name: /A small board game evening/ })).toBeVisible();
+  await page.goto("/my-gatherings");
+  await expect(page.getByRole("button", { name: "Pass" })).toBeVisible();
+  await page.goto(`/events/#view=room&event=${event.id}`);
+  await expect(page.getByLabel(/^Message /)).toBeVisible();
+  expect(paths.length).toBeGreaterThan(4);
+  expect(paths.filter((p) => !p.endsWith("/"))).toEqual([]);
 });

@@ -64,3 +64,12 @@ test("API: public production endpoints fail closed with 503 when database creden
   const quotaRes = await quota(req("/api/v1/events/test-event-1/quota"), { params });
   assert.equal(quotaRes.status, 503);
 });
+
+test("API addresses end with a slash, before any query string, so calls are never redirected", async () => {
+  const { apiUrl } = await import("../lib/api/live");
+  assert.equal(apiUrl("/state"), "/api/v1/state/");
+  assert.equal(apiUrl("/events?city=Pune&cursor=2027-01-01|18:00|e1"), "/api/v1/events/?city=Pune&cursor=2027-01-01|18:00|e1");
+  assert.equal(apiUrl("/events/e1/messages?since=2026-12-26T10:00:00.000Z"), "/api/v1/events/e1/messages/?since=2026-12-26T10:00:00.000Z");
+  assert.equal(apiUrl("/users/me/"), "/api/v1/users/me/");
+  assert.equal(apiUrl("/cities?q=pune?x"), "/api/v1/cities/?q=pune?x", "only the first ? starts the query");
+});

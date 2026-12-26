@@ -181,7 +181,7 @@ BEGIN
     SELECT decrypted_secret INTO v_secret FROM vault.decrypted_secrets WHERE name = 'mehfil_cron_secret';
     IF v_url IS NOT NULL AND v_secret IS NOT NULL THEN
       PERFORM net.http_post(
-        url := rtrim(v_url, '/') || '/api/v1/notifications/send',
+        url := rtrim(v_url, '/') || '/api/v1/notifications/send/',
         headers := jsonb_build_object('Authorization', 'Bearer ' || v_secret, 'Content-Type', 'application/json'),
         body := '{}'::jsonb);
     END IF;

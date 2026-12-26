@@ -72,7 +72,7 @@ export async function startVerification(req: NextRequest) {
       expires_at: new Date(Date.now() + SESSION_MINUTES * 60 * 1000).toISOString(),
     }));
 
-    const redirectUri = `${siteOrigin(req)}/api/v1/host/verification/callback`;
+    const redirectUri = `${siteOrigin(req)}/api/v1/host/verification/callback/`;
     const response = ok({ url: provider.authorizeUrl({ state, codeChallenge: challenge, redirectUri }) });
     // Bind the session to this browser so a link started by someone else cannot verify their account with your identity.
     response.cookies.set(STATE_COOKIE, sha256(state), {
@@ -109,7 +109,7 @@ export async function completeVerification(req: NextRequest) {
     if (!profile) return back("failed");
 
     const identity = await provider.complete({
-      code, codeVerifier: claimed.code_verifier, redirectUri: `${origin}/api/v1/host/verification/callback`,
+      code, codeVerifier: claimed.code_verifier, redirectUri: `${origin}/api/v1/host/verification/callback/`,
       userId: claimed.user_id, profileName: profile.name,
     });
     const idHash = identityHash(provider.id, identity.subject);

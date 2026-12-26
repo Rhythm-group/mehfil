@@ -24,11 +24,11 @@ Authenticated users can submit event reports through `/api/v1/events/:id/reports
 
 ## Host identity verification
 
-A person becomes a host by verifying their Aadhaar through DigiLocker; there is no separate manual review. The flow is OAuth 2.0 with PKCE: `/host` starts a short-lived, single-use session (`public.verification_sessions`), the browser goes to DigiLocker, and DigiLocker returns to `/api/v1/host/verification/callback`. The session is bound to the starting browser with an HttpOnly cookie, expires after 10 minutes and is limited to five attempts an hour per account.
+A person becomes a host by verifying their Aadhaar through DigiLocker; there is no separate manual review. The flow is OAuth 2.0 with PKCE: `/host` starts a short-lived, single-use session (`public.verification_sessions`), the browser goes to DigiLocker, and DigiLocker returns to `/api/v1/host/verification/callback/`. The session is bound to the starting browser with an HttpOnly cookie, expires after 10 minutes and is limited to five attempts an hour per account.
 
 On success the server stores, in `public.host_verifications`: the name as on Aadhaar, the last four digits of the Aadhaar number (when the e-Aadhaar endpoint is configured), and an HMAC of the DigiLocker account id keyed by `MEHFIL_IDENTITY_HASH_SECRET`. A unique index on that hash stops one Aadhaar backing two host accounts. The full Aadhaar number, the e-Aadhaar document and access tokens are never stored or logged.
 
-To switch it on, obtain DigiLocker requester credentials (directly through API Setu or through a KYC provider that exposes DigiLocker's OAuth flow), register `https://<your-domain>/api/v1/host/verification/callback` as the redirect URI, and set the `DIGILOCKER_*` variables and `MEHFIL_IDENTITY_HASH_SECRET` listed in `.env.example`. The connector in `server/production/identity.ts` reads `digilockerid`, `name` and `eaadhaar` from the token response; confirm these against your provider's sandbox before launch, because it has not yet run against a live DigiLocker endpoint. For local development, `MEHFIL_IDENTITY_PROVIDER=mock` simulates approval; it is disabled when `NODE_ENV=production`.
+To switch it on, obtain DigiLocker requester credentials (directly through API Setu or through a KYC provider that exposes DigiLocker's OAuth flow), register `https://<your-domain>/api/v1/host/verification/callback/` (with the final slash) as the redirect URI, and set the `DIGILOCKER_*` variables and `MEHFIL_IDENTITY_HASH_SECRET` listed in `.env.example`. The connector in `server/production/identity.ts` reads `digilockerid`, `name` and `eaadhaar` from the token response; confirm these against your provider's sandbox before launch, because it has not yet run against a live DigiLocker endpoint. For local development, `MEHFIL_IDENTITY_PROVIDER=mock` simulates approval; it is disabled when `NODE_ENV=production`.
 
 To revoke a host, set `users.host_verified = false` and delete their `host_verifications` row.
 
@@ -59,7 +59,7 @@ Emails are sent by the app through Resend: right after an action, and by the fiv
    select vault.create_secret('https://your-site.example', 'mehfil_site_url');
    select vault.create_secret('<the MEHFIL_CRON_SECRET value>', 'mehfil_cron_secret');
    ```
-4. In Resend → Webhooks, add `https://your-site.example/api/v1/email/webhook` for `email.bounced` and `email.complained`, and set its signing secret as `RESEND_WEBHOOK_SECRET`.
+4. In Resend → Webhooks, add `https://your-site.example/api/v1/email/webhook/` (with the final slash: the site redirects addresses without one, and webhooks don't follow redirects) for `email.bounced` and `email.complained`, and set its signing secret as `RESEND_WEBHOOK_SECRET`.
 5. Check: confirm your own email from the profile, request a place at a test gathering, and look at `select kind, email_status, email_error from notifications order by created_at desc limit 10;`.
 
 Without these settings the app works normally: notices appear in the bell and emails are marked `skipped`. They are not kept for later, so switching email on never sends a backlog.

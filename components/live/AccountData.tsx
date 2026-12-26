@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { liveAuth, livePost } from "@/lib/api/live";
+import { apiUrl, liveAuth, livePost } from "@/lib/api/live";
 import { clearOfflineData } from "@/lib/offline";
 import { disablePush } from "@/lib/push-client";
 import { downloadFile } from "./ShareCard";
@@ -21,7 +21,7 @@ export default function AccountData() {
     setDownloading(true);
     try {
       const { data: { session } } = await liveAuth().auth.getSession();
-      const response = await fetch("/api/v1/users/me/export", { headers: session ? { Authorization: `Bearer ${session.access_token}` } : {}, cache: "no-store" });
+      const response = await fetch(apiUrl("/users/me/export"), { headers: session ? { Authorization: `Bearer ${session.access_token}` } : {}, cache: "no-store" });
       if (!response.ok) throw new Error("Your data couldn't be prepared. Try again in a minute.");
       const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "mehfil-data.json";
       downloadFile(new File([await response.blob()], name, { type: "application/json" }));

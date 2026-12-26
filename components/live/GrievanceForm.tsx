@@ -16,7 +16,7 @@ export default function GrievanceForm() {
       event.preventDefault(); setBusy(true); setError("");
       try {
         const data = Object.fromEntries(new FormData(event.currentTarget));
-        const response = await fetch("/api/v1/grievances", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+        const response = await fetch("/api/v1/grievances/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.error || "Could not submit the report");
         setReference(result.data.id);
