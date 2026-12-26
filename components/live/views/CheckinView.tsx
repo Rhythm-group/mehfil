@@ -9,8 +9,8 @@ import { isNetworkError, passHash, queueCheckIn, queuedCheckIns } from "@/lib/of
 import type { Request } from "@/types/domain";
 
 /** Whether a guest's place still needs paying (or the host hasn't confirmed it yet). */
-const unpaid = (r: Request) => r.payment?.status === "due" || r.payment?.status === "sent";
-const unpaidText = (r: Request) => `₹${(r.payment?.amount || 0).toLocaleString("en-IN")} ${r.payment?.status === "sent" ? "sent, not confirmed by you" : "due"}`;
+const unpaid = (r: Request) => r.payment?.status === "due";
+const unpaidText = (r: Request) => `₹${(r.payment?.online ?? r.payment?.amount ?? 0).toLocaleString("en-IN")} due online`;
 
 /**
  * Door check-in for the host: scan a pass, type its code, or pick a guest by name. Without signal,
@@ -154,7 +154,6 @@ export default function CheckinView() {
           <span className="live-guest-name">{guest.guestName || "Guest"}{guest.companionOf && <span className="live-chip">+1 of {guests.find((g) => g.id === guest.companionOf)?.guestName?.split(" ")[0] || "a guest"}</span>}
             {/* At the door the host can see who still owes, and settle it in Host studio. */}
             {guest.payment?.status === "due" && <span className="live-chip live-chip--attention">Not paid yet</span>}
-            {guest.payment?.status === "sent" && <span className="live-chip live-chip--attention">Payment to confirm</span>}
             {guest.payment?.status === "pay-at-venue" && <span className="live-chip">Pays ₹{guest.payment.amount.toLocaleString("en-IN")} here</span>}</span>
           {arrived.has(guest.id)
             ? <span className="live-guest-status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{waiting.some((q) => q.requestId === guest.id) ? "Arrived · not synced yet" : "Arrived"}</span>

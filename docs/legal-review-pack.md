@@ -30,8 +30,8 @@ Mehfil is a web app (installable on phones) for small in-person gatherings in In
 | Safety reports (about a gathering or a person) | Everyone | Moderation | Our team only; the reported person is not told | Kept after either account is deleted, without the deleted account, with a short note of what it concerned |
 | Grievances (public form, no account needed) | Anyone | Statutory grievance handling | Our team only | Not yet defined (question 9) |
 | Notifications and email/phone delivery details | Everyone | Tell people about decisions, waitlist changes, cancellations, reminders | Only the person | Notification records: 120 days. Phone delivery addresses: until notifications are turned off or the person signs out |
-| Host's UPI ID | Hosts of priced gatherings | So confirmed guests can pay the host directly | Only guests with a confirmed, unpaid place at that host's gathering (and the host) | Until changed or account deletion |
-| Payment record: amount owed, deadline, the 12-digit UPI reference (UTR) the guest enters, when the host confirmed it or a refund | Guests and hosts of priced gatherings | Show both sides where a payment stands; release unpaid places; track refunds owed | The guest and that gathering's host only | Until account deletion (the guest's or the host's) |
+| Payment record: amount owed, deadline, Razorpay payment-link, payment and refund IDs, when a host marked a venue payment | Guests and hosts of priced gatherings | Take and verify payments, release unpaid places, send refunds | The guest and that gathering's host only | Until account deletion (the guest's or the host's) |
+| Host's connected Razorpay account: account ID and an encrypted OAuth access/refresh token | Hosts who take online payments | Create payment links and refunds on the host's own account | No one (server only; encrypted with AES-256-GCM) | Until the host disconnects or deletes their account |
 | Technical rate-limit records | Everyone | Prevent abuse (reports, follows, blocks, uploads, data downloads) | No one (internal) | 2 days |
 
 On the person's own device, the app keeps a copy of their upcoming confirmed gatherings and passes (including, on the day, the address) so it works without signal; it is removed after the gathering and on sign-out. See `/legal/cookies`.
@@ -44,6 +44,7 @@ On the person's own device, the app keeps a copy of their upcoming confirmed gat
 | Vercel | Hosts the website and API | Data passing through requests; logs | Region to confirm (we recommend matching the database) |
 | Twilio (via Supabase) | Sends sign-in codes by SMS | Phone numbers, codes | Twilio's network |
 | DigiLocker / API Setu (or an authorised KYC intermediary) | Aadhaar-based identity verification | The host's DigiLocker account, name and Aadhaar details during verification | Government of India infrastructure |
+| Razorpay | Online payments into hosts' own accounts; refunds | Guest name, email, phone, amount; host's Razorpay account ID | India |
 | Google (Gmail SMTP) or Resend, whichever is configured; Gmail at launch | Sends emails | Email address, email content (never exact addresses) | Google: global data centres; Resend: United States by default (to confirm) |
 | Google, Apple, Mozilla, Microsoft push services | Deliver phone notifications | Notification title and text | Their networks |
 | Google Maps | Map on gathering pages, address search for hosts | The venue's map position when a host or confirmed guest views it | Google |
@@ -69,11 +70,14 @@ Hosts give consent on screen before being sent to DigiLocker (OAuth 2.0 with PKC
 
 ## 7. Money
 
-Mehfil does not collect, hold or pass on money. For a priced gathering, the guest pays the host directly by UPI, to the UPI ID the host entered, once their place is confirmed. The app builds a standard UPI payment link and QR code (payee, amount, and a short note such as "MEHFIL 3F9A2C" so the host can match it). Mehfil cannot see the payment: it records only what the two people say. The guest enters the 12-digit UPI reference (UTR), and the host marks it received or not received.
+Mehfil does not collect, hold or pass on money. For a priced gathering, the host chooses: guests pay **at the venue**, or **online through Razorpay** (in full, or half to book and the rest at the venue).
 
-- **Deadline.** Payment is due within 24 hours of the place being confirmed, and no later than 24 hours before the gathering; close to the gathering it is 2 hours (ending at least an hour before the start). Unpaid places are released automatically to the waitlist, and both sides are told. A place where the guest has entered a reference is never released automatically. A guest who paid right at the deadline can still enter their reference for 30 minutes afterwards: they get the place back if it is still free, otherwise the host owes them a refund.
-- **Refunds.** The host owes a full refund if a guest who paid gives up their place more than 24 hours before the start, if the host removes them, or if the host cancels the gathering. There is no refund for giving up a place within 24 hours. Mehfil tracks refunds owed and reminds the host, and the host marks each refund sent, but Mehfil cannot make or force the refund.
-- **No fee.** Mehfil takes no platform fee, and there is no payment gateway.
+- **Whose account.** Online payments go into the **host's own Razorpay account**. Mehfil is a Razorpay technology partner: the host connects their account through OAuth, and Mehfil creates payment links and refunds on it. Mehfil never has the money in its own account. (Razorpay Route, where a platform collects and splits, needs over ₹40 lakh turnover under the RBI's September 2025 rules, and isn't used.)
+- **Verification.** A payment counts only when Razorpay confirms it (signed webhook); guests never self-report payments.
+- **Fee.** The guest pays a payment fee on top of the price (configurable; default 2.36%, Razorpay's 2% plus 18% GST), shown before they pay. No Mehfil fee.
+- **Deadline.** 24 hours from the place being confirmed, no later than 24 hours before the gathering (2 hours when close). Unpaid places are released to the waitlist. A payment that arrives after release gets the place back if it's free, otherwise it is refunded in full.
+- **Refunds (automatic, from the host's Razorpay balance).** In full including the fee if the host cancels or removes the guest; the place amount (fee excluded) if the guest leaves more than 24 hours before; none within 24 hours. If Razorpay can't refund (for example, a low balance), the host is told to refund directly.
+- **Venue payments** are outside Mehfil; the host can mark them received.
 
 ## 8. Safety features relevant to liability
 
@@ -92,7 +96,7 @@ Exact addresses are hidden until the day and only shown to confirmed guests; ide
 9. **Grievance and report records.** How long must or may we keep complaints submitted through the public grievance form?
 10. **Cross-border transfers.** Several processors (Google or Resend for email, Sentry, push services) are outside India. Is this permitted under the DPDP Act, and what must the notice say?
 11. **Liability for in-person meetings.** Are the terms, guidelines and host rules adequate given that strangers meet at private venues? Should we add a waiver, an assumption-of-risk clause, or host warranties?
-12. **Direct UPI payments to hosts (section 7).** Since Mehfil never touches the money, are we outside the RBI payment aggregator rules? What must the terms say about Mehfil's role, refunds and disputes, given Mehfil can't enforce a refund? Do hosts collecting money for gatherings raise GST or income-tax points we should tell them about? Is showing a host's UPI ID (which can reveal their phone number or bank-registered name) to confirmed guests adequately disclosed?
+12. **Online payments into hosts' own Razorpay accounts (section 7).** As a Razorpay technology partner acting on hosts' accounts through OAuth (never holding funds), does Mehfil need any registration of its own under the RBI payment aggregator rules? Is passing the payment fee to guests (a separate line at checkout) permitted, including for card payments? What must the terms say about refunds Mehfil triggers from the host's balance, and about disputes and chargebacks (which Razorpay raises with the host's account)? Do hosts taking money for gatherings raise GST or income-tax points we should tell them about?
 13. **Room message retention.** Is deleting room messages 3 days after the gathering (kept while a related report is pending) appropriate, and adequately disclosed?
 
 ## 10. What we will update after review

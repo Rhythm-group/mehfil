@@ -24,6 +24,8 @@ export type Event = {
   conditions?: JoinConditions;
   joinMode?: "open" | "approval";
   priceInr?: number;
+  /** For a priced gathering: at the venue, all online (Razorpay), or half online to book and half at the venue. */
+  paymentMode?: "venue" | "online" | "deposit";
   includes?: string;
   status?: "published" | "cancelled";
   /** Public meeting spot shown to everyone (the exact address stays private). */
@@ -83,22 +85,26 @@ export type Request = {
 };
 
 /**
- * What a guest owes the host. Money goes straight from guest to host by UPI; Mehfil only keeps
- * what each of them said: the guest's UPI reference and the host's confirmation.
+ * What a guest owes for their place. Online payments go through Razorpay into the host's own
+ * account and are verified there; "cash" means the host marked it paid at the venue.
  */
 export type Payment = {
-  status: "pay-at-venue" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void";
-  /** Rupees, for every seat the guest holds (a +1 included). */
+  status: "pay-at-venue" | "due" | "received" | "refund_due" | "refund_pending" | "refunded" | "refund_failed" | "expired" | "void";
+  /** Rupees for the whole place (every seat, a +1 included). */
   amount: number;
+  /** Rupees paid (or to pay) online: all of it, or half for a deposit. */
+  online?: number;
+  /** Half online now, the rest at the venue. */
+  deposit?: boolean;
+  /** The payment fee and the total the payment link charges, in paise (once a link exists). */
+  feePaise?: number;
+  chargePaise?: number;
   /** When an unpaid place is released. Missing when it's too close to the gathering to release. */
   dueAt?: string;
-  /** The 12-digit UPI reference the guest gave. */
-  ref?: string;
-  /** Short code put in the UPI note so the host can match the payment, e.g. "MEHFIL 3F9A2C". */
-  code: string;
-  /** For the guest while they owe: who to pay. */
-  upiId?: string;
-  payeeName?: string;
+  /** For a received payment: verified online by Razorpay, or marked as paid in cash by the host. */
+  method?: "online" | "cash";
+  /** The amount being refunded, in paise. */
+  refundPaise?: number;
 };
 
 export type Message = {

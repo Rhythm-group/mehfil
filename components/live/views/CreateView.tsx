@@ -7,7 +7,7 @@ import type { Event } from "@/types/domain";
 import { dateLabel, timeLabel } from "@/lib/formatters";
 import { useLive } from "@/components/live/LiveContext";
 import { livePost, liveRequest } from "@/lib/api/live";
-import { UpiSettings } from "@/components/live/Payments";
+import { GatewaySettings } from "@/components/live/Payments";
 import { LIVE_CATEGORIES } from "@/lib/live-categories";
 import {
   SECTIONS, emptyListing, listingForEdit, listingFromDraft, listingFromEvent, majorChanges, priceText, toEventPayload, validateSection,
@@ -84,7 +84,7 @@ export default function CreateView() {
   const editing = editId ? state.events.find((e) => e.id === editId && e.host === userId) : undefined;
   const [original, setOriginal] = useState<ListingForm | null>(null);
   // The host's UPI ID: a priced gathering needs one so guests can pay. null until loaded.
-  const [hostUpi, setHostUpi] = useState<string | null>(null);
+  const [gatewayConnected, setGatewayConnected] = useState<boolean | null>(null);
   const editRequests = state.requests.filter((r) => r.eventId === editId && ["pending", "approved", "waitlisted"].includes(r.status));
   const locked = editRequests.length > 0;
   const seatsTaken = editRequests.filter((r) => r.status === "approved").reduce((sum, r) => sum + (r.seats ?? 1), 0);
@@ -192,9 +192,9 @@ export default function CreateView() {
         return;
       }
     }
-    if (form.pricing === "venue" && Number(form.price) > 0 && hostUpi === "") {
+    if (form.pricing === "venue" && Number(form.price) > 0 && form.payMode !== "venue" && gatewayConnected === false) {
       goTo(3);
-      showError("Add your UPI ID under Price so guests can pay you.");
+      showError("Connect Razorpay under Price to take payments online, or choose pay at the venue.");
       return;
     }
     if (editing) {
@@ -372,7 +372,7 @@ export default function CreateView() {
           <fieldset className="live-choice-group">
             <legend>Price</legend>
             <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "free"} onChange={() => set("pricing", "free")} /><span><strong>Free</strong></span></label>
-            <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "venue"} onChange={() => set("pricing", "venue")} /><span><strong>Guests pay you by UPI</strong><small>Once their place is confirmed, guests pay you directly within 24 hours. Mehfil never handles the money.</small></span></label>
+            <label className="live-choice live-choice--card"><input type="radio" name="pricing" checked={form.pricing === "venue"} onChange={() => set("pricing", "venue")} /><span><strong>Priced</strong><small>Guests pay you at the venue, or online through Razorpay.</small></span></label>
             {form.pricing === "venue" && <div className="live-field-row live-field-row--2">
               <Field id="listing-price" label="Price per guest (₹)" error={errors.price}>
                 <span className="live-prefix-field"><span aria-hidden="true">₹</span><input {...describe("listing-price", false, errors.price)} type="number" inputMode="numeric" min={1} max={100000} value={form.price} onChange={(e) => set("price", e.target.value)} /></span>
@@ -381,9 +381,21 @@ export default function CreateView() {
                 <input {...describe("listing-includes", true, errors.includes)} value={form.includes} maxLength={300} onChange={(e) => set("includes", e.target.value)} />
               </Field>
             </div>}
-            {form.pricing === "venue" && <UpiSettings onSaved={setHostUpi}
-              intro="Unpaid places are released after 24 hours (sooner close to the gathering) and go to the waitlist. If a guest who paid leaves more than a day before, you refund them; Host studio keeps track." />}
           </fieldset>
+          {form.pricing === "venue" && <fieldset className="live-choice-group">
+            <legend>How guests pay</legend>
+            {locked && editing && <p className="live-hint">People have asked to join, so how they pay stays as it is.</p>}
+            {([
+              ["venue", "At the venue", "Guests pay you in person, by cash or UPI. You can mark who's paid in Host studio."],
+              ["online", "Full amount online", "Guests pay through Razorpay to confirm their place, within 24 hours. Refunds are automatic."],
+              ["deposit", "Half online, half at the venue", "Guests pay half through Razorpay to confirm, and the rest to you in person."],
+            ] as const).map(([value, title, hint]) => <label key={value} className="live-choice live-choice--card">
+              <input type="radio" name="payMode" checked={form.payMode === value} disabled={locked && editing && form.payMode !== value} onChange={() => set("payMode", value)} />
+              <span><strong>{title}</strong><small>{hint}</small></span>
+            </label>)}
+            {form.payMode !== "venue" && <GatewaySettings onStatus={setGatewayConnected}
+              intro="Guests pay into your own Razorpay account, plus a small payment fee they see at checkout. Unpaid places are released after 24 hours (sooner close to the gathering) and go to the waitlist." />}
+          </fieldset>}
           <Field id="listing-rules" label="House rules" error={errors.rules}>
             <textarea {...describe("listing-rules", false, errors.rules)} value={form.rules} maxLength={1000} rows={4} placeholder="e.g. Arrive on time, be kind to first-timers." onChange={(e) => set("rules", e.target.value)} />
           </Field>
@@ -411,7 +423,7 @@ export default function CreateView() {
           <ReviewBlock title="Guests and price" onEdit={() => goTo(3)} rows={[
             ["Group size", `${form.capacity} including you`],
             ["Joining", form.joinMode === "open" ? "Anyone can join until it's full" : "You approve each guest"],
-            ["Price", form.pricing === "venue" && Number(form.price) > 0 ? `${priceText(Number(form.price))}${form.includes ? ` · includes ${form.includes}` : ""}` : "Free"],
+            ["Price", form.pricing === "venue" && Number(form.price) > 0 ? `${priceText(Number(form.price), form.payMode)}${form.includes ? ` · includes ${form.includes}` : ""}` : "Free"],
             ["House rules", form.rules],
           ]} />
         </div>}
