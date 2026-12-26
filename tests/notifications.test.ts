@@ -156,3 +156,86 @@ test("notification and email routes refuse what they should, before touching the
     assert.equal((await webhook.POST(post("/api/v1/email/webhook", { body: '{"type":"email.bounced"}' }))).status, 401);
   });
 });
+
+/** A tiny SMTP server for tests: accepts one login and records what was sent. */
+async function fakeSmtp(password: string) {
+  const net = await import("node:net");
+  const received: Array<{ auth: string; from: string; to: string; data: string }> = [];
+  const sockets = new Set<import("node:net").Socket>();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    let mail = { auth: "", from: "", to: "", data: "" };
+    let inData = false;
+    let buffer = "";
+    socket.write("220 fake ESMTP\r\n");
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString();
+      let at: number;
+      while ((at = buffer.indexOf("\r\n")) >= 0) {
+        const line = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        if (inData) {
+          if (line === ".") { inData = false; received.push(mail); mail = { auth: mail.auth, from: "", to: "", data: "" }; socket.write("250 queued\r\n"); }
+          else mail.data += `${line}\n`;
+          continue;
+        }
+        const upper = line.toUpperCase();
+        if (upper.startsWith("EHLO") || upper.startsWith("HELO")) socket.write("250-fake\r\n250 AUTH PLAIN LOGIN\r\n");
+        else if (upper.startsWith("AUTH PLAIN")) {
+          const [, user, pass] = Buffer.from(line.split(" ")[2] || "", "base64").toString().split("\u0000");
+          if (pass === password) { mail.auth = user; socket.write("235 ok\r\n"); } else socket.write("535 5.7.8 Username and Password not accepted\r\n");
+        } else if (upper.startsWith("MAIL FROM")) { mail.from = line; socket.write("250 ok\r\n"); }
+        else if (upper.startsWith("RCPT TO")) { mail.to = line; socket.write("250 ok\r\n"); }
+        else if (upper === "DATA") { inData = true; socket.write("354 go\r\n"); }
+        else if (upper === "QUIT") { socket.write("221 bye\r\n"); socket.end(); }
+        else socket.write("250 ok\r\n");
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as { port: number }).port;
+  // The sender keeps its pooled connection open; end it so the test doesn't wait for a timeout.
+  return { port, received, close: () => { sockets.forEach((s) => s.destroy()); return new Promise((r) => server.close(r)); } };
+}
+
+const SMTP_ENV = { ...EMAIL_ENV, RESEND_API_KEY: undefined, MEHFIL_EMAIL_FROM: undefined, SMTP_HOST: "127.0.0.1", SMTP_USER: "mehfil.app@gmail.com", SMTP_PASSWORD: "abcd efgh ijkl mnop" };
+
+test("email can go out through Gmail SMTP instead of Resend", async () => {
+  const { emailConfig, emailEnabled } = await import("../server/production/email");
+  // Gmail is the default server; the From defaults to the signed-in account.
+  await withEnv({ ...SMTP_ENV, SMTP_HOST: undefined }, () => {
+    const config = emailConfig();
+    assert.equal(config?.transport, "smtp");
+    assert.deepEqual(config?.transport === "smtp" && config.smtp, { host: "smtp.gmail.com", port: 465, secure: true, user: "mehfil.app@gmail.com", password: "abcdefghijklmnop" });
+    assert.equal(config?.from, "Mehfil <mehfil.app@gmail.com>");
+  });
+  await withEnv({ ...SMTP_ENV, SMTP_PASSWORD: undefined }, () => assert.equal(emailEnabled(), false));
+  // Resend wins when both are set.
+  await withEnv({ ...SMTP_ENV, RESEND_API_KEY: "re_test", MEHFIL_EMAIL_FROM: "Mehfil <updates@mehfil.example>" }, () => assert.equal(emailConfig()?.transport, "resend"));
+});
+
+test("SMTP sends the message with one-click unsubscribe, and a wrong password isn't retried", async () => {
+  const { sendEmail } = await import("../server/production/email");
+  const smtp = await fakeSmtp("abcdefghijklmnop");
+  try {
+    await withEnv({ ...SMTP_ENV, SMTP_PORT: String(smtp.port) }, async () => {
+      const sent = await sendEmail({ to: "guest@example.com", subject: "You're in", html: "<p>Hi</p>", text: "Hi", idempotencyKey: "notice-42", unsubscribeUrl: "https://mehfil.example/api/v1/email/unsubscribe/?token=t" });
+      assert.deepEqual(sent, { ok: true });
+      const [mail] = smtp.received;
+      // Long headers may be wrapped onto the next line (RFC 5322 folding); unwrap them to check.
+      mail.data = mail.data.replace(/\n[ \t]+/g, " ");
+      assert.equal(mail.auth, "mehfil.app@gmail.com");
+      assert.match(mail.to, /guest@example\.com/);
+      assert.match(mail.data, /^Subject: You're in$/m);
+      assert.match(mail.data, /^Message-ID: <notice-42@mehfil>$/mi);
+      assert.match(mail.data, /^List-Unsubscribe: <https:\/\/mehfil\.example\/api\/v1\/email\/unsubscribe\/\?token=t>$/m);
+      assert.match(mail.data, /^List-Unsubscribe-Post: List-Unsubscribe=One-Click$/m);
+    });
+    await withEnv({ ...SMTP_ENV, SMTP_PORT: String(smtp.port), SMTP_PASSWORD: "wrong-password" }, async () => {
+      const failed = await sendEmail({ to: "guest@example.com", subject: "x", html: "x", text: "x" });
+      assert.equal(failed.ok, false);
+      assert.equal(!failed.ok && failed.retry, false);
+    });
+  } finally { await smtp.close(); }
+});

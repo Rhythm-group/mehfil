@@ -2,23 +2,38 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { EmailCategory } from "@/lib/notification-copy";
 
 /**
- * Email is sent through Resend (https://resend.com) with one HTTPS call, so there is no SDK.
- * It is switched on only when every setting below is present; otherwise notices still appear in
- * the app and emails are skipped.
+ * Email goes out one of two ways, whichever is configured (Resend wins if both are):
+ *  - Resend (https://resend.com): RESEND_API_KEY and MEHFIL_EMAIL_FROM, one HTTPS call, no SDK.
+ *  - SMTP, e.g. a Gmail account: SMTP_USER and SMTP_PASSWORD (for Gmail, an app password),
+ *    with SMTP_HOST and SMTP_PORT defaulting to Gmail (smtp.gmail.com, 465).
+ * Either way MEHFIL_EMAIL_SECRET and MEHFIL_SITE_URL are needed too. Without a complete setup,
+ * notices still appear in the app and emails are skipped.
  */
 export function emailConfig() {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.MEHFIL_EMAIL_FROM?.trim();
   const secret = process.env.MEHFIL_EMAIL_SECRET?.trim();
   const site = process.env.MEHFIL_SITE_URL?.trim().replace(/\/$/, "");
-  return apiKey && from && secret && secret.length >= 32 && site ? { apiKey, from, secret, site } : null;
+  if (!secret || secret.length < 32 || !site) return null;
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.MEHFIL_EMAIL_FROM?.trim();
+  if (apiKey && from) return { transport: "resend" as const, apiKey, from, secret, site };
+  const user = process.env.SMTP_USER?.trim();
+  // App passwords are shown in groups of four; spaces are not part of them.
+  const password = process.env.SMTP_PASSWORD?.replace(/\s+/g, "");
+  if (user && password) {
+    const port = Number(process.env.SMTP_PORT) || 465;
+    const smtp = { host: process.env.SMTP_HOST?.trim() || "smtp.gmail.com", port, secure: port === 465, user, password };
+    // Gmail sends from the signed-in account whatever the From says, so default to it.
+    return { transport: "smtp" as const, smtp, from: from || `Mehfil <${user}>`, secret, site };
+  }
+  return null;
 }
 
 export const emailEnabled = () => emailConfig() !== null;
 
 type Outgoing = {
   to: string; subject: string; html: string; text: string;
-  /** Sent as Resend's Idempotency-Key, so a retry after a timeout never sends twice. */
+  /** Resend's Idempotency-Key, and over SMTP a fixed Message-ID, so a retry after a timeout
+   *  doesn't send twice (Resend refuses it; Gmail shows one copy). */
   idempotencyKey?: string;
   unsubscribeUrl?: string;
 };
@@ -34,6 +49,7 @@ export async function sendEmail(message: Outgoing): Promise<SendResult> {
     headers["List-Unsubscribe"] = `<${message.unsubscribeUrl}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
+  if (config.transport === "smtp") return sendSmtp(config.smtp, config.from, message, headers);
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -50,6 +66,44 @@ export async function sendEmail(message: Outgoing): Promise<SendResult> {
     return { ok: false, retry: response.status === 429 || response.status >= 500, error: `Resend ${response.status}: ${detail}` };
   } catch (error) {
     return { ok: false, retry: true, error: `Resend unreachable: ${(error as Error).message}` };
+  }
+}
+
+type SmtpSettings = { host: string; port: number; secure: boolean; user: string; password: string };
+
+// One pooled connection per server instance, reused while it stays warm.
+let transport: { key: string; send: (mail: Record<string, unknown>) => Promise<unknown> } | null = null;
+
+async function smtpTransport(smtp: SmtpSettings) {
+  // A changed password (or server) gets a fresh connection rather than the old signed-in one.
+  const key = createHash("sha256").update(`${smtp.host}:${smtp.port}:${smtp.user}:${smtp.password}`).digest("hex");
+  if (transport?.key !== key) {
+    const { createTransport } = await import("nodemailer");
+    const sender = createTransport({
+      host: smtp.host, port: smtp.port, secure: smtp.secure, auth: { user: smtp.user, pass: smtp.password },
+      pool: true, maxConnections: 1, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000,
+    });
+    transport = { key, send: (mail) => sender.sendMail(mail) };
+  }
+  return transport;
+}
+
+async function sendSmtp(smtp: SmtpSettings, from: string, message: Outgoing, headers: Record<string, string>): Promise<SendResult> {
+  try {
+    const { send } = await smtpTransport(smtp);
+    await send({
+      from, to: message.to, subject: message.subject, html: message.html, text: message.text, headers,
+      ...(message.idempotencyKey ? { messageId: `<${message.idempotencyKey}@mehfil>` } : {}),
+    });
+    return { ok: true };
+  } catch (error) {
+    const e = error as { responseCode?: number; response?: string; code?: string; message: string };
+    const detail = (e.response || e.message || "").slice(0, 300);
+    // A wrong password or a refused address won't fix itself. Temporary (4xx) replies, a full
+    // daily quota (Gmail's 550 5.4.5) and dropped connections are retried later.
+    const permanent = e.code === "EAUTH" || (e.responseCode !== undefined && e.responseCode >= 500 && !/5\.4\.5/.test(detail));
+    if (e.code === "EAUTH") transport = null;
+    return { ok: false, retry: !permanent, error: `SMTP ${e.responseCode ?? e.code ?? "error"}: ${detail}` };
   }
 }
 

@@ -43,7 +43,7 @@ On the person's own device, the app keeps a copy of their upcoming confirmed gat
 | Vercel | Hosts the website and API | Data passing through requests; logs | Region to confirm (we recommend matching the database) |
 | Twilio (via Supabase) | Sends sign-in codes by SMS | Phone numbers, codes | Twilio's network |
 | DigiLocker / API Setu (or an authorised KYC intermediary) | Aadhaar-based identity verification | The host's DigiLocker account, name and Aadhaar details during verification | Government of India infrastructure |
-| Resend | Sends emails | Email address, email content (never exact addresses) | United States by default (to confirm) |
+| Google (Gmail SMTP) or Resend, whichever is configured; Gmail at launch | Sends emails | Email address, email content (never exact addresses) | Google: global data centres; Resend: United States by default (to confirm) |
 | Google, Apple, Mozilla, Microsoft push services | Deliver phone notifications | Notification title and text | Their networks |
 | Google Maps | Map on gathering pages, address search for hosts | The venue's map position when a host or confirmed guest views it | Google |
 | Sentry | Error monitoring | Technical error reports, server request timings (1 in 10 requests) and server warning logs; configured to exclude names, contact details, messages, sign-in tokens, request contents and link codes. Sentry derives an approximate city from the sender's IP unless IP storage is turned off in project settings | United States (us.sentry.io) |
@@ -89,7 +89,7 @@ Exact addresses are hidden until the day and only shown to confirmed guests; ide
 7. **Public profiles and photos.** Profiles, including photos, are visible to anyone, including signed-out visitors. Is that acceptable with the current notice, or should it require an explicit choice?
 8. **Women-only and students-only gatherings.** Are self-declared eligibility filters lawful, and is our disclaimer sufficient?
 9. **Grievance and report records.** How long must or may we keep complaints submitted through the public grievance form?
-10. **Cross-border transfers.** Several processors (Resend, Sentry, push services) are outside India. Is this permitted under the DPDP Act, and what must the notice say?
+10. **Cross-border transfers.** Several processors (Google or Resend for email, Sentry, push services) are outside India. Is this permitted under the DPDP Act, and what must the notice say?
 11. **Liability for in-person meetings.** Are the terms, guidelines and host rules adequate given that strangers meet at private venues? Should we add a waiver, an assumption-of-risk clause, or host warranties?
 12. **Direct UPI payments to hosts (section 7).** Since Mehfil never touches the money, are we outside the RBI payment aggregator rules? What must the terms say about Mehfil's role, refunds and disputes, given Mehfil can't enforce a refund? Do hosts collecting money for gatherings raise GST or income-tax points we should tell them about? Is showing a host's UPI ID (which can reveal their phone number or bank-registered name) to confirmed guests adequately disclosed?
 13. **Room message retention.** Is deleting room messages 3 days after the gathering (kept while a related report is pending) appropriate, and adequately disclosed?
