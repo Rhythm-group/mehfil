@@ -9,6 +9,8 @@ export type Profile = {
   avatar?: string;
   bio?: string;
   interests?: string[];
+  /** Social profile usernames (public on their profile). */
+  socials?: import("@/lib/socials").Socials;
   /** For hosts: how many people follow them. */
   followerCount?: number;
   /** The email address has been confirmed through the link we sent. */

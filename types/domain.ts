@@ -131,6 +131,8 @@ export type Person = {
   avatar?: string;
   bio?: string;
   interests: string[];
+  /** Instagram, Snapchat, LinkedIn and X usernames they added. Public. */
+  socials: import("@/lib/socials").Socials;
   /** Verified their identity to host. */
   host: boolean;
   /** Gatherings they were checked in at. */

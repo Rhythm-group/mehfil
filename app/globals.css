@@ -1562,3 +1562,19 @@ nextjs-portal {
 .live-shell .live-host-payments .live-upi-settings { margin-top:.75rem; max-width:40rem; }
 .live-shell .live-upi-settings { display:grid; gap:.5rem; margin-top:.75rem; }
 .live-shell .live-upi-settings p { margin:0; }
+
+/* Social profiles */
+.live-shell .live-socials { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0 1rem; padding:0; list-style:none; }
+.live-shell .live-socials a { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 14px; border:1px solid var(--border-subtle); border-radius:999px; background:var(--surface-raised); color:var(--text-primary); font-size:14px; font-weight:600; text-decoration:none; transition:background-color 120ms ease, border-color 120ms ease; }
+.live-shell .live-socials a:hover { background:var(--action-hover-tint); border-color:var(--border-strong); }
+.live-shell .live-socials a:active { transform:scale(.97); }
+.live-shell .live-socials a:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.live-shell .live-social-icon { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.live-shell .live-social-icon .live-social-dot { fill:currentColor; stroke:none; }
+.live-shell .live-social-fields { display:grid; gap:.75rem; margin:1rem 0; padding:0; border:0; }
+.live-shell .live-social-fields legend { font-weight:600; margin-bottom:.25rem; }
+.live-shell .live-social-fields .live-hint { margin:0; }
+.live-shell .live-social-field { display:grid; gap:4px; }
+.live-shell .live-social-field label { display:inline-flex; align-items:center; gap:8px; font-weight:600; font-size:14px; }
+.live-shell .live-social-field input { min-height:44px; }
+@media (prefers-reduced-motion: reduce) { .live-shell .live-socials a { transition:none; } .live-shell .live-socials a:active { transform:none; } }

@@ -59,3 +59,17 @@ BEGIN
 END $$;
 
 SELECT 'people smoke: ok' AS result;
+
+-- Social profiles: usernames in each network's format only (the app builds the links).
+DO $$
+BEGIN
+  INSERT INTO public.users (id, phone, name, email, verified) VALUES ('soc-1', '9720000001', 'Social Person', 'soc@example.test', true);
+  UPDATE public.users SET social_instagram = 'aman.v', social_snapchat = 'aman-v1', social_linkedin = 'aman-vaibhav', social_x = 'aman_v' WHERE id = 'soc-1';
+  BEGIN UPDATE public.users SET social_instagram = 'https://evil.example' WHERE id = 'soc-1'; RAISE EXCEPTION 'a link was stored as an Instagram username';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN UPDATE public.users SET social_x = 'this_is_way_too_long' WHERE id = 'soc-1'; RAISE EXCEPTION 'an over-long X username was stored';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN UPDATE public.users SET social_instagram = 'aman..v' WHERE id = 'soc-1'; RAISE EXCEPTION 'a malformed Instagram username was stored';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'socials smoke: all checks passed';
+END $$;

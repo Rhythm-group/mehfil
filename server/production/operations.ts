@@ -12,6 +12,7 @@ import { sendQueuedSoon, sendVerificationEmail, userNotifications } from "./noti
 import { emailEnabled } from "./email";
 import { prefsOf, type EmailPrefs } from "@/lib/notification-copy";
 import { categoryMembers } from "@/lib/live-categories";
+import { parseSocial, SOCIAL_NETWORKS } from "@/lib/socials";
 import { blockedBetween } from "./people";
 import { takeAction } from "./limits";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
@@ -364,6 +365,16 @@ export async function updateProfile(req: NextRequest) {
         throw new ApiFailure("Choose up to 5 interests from the categories", 400);
       }
       updates.interests = [...new Set(body.interests as string[])];
+    }
+    if (body.socials !== undefined) {
+      if (!body.socials || typeof body.socials !== "object") throw new ApiFailure("Invalid socials", 400);
+      for (const { key, label } of SOCIAL_NETWORKS) {
+        const given = body.socials[key];
+        if (given === undefined) continue;
+        const handle = typeof given === "string" && given.length <= 300 ? parseSocial(key, given) : null;
+        if (handle === null) throw new ApiFailure(`That doesn't look like ${/^[AEIOU]/.test(label) ? "an" : "a"} ${label} username or profile link`, 400);
+        updates[`social_${key}`] = handle || null;
+      }
     }
     if (body.emailPrefs !== undefined) {
       const given = body.emailPrefs;

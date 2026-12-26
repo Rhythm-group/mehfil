@@ -1193,3 +1193,31 @@ test("after the 30 minutes, a released place just says so", async ({ page }) => 
   await expect(page.locator(".live-pay")).toContainText("You can ask again if there's room.");
   await expect(page.getByLabel(/Paid just before the deadline/)).toHaveCount(0);
 });
+
+test("people add their socials by link or username, and they show on their profile", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { people: { "host-2": { name: "Riya S.", socials: { instagram: "riya.sen", snapchat: "riyasnaps", linkedin: "riya-sen-12", x: "riya_s" } } } });
+  await page.goto("/signin");
+  // A link to some other site, or a malformed username, is caught next to the field.
+  await page.getByLabel("Instagram").fill("https://evil.example/riya");
+  await page.getByLabel("X (Twitter)").fill("this_is_way_too_long");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("That doesn't look like an Instagram username or profile link.")).toBeVisible();
+  await expect(page.getByLabel("Instagram")).toBeFocused();
+  await expect(page.getByLabel("X (Twitter)")).toHaveAttribute("aria-invalid", "true");
+  // Pasted links become usernames.
+  await page.getByLabel("Instagram").fill("https://www.instagram.com/mira.k/?igsh=abc");
+  await page.getByLabel("LinkedIn").fill("linkedin.com/in/mira-kapoor");
+  await page.getByLabel("X (Twitter)").fill("@mira_k");
+  const save = page.waitForRequest((r) => new URL(r.url()).pathname.replace(/\/$/, "").endsWith("/api/v1/users/me") && r.method() === "PATCH");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  expect(JSON.parse((await save).postData() || "{}").socials).toEqual({ instagram: "mira.k", snapchat: "", linkedin: "mira-kapoor", x: "mira_k" });
+  await expectAccessible(page);
+  // On someone's profile, each one is a link Mehfil built to the real network.
+  await page.goto("/u/host-2/");
+  const socials = page.getByRole("list", { name: "Riya's social profiles" });
+  await expect(socials.getByRole("link", { name: /Riya on Instagram: @riya\.sen/ })).toHaveAttribute("href", "https://www.instagram.com/riya.sen/");
+  await expect(socials.getByRole("link", { name: /Riya on Snapchat/ })).toHaveAttribute("href", "https://www.snapchat.com/add/riyasnaps");
+  await expect(socials.getByRole("link", { name: /Riya on LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/in/riya-sen-12/");
+  await expect(socials.getByRole("link", { name: /Riya on X \(Twitter\)/ })).toHaveAttribute("target", "_blank");
+  await expectAccessible(page);
+});

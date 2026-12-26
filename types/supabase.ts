@@ -27,6 +27,11 @@ export interface Database {
           avatar_url: string | null;
           created_at: string;
           updated_at: string;
+          /** Social profile usernames (migration 18). */
+          social_instagram?: string | null;
+          social_snapchat?: string | null;
+          social_linkedin?: string | null;
+          social_x?: string | null;
         };
         Insert: {
           id?: string;

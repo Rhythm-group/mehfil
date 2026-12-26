@@ -1,5 +1,6 @@
 import { prefsOf } from "@/lib/notification-copy";
 import { emailEnabled } from "./email";
+import { socialsOf } from "@/lib/socials";
 import type { NextRequest } from "next/server";
 import { adminDb, ApiFailure, dbResult } from "./config";
 
@@ -72,6 +73,7 @@ export function publicProfile(row: Awaited<ReturnType<typeof ensureProfile>>) {
     avatar: row.avatar_url || undefined,
     bio: row.bio || undefined,
     interests: row.interests || [],
+    socials: socialsOf(row),
     emailVerified: Boolean(row.email_verified_at),
     /** A confirmation link has gone out for this address (none if it was saved before email was on). */
     emailLinkSent: Boolean(row.email_verification_sent_at),

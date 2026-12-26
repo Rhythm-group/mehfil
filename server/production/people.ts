@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { socialsOf } from "@/lib/socials";
 import type { Person } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
@@ -27,7 +28,7 @@ export async function getPerson(req: NextRequest, rawId: string) {
     const id = validId(rawId);
     const db = adminDb();
     const viewer = await optionalUser(req);
-    const user = dbResult(await db.from("users").select("id,name,avatar_url,bio,interests,host_verified").eq("id", id).maybeSingle());
+    const user = dbResult(await db.from("users").select("id,name,avatar_url,bio,interests,host_verified,social_instagram,social_snapchat,social_linkedin,social_x").eq("id", id).maybeSingle());
     if (!user) throw new ApiFailure("Person not found", 404);
     const [attendedResult, followerResult, eventsResult, relation] = await Promise.all([
       db.rpc("mehfil_attended", { p_user_ids: [id] }),
@@ -39,6 +40,7 @@ export async function getPerson(req: NextRequest, rawId: string) {
       viewer && viewer.id !== id ? Promise.all([
         db.from("follows").select("host_id").eq("follower_id", viewer.id).eq("host_id", id).maybeSingle(),
         db.from("blocks").select("blocked_id").eq("blocker_id", viewer.id).eq("blocked_id", id).maybeSingle(),
+        db.from("blocks").select("blocker_id").eq("blocker_id", id).eq("blocked_id", viewer.id).maybeSingle(),
       ]) : null,
     ]);
     if (followerResult.error) dbResult({ data: null, error: followerResult.error });
@@ -49,6 +51,8 @@ export async function getPerson(req: NextRequest, rawId: string) {
     const person: Person = {
       id: user.id, name: publicName(user.name), avatar: user.avatar_url || undefined, bio: user.bio || undefined,
       interests: user.interests || [], host: Boolean(user.host_verified),
+      // Public, like the photo and bio; left out for someone this person has blocked.
+      socials: relation && dbResult(relation[2]) ? {} : socialsOf(user),
       attended: (rows(attendedResult)[0]?.attended as number | undefined) ?? 0,
       hosted: stats?.hosted ?? 0, rating: stats?.rating, ratingCount: stats?.ratingCount ?? 0,
       followers: followerResult.count || 0, upcoming,

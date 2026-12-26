@@ -18,6 +18,7 @@ Mehfil is a web app (installable on phones) for small in-person gatherings in In
 |---|---|---|---|---|
 | Phone number | Everyone (sign-in) | Account access | Only the person; never shown to others | Until account deletion |
 | Name, email, date of birth | Everyone (profile, required to join or host) | Hosts see who is asking to join; email updates; age limits on gatherings | Name: everyone (first name and last initial on public pages; full name to hosts of gatherings they ask to join). Email and date of birth: only the person | Until account deletion |
+| Social profile usernames (Instagram, Snapchat, LinkedIn, X) | Optional | Help people who met at a gathering stay in touch | Everyone, including signed-out visitors (product decision); hidden from someone the person has blocked when signed in | Until removed or account deletion |
 | Photo, "about me" (160 characters), interests | Optional | A profile others can recognise | Everyone, including signed-out visitors (product decision; may later be limited to followers) | Until removed or account deletion |
 | Aadhaar-derived identity data | Hosts only, with consent | Verify hosts; stop one Aadhaar backing several host accounts | Name on Aadhaar and masked number (last four digits): the person. A one-way keyed code of the DigiLocker account id: no one | Until account deletion; the one-way code is kept 180 days after deletion (section 5) |
 | Requests to join: introduction, answers to the host's questions, status | Guests | Hosts decide who joins | The guest and that gathering's host | Until account deletion (the guest's or the host's) |
@@ -86,7 +87,7 @@ Exact addresses are hidden until the day and only shown to confirmed guests; ide
 4. **Aadhaar.** Is DigiLocker-based verification with the data we keep (masked number, name, keyed one-way code) compliant with the Aadhaar Act and regulations for a private platform? Do we need to be a registered requester, or should we use a licensed KYC intermediary?
 5. **Retaining the identity code for 180 days after deletion.** Is this justifiable (fraud and safety prevention) and adequately disclosed?
 6. **Retaining safety reports after account deletion,** without the account but with a note of what they concerned. Is this lawful, and for how long may we keep them?
-7. **Public profiles and photos.** Profiles, including photos, are visible to anyone, including signed-out visitors. Is that acceptable with the current notice, or should it require an explicit choice?
+7. **Public profiles, photos and social handles.** Profiles, including photos and any Instagram, Snapchat, LinkedIn or X usernames people add, are visible to anyone, including signed-out visitors. Is that acceptable with the current notice, or should it require an explicit choice?
 8. **Women-only and students-only gatherings.** Are self-declared eligibility filters lawful, and is our disclaimer sufficient?
 9. **Grievance and report records.** How long must or may we keep complaints submitted through the public grievance form?
 10. **Cross-border transfers.** Several processors (Google or Resend for email, Sentry, push services) are outside India. Is this permitted under the DPDP Act, and what must the notice say?

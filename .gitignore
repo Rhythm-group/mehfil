@@ -20,3 +20,8 @@ playwright-report/
 context.md
 .vercel
 .vercel.bak/
+
+# Local design references (third-party images, not for the repo)
+design-refs/
+# Temporary working copies made by coding tools
+.claude/worktrees/

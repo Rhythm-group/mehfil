@@ -12,6 +12,7 @@ import type { Profile } from "@/types/auth";
 import { liveAuth, liveRequest } from "@/lib/api/live";
 import { profileIsComplete } from "@/lib/live-flow";
 import { useLive } from "@/components/live/LiveContext";
+import { readSocialFields, SocialFields, type SocialErrors } from "@/components/live/SocialLinks";
 
 /** Keeps a pasted "+91 98765 43210" or "098765…" to the ten national digits. */
 function nationalDigits(value: string) {
@@ -25,6 +26,7 @@ export default function ProfileView() {
   const { profile, returnTo, setReturnTo, go, run, reload, busy, setBusy, setNotice, showError, clearPrivateData, today, state, linkTo } = useLive();
   const [bioLength, setBioLength] = useState(profile?.bio?.length || 0);
   const [interests, setInterests] = useState<string[]>(profile?.interests || []);
+  const [socialErrors, setSocialErrors] = useState<SocialErrors>({});
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -117,8 +119,14 @@ export default function ProfileView() {
       <form key={profile.id} onSubmit={(e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
+        const { socials, errors } = profileIsComplete(profile) ? readSocialFields(form) : { socials: undefined, errors: {} };
+        setSocialErrors(errors);
+        if (Object.keys(errors).length) {
+          document.getElementById(`social-${Object.keys(errors)[0]}`)?.focus();
+          return;
+        }
         const fields = { name: form.get("name"), email: form.get("email"), dob: form.get("dob"),
-          ...(profileIsComplete(profile) ? { bio: String(form.get("bio") || ""), interests: form.getAll("interests") } : {}) };
+          ...(profileIsComplete(profile) ? { bio: String(form.get("bio") || ""), interests: form.getAll("interests"), socials } : {}) };
         run(() => liveRequest("/users/me", { method: "PATCH", body: JSON.stringify(fields) }), "Profile saved.")
           .then((saved) => { if (saved && returnTo) { go(returnTo.view, returnTo.id, "", true); setReturnTo(null); } });
       }}>
@@ -139,6 +147,7 @@ export default function ProfileView() {
               <span>{name}</span>
             </label>)}
           </fieldset>
+          <SocialFields socials={profile.socials} errors={socialErrors} />
         </>}
         <button className={returnTo && profileIsComplete(profile) ? "secondary" : "primary"} disabled={busy}>Save profile</button>
       </form>

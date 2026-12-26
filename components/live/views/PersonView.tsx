@@ -8,6 +8,7 @@ import Avatar from "@/components/live/Avatar";
 import LiveArt from "@/components/live/LiveArt";
 import { spotsText, trackRecord } from "@/components/live/HostInfo";
 import { EmptyIcon, useLive } from "@/components/live/LiveContext";
+import { SocialLinks } from "@/components/live/SocialLinks";
 
 /** Someone's profile: who they are, their track record as a host, and follow, block or report. */
 export default function PersonView() {
@@ -70,6 +71,7 @@ export default function PersonView() {
     </header>
     {person.bio && <p className="live-person-bio">{person.bio}</p>}
     {person.interests.length > 0 && <ul className="live-person-interests" aria-label="Interests">{person.interests.map((i) => <li key={i}>{i}</li>)}</ul>}
+    {person.socials && <SocialLinks socials={person.socials} name={person.name} />}
 
     {self ? <div className="live-next-step"><p>This is how others see your profile.</p><a className="secondary" {...linkTo("profile")}>Edit profile</a></div>
       : person.blockedByMe ? <div className="live-next-step"><p>{withStop(`You blocked ${person.name}`)} They can&apos;t ask to join your gatherings, and their messages are hidden from you.</p><button type="button" className="secondary" disabled={busy} onClick={() => block(false)}>Unblock</button></div>
