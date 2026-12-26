@@ -1030,3 +1030,21 @@ test("anyone can download their data and delete their account after reading what
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("mehfil-offline-v1"))).toBeNull();
 });
+
+test("rooms say when their messages are deleted, and a cleared room takes no new ones", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  await page.goto(`/events/#view=room&event=${event.id}`);
+  // The gathering is on Thu, 1 Jan 2099; messages go 3 days later.
+  await expect(page.getByText("They're deleted 3 days after the gathering, on Sun, 4 Jan, so swap contact details if you'd like to stay in touch.")).toBeVisible();
+  await expect(page.getByLabel(/^Message /)).toBeVisible();
+
+  const cleared = { ...event, id: "cleared-1", messagesDeletedAt: "2099-01-04T15:30:00.000Z" };
+  await page.route(`**/api/v1/events/cleared-1`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: cleared }) }));
+  await mockLiveBackend(page, true, true, { extraEvents: [cleared], requests: [{ ...confirmedPass, eventId: "cleared-1" }] });
+  await page.goto("about:blank"); // A fresh load, so the app reads the new data (a hash change alone wouldn't).
+  await page.goto(`/events/#view=room&event=cleared-1`);
+  await expect(page.getByText("Messages from this gathering were deleted on Sun, 4 Jan. Rooms keep their messages for 3 days after a gathering.")).toBeVisible();
+  await expect(page.getByLabel(/^Message /)).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Quick messages" })).toHaveCount(0);
+  await expectAccessible(page);
+});

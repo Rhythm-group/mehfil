@@ -48,6 +48,7 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
       "Check-in opens two hours before the gathering and closes at its end": 409,
       "Started event cannot be cancelled here": 409,
       "Forbidden": 403,
+      "This room's messages have been deleted": 409,
       "Only the host may edit": 403,
       "Places can't go below the guests already confirmed": 409,
       "The price can't go up once guests have joined": 409,

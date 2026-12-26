@@ -34,6 +34,8 @@ export type Event = {
   hostInfo?: HostInfo;
   /** Places still open for guests (the host takes one place). */
   spotsLeft?: number;
+  /** When this gathering's room closed and its messages were deleted (3 days after the gathering). */
+  messagesDeletedAt?: string;
 };
 
 export type HostInfo = {

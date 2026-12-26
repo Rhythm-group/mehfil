@@ -78,7 +78,7 @@ export default function RoomView() {
 
   const handleRoomError = (error: unknown) => {
     const text = (error as Error).message || "";
-    if (/closed|Forbidden|not found/i.test(text)) setClosed(text);
+    if (/closed|Forbidden|not found|messages have been deleted/i.test(text)) setClosed(text);
     else setActionError(text);
   };
 
@@ -285,6 +285,10 @@ export default function RoomView() {
   const blockedIds = new Set(state.blocked.map((b) => b.id));
   const remaining = MAX_LENGTH - draft.length;
   const ended = event.date < today;
+  // Room messages are deleted 3 days after the gathering (a pending safety report can keep them longer).
+  const deleteOn = new Date(Date.parse(`${event.date}T00:00:00Z`) + 3 * 86400_000).toISOString().slice(0, 10);
+  const deletedOn = event.messagesDeletedAt ? istDay(event.messagesDeletedAt) : "";
+  const shut = Boolean(closed || deletedOn);
 
   return <section className="live-room">
     <header className="live-room-header">
@@ -309,7 +313,9 @@ export default function RoomView() {
 
         <div className="live-chat-scroll" ref={listRef} onScroll={onScroll}>
           {cursor && <div className="live-chat-older"><button type="button" className="secondary" disabled={loadingOlder} aria-busy={loadingOlder || undefined} onClick={() => void loadOlder()}>{loadingOlder ? "Loading…" : "Load earlier messages"}</button></div>}
-          {!cursor && !loading && <p className="live-chat-start">This is the start of the room for <strong>{event.title}</strong>. Only the host and confirmed guests can see these messages.</p>}
+          {deletedOn
+            ? <p className="live-chat-start" role="note">Messages from this gathering were deleted on {dateLabel(deletedOn)}. Rooms keep their messages for 3 days after a gathering.</p>
+            : !cursor && !loading && <p className="live-chat-start">This is the start of the room for <strong>{event.title}</strong>. Only the host and confirmed guests can see these messages. They&apos;re deleted 3 days after the gathering{today <= deleteOn ? `, on ${dateLabel(deleteOn)}` : ""}, so swap contact details if you&apos;d like to stay in touch.</p>}
           {loading && <p className="live-chat-start" role="status">Loading messages…</p>}
           {closed && <p className="live-chat-start" role="alert">This room is closed: {closed}</p>}
 
@@ -332,7 +338,7 @@ export default function RoomView() {
           </ol>
           </div>
 
-          {!loading && !messages.length && !pending.length && !closed && <div className="live-chat-empty">
+          {!loading && !messages.length && !pending.length && !shut && <div className="live-chat-empty">
             <p>{isHost ? "Say hello, and share anything guests should know before they arrive: what to bring, where to meet, who to ask for." : `Say hello to ${hostName} and the group. Introduce yourself or ask a question about the gathering.`}</p>
           </div>}
         </div>
@@ -340,10 +346,10 @@ export default function RoomView() {
         {unseen > 0 && <button type="button" className="live-new-messages" onClick={jumpToLatest}>{unseen} new {unseen === 1 ? "message" : "messages"} ↓</button>}
         {actionError && <p className="live-field-error live-chat-error" role="alert">{actionError}</p>}
 
-        {!closed && event.date === today && <div className="live-quick-replies" role="group" aria-label="Quick messages">
+        {!shut && event.date === today && <div className="live-quick-replies" role="group" aria-label="Quick messages">
           {(isHost ? HOST_QUICK : GUEST_QUICK).map((text) => <button key={text} type="button" onClick={() => void send(text)}>{text}</button>)}
         </div>}
-        {!closed && <form className="live-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {!shut && <form className="live-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <label htmlFor="room-composer" className="live-sr-only">Message {event.title}</label>
           <textarea id="room-composer" ref={composerRef} rows={1} value={draft} maxLength={MAX_LENGTH} placeholder={`Message ${isHost ? "your guests" : "the group"}…`}
             aria-describedby="room-composer-hint"

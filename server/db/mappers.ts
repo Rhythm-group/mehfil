@@ -53,6 +53,7 @@ export function dbEventToDomain(row: DbEvent): Event {
     status: row.status ?? "published",
     meetingPoint: row.meeting_point ?? undefined,
     questions: Array.isArray(row.questions) ? row.questions : [],
+    messagesDeletedAt: row.messages_deleted_at || undefined,
   };
 }
 

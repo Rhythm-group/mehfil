@@ -86,6 +86,7 @@ export interface Database {
           status: "published" | "cancelled";
           meeting_point: string | null;
           questions: string[];
+          messages_deleted_at: string | null;
           created_at: string;
         };
         Insert: {

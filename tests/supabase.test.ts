@@ -79,6 +79,7 @@ describe("Supabase Integration Suite", () => {
       status: "published",
       meeting_point: null,
       questions: [],
+      messages_deleted_at: null,
       created_at: new Date().toISOString(),
     };
     assert.strictEqual(mockEvent.capacity, 8);
