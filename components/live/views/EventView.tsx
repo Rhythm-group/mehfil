@@ -67,7 +67,7 @@ export default function EventView() {
     {event.meetingPoint && <p><strong>Meeting point:</strong> {event.meetingPoint}</p>}
     <p><strong>Address:</strong> {event.address}</p>
     {event.venuePoint && <VenueMap point={event.venuePoint} title={event.title} />}
-    <p><strong>Price:</strong> {priceText(event.priceInr)}{event.priceInr && event.includes ? `. Includes ${event.includes}.` : ""}</p>
+    <p><strong>Price:</strong> {priceText(event.priceInr, event.paymentMode)}{event.priceInr && event.includes ? `. Includes ${event.includes}.` : ""}</p>
     {eligibility.length > 0 && <p><strong>Who it's for:</strong> {eligibility.join(" · ")}</p>}
     <p><strong>Joining:</strong> {event.joinMode === "open" ? "Open — places are confirmed straight away." : "The host reviews each request."}</p>
     {quota && <p className="live-spots"><strong>{quota.totalTaken} going</strong> · {quota.availableSpots > 0 ? `${quota.availableSpots} of ${quota.totalCapacity} places left` : "Full — new requests join the waitlist"}</p>}
@@ -107,7 +107,9 @@ export default function EventView() {
         {declaration && <label className="live-choice"><input type="checkbox" name="eligible" required /><span>I confirm I'm {declaration}, as this gathering is for {eligibility.filter((x) => x === "Students" || x === "Women").join(" and ").toLowerCase()} only.</span></label>}
         {event.conditions?.friendsWelcome && <label className="live-choice live-choice--described"><input type="checkbox" name="bringFriend" />
           <span><strong>Bring a friend (+1)</strong><span className="live-hint">You&apos;ll get a link to send them; they accept with their own Mehfil account. If only one place is left, you both join the waitlist.</span></span></label>}
-        {event.priceInr ? <p className="live-hint">This gathering costs ₹{event.priceInr.toLocaleString("en-IN")} a place. Once your place is confirmed, you pay the host directly by UPI within 24 hours, or the place goes to the next person. Leave more than a day before and the host refunds you.</p> : null}
+        {event.priceInr ? <p className="live-hint">{event.paymentMode === "online" || event.paymentMode === "deposit"
+          ? `This gathering costs ₹${event.priceInr.toLocaleString("en-IN")} a place. Once your place is confirmed, you pay ${event.paymentMode === "deposit" ? "half now and the rest at the venue" : "online"} through Razorpay within 24 hours, or the place goes to the next person. Leave more than a day before and your payment comes back automatically.`
+          : `This gathering costs ₹${event.priceInr.toLocaleString("en-IN")} a place, paid to the host at the venue.`}</p> : null}
         <button className="primary" disabled={busy}>{event.joinMode === "approval" ? "Request a place" : "Reserve a place"}</button>
       </form>
       : <button className="primary live-invite-action" onClick={() => goThroughProfile("event", event.id)}>Sign in to join</button>}

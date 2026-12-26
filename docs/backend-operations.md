@@ -5,7 +5,7 @@ The backend is an initial free-event release path. The browser-local demo was re
 ## Setup
 
 1. Create separate staging and production Supabase projects. Enable phone OTP with an SMS provider in Supabase Auth.
-2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, `supabase/migrations/20261228_fewer_round_trips.sql`, `supabase/migrations/20261229_guest_trust.sql`, `supabase/migrations/20261230_notifications.sql`, `supabase/migrations/20261231_push.sql`, `supabase/migrations/20270101_people.sql`, `supabase/migrations/20270102_plus_one.sql`, `supabase/migrations/20270103_account_and_edits.sql`, `supabase/migrations/20270104_room_retention.sql`, then `supabase/migrations/20270105_limits_and_cleanup.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
+2. Apply `supabase/migrations/20261106_init.sql`, `supabase/migrations/20261123_production_backend.sql`, `supabase/migrations/20261130_checkin_window.sql`, `supabase/migrations/20261201_categories_grievances.sql`, `supabase/migrations/20261225_host_identity_and_listings.sql`, `supabase/migrations/20261226_room_chat.sql`, `supabase/migrations/20261227_realtime_rooms.sql`, `supabase/migrations/20261228_fewer_round_trips.sql`, `supabase/migrations/20261229_guest_trust.sql`, `supabase/migrations/20261230_notifications.sql`, `supabase/migrations/20261231_push.sql`, `supabase/migrations/20270101_people.sql`, `supabase/migrations/20270102_plus_one.sql`, `supabase/migrations/20270103_account_and_edits.sql`, `supabase/migrations/20270104_room_retention.sql`, `supabase/migrations/20270105_limits_and_cleanup.sql`, `supabase/migrations/20270106_upi_payments.sql`, `supabase/migrations/20270107_profile_socials.sql`, `supabase/migrations/20270108_feed_and_reminder_fixes.sql`, `supabase/migrations/20270109_payment_review_fixes.sql`, then `supabase/migrations/20270110_razorpay_gateway.sql` in order. The second migration removes the fictional seed rows; the third narrows the check-in window and prevents cancellation after check-in; the fourth expands the category list and adds the grievance queue; the fifth adds host identity verification, drafts, cover photos, guest questions and pay-at-venue prices. Do not put real personal data in the demo environment.
 3. Deploy Next.js with a server runtime such as the Vercel Next.js preset. Static hosting cannot serve these APIs.
 4. Set `MEHFIL_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the server deployment. Set a verified `MEHFIL_GRIEVANCE_EMAIL` and `MEHFIL_GRIEVANCE_ADDRESS` before public launch. `MEHFIL_SITE_URL` is the public origin used for share metadata. Never expose the service key to the browser.
 5. Check `/api/v1/health`; it returns 503 if the production database cannot be reached. Run the authorization and last-seat concurrency tests against staging before enabling public access.
@@ -14,9 +14,9 @@ The production frontend signs users in through Supabase phone OTP. Every private
 
 ## Host approval
 
-Users can submit a host application in Host studio. An operator must review the person, venue permission, and safety information outside the app. The application cannot approve itself. After a successful review, an operator with direct database access updates `public.host_applications.status` to `approved` and `public.users.host_verified` to `true` for the same `user_id`. Record the decision and reviewer in an operational audit system before launch; the current schema does not yet provide that audit trail.
+Hosts verify their identity with Aadhaar through DigiLocker (see "Host identity verification" below); a successful check sets `public.users.host_verified`. The older manual flow (`public.host_applications`, approved by an operator in the database) is no longer used by the app.
 
-The public app accepts only free events. Paid creation and checkout are deliberately rejected until a real payment provider, settlement verification, refunds, and reconciliation exist.
+Free and priced gatherings are both supported. Priced ones are paid at the venue or online through Razorpay into the host's own account. See "Payments (Razorpay)" below.
 
 ## Safety reports
 
@@ -96,22 +96,27 @@ To switch phone notifications on: make a key pair (the command is in `.env.examp
 
 **Local checks.** `scripts/local-people-smoke.sql`, `scripts/local-plus-one-smoke.sql`, `scripts/local-account-smoke.sql`, `scripts/local-room-retention-smoke.sql` and `scripts/local-payments-smoke.sql` run against a disposable PostgreSQL after the bootstrap and every migration, alongside the reservation, race and notification checks.
 
-## Payments by UPI
+## Payments (Razorpay)
 
-Money goes straight from guest to host; Mehfil never holds it and can't see it. Migration 17 records what each side says:
+Priced gatherings are paid **at the venue**, **online** (in full) or as a **deposit** (half online, the rest at the venue), chosen by the host. Online payments go into the **host's own Razorpay account**: Mehfil is a Razorpay technology partner, hosts connect their account through OAuth, and Mehfil creates payment links and refunds on it with the host's token. Mehfil never holds the money. Migration 21.
 
-- **Host's UPI ID** in `public.host_payment_details` (server-only, closed to signed-in users). Set from Host studio or the price step of the create form (`GET/PUT /api/v1/host/payment/`). Sent to a guest only while their confirmed place is unpaid (`due` or `sent`).
-- **When a place is confirmed** (host approval, open joining, or a waitlist promotion), the `mehfil_payment_state` trigger makes it `due` for price × seats (a +1 included; the friend's own request carries nothing), with a deadline of 24 hours, no later than a day before the gathering (2 hours when close; none in the last 15 minutes).
-- **The guest** pays from the gathering page (UPI app button on phones, QR on computers, copyable UPI ID, note `MEHFIL XXXXXX`), then enters the 12-digit UPI reference: `POST /api/v1/events/:id/payment/` → `sent`, and the host is told.
-- **The host** marks it `received`, or `not received` (back to `due` with at least 12 more hours), from Host studio: `POST /api/v1/requests/:id/payment/`. They can also mark a guest paid in cash.
-- **Every 5 minutes** `mehfil_payment_deadlines` reminds guests 6 hours before their deadline and releases unpaid (`due`) places past it (`expired`), promoting the waitlist. A place with a reference entered is never released automatically. For 30 minutes after a release the guest can still enter their reference (paid right at the deadline): the place comes back, marked `sent`, if it's still free and the gathering hasn't started; otherwise it becomes `refund_due` and the host is asked to refund.
-- **Refunds.** A paid place (`sent` or `received`) ended by the guest more than 24 hours before, by the host removing them, or by the host cancelling the gathering becomes `refund_due`. The host is reminded and marks it `refunded` from the "Refunds to send" list. Leaving within 24 hours keeps the payment.
+**Setting it up**
+1. Create Mehfil's Razorpay account (KYC), then switch it to a **Technology Partner** (Partner dashboard; reviewed in about 2–3 weeks) and ask Razorpay support to enable OAuth.
+2. Partner dashboard → Applications → create the Mehfil app. Add the redirect URI `https://<domain>/api/v1/host/payments/callback/` (with the final slash). Use the development client for test mode.
+3. Manage webhook on the app: `https://<domain>/api/v1/payments/webhook/` with events `payment_link.paid`, `refund.processed`, `refund.failed`, `account.app.authorization_revoked`, and a secret.
+4. Set `RAZORPAY_CLIENT_ID`, `RAZORPAY_CLIENT_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_MODE` (`test` or `live`), `MEHFIL_GATEWAY_SECRET` (`openssl rand -base64 48`; never change it once hosts connect) and optionally `MEHFIL_PAYMENT_FEE_PERCENT` (default 2.36), then redeploy.
+5. Test with Razorpay's test cards and netbanking (UPI links don't work in test mode).
 
-Only the guest who pays and the host see a payment. Room members see nothing; the host sees each guest's status in the room and at door check-in.
+**How it works**
+- **Hosts** connect Razorpay in Host studio (or the price step). Tokens are encrypted with AES-256-GCM (`MEHFIL_GATEWAY_SECRET`), refreshed before they expire, and never sent to the browser. One Razorpay account backs one host. Disconnecting is refused while guests' online payments or refunds are in progress.
+- **When a place is confirmed** (approval, open joining or the waitlist), the trigger makes it `due` for the online part (all, or half for a deposit) with the usual deadline. Hosts without a connected account fall back to pay at the venue.
+- **Paying:** the guest's Pay button (`POST /api/v1/events/:id/checkout/`) or the button in their email (`/api/v1/pay/<signed token>/`, no sign-in needed) creates a Razorpay payment link on the host's account for the online amount plus the payment fee, expiring at the deadline, and opens it. One link per place at a time; a changed amount replaces the link.
+- **Confirmation:** the webhook (signature checked on the raw body, deduplicated by event id) calls `mehfil_gateway_paid`, which checks the link, the host's account and the amount, then marks the place `received`. A second payment on a paid place is refunded straight away; a payment after release restores the place if it's free, otherwise it's refunded in full.
+- **Refunds:** the trigger sets `refund_due` with the amount (everything when the host cancels or removes the guest; the place amount without the fee when the guest leaves 24h+ ahead). The payments job sends it from the host's account (`refund_pending`); the webhook marks it `refunded` or `refund_failed`. A refund already made but not recorded is adopted, never sent twice. Failed refunds are the host's to send, and they're told.
+- **Every 5 minutes** the schedule releases unpaid places and, when there's work, wakes `POST /api/v1/payments/sync/` (cron secret) to cancel links nobody should pay, send refunds, and refresh tokens expiring within a week.
+- **Venue payments:** the host marks them received in Host studio, and marks cash refunds as sent.
 
-**Transactions and locking.** Each payment action is one database function, so a status change and its notices commit together or not at all. Everything that changes a place locks the gathering row first and the request second (joining, cancelling, host decisions, "I've paid", the host's confirmations, and releasing unpaid places), so a release and a new booking can't count the same free seat and the paths can't deadlock. The release job skips a gathering that is busy and retries 5 minutes later, and handles each place separately so one failure doesn't stop the rest.
-
-**Local checks:** `scripts/local-payments-smoke.sql` (the whole lifecycle), and `scripts/local-payments-race.sql` with `pgbench -n -c 25 -j 4 -t 200 --failures-detailed -f scripts/local-payments-race.pgbench`. That runs 25 clients joining, leaving, paying, expiring and confirming on one 3-place gathering; expect 0 failed transactions and `mehfil_taken('pay-race') <= 3`.
+Only the guest who pays and the host see a payment. **Local checks:** `scripts/local-payments-smoke.sql` (lifecycle), and `scripts/local-payments-race.sql` with `pgbench -n -c 25 -j 4 -t 200 --failures-detailed -f scripts/local-payments-race.pgbench` (expect 0 failures and `mehfil_taken('pay-race') <= 3`).
 
 ## Limits, clean-up and error tracking
 

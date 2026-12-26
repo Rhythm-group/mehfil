@@ -12,7 +12,7 @@ import { liveAuth, livePost, liveRequest } from "@/lib/api/live";
 import { PaymentNudge } from "@/components/live/Payments";
 
 const MEMBER_PAYMENT: Partial<Record<Payment["status"], string>> = {
-  due: "Not paid yet", sent: "Payment to confirm", received: "Paid", "pay-at-venue": "Pays at the venue",
+  due: "Not paid yet", received: "Paid", "pay-at-venue": "Pays at the venue", refund_due: "Refund owed", refund_failed: "Refund failed",
 };
 
 type Page = { items: Message[]; nextCursor?: string | null; syncToken: string; pinned?: Message | null };
@@ -396,7 +396,7 @@ export default function RoomView() {
               {member.role === "host" && <span className="live-chip live-chip--attention">Host</span>}
               {isHost && member.role === "guest" && member.checkedIn && <span className="live-chip">Checked in</span>}
               {/* Only the host sees who has paid. */}
-              {isHost && member.payment && MEMBER_PAYMENT[member.payment] && <span className={`live-chip${member.payment === "sent" ? " live-chip--attention" : ""}`}>{MEMBER_PAYMENT[member.payment]}</span>}
+              {isHost && member.payment && MEMBER_PAYMENT[member.payment] && <span className={`live-chip${member.payment === "refund_failed" ? " live-chip--attention" : ""}`}>{MEMBER_PAYMENT[member.payment]}</span>}
             </li>)}
           </ul>
           {isHost && members.length <= 1 && <p className="live-hint">Guests appear here once you confirm them.</p>}

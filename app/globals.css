@@ -1578,3 +1578,9 @@ nextjs-portal {
 .live-shell .live-social-field label { display:inline-flex; align-items:center; gap:8px; font-weight:600; font-size:14px; }
 .live-shell .live-social-field input { min-height:44px; }
 @media (prefers-reduced-motion: reduce) { .live-shell .live-socials a { transition:none; } .live-shell .live-socials a:active { transform:none; } }
+.live-shell .live-pay-breakdown { display:grid; gap:6px; margin:0; padding:12px 14px; border-radius:var(--radius-control); background:var(--surface-sunken); font-variant-numeric:tabular-nums; }
+.live-shell .live-pay-breakdown div { display:flex; justify-content:space-between; gap:12px; }
+.live-shell .live-pay-breakdown dt { color:var(--text-secondary); min-width:0; }
+.live-shell .live-pay-breakdown dd { margin:0; font-weight:600; white-space:nowrap; }
+.live-shell .live-pay-total { padding-top:6px; border-top:1px solid var(--border-subtle); }
+.live-shell .live-pay-total dt, .live-shell .live-pay-total dd { color:var(--text-primary); font-weight:800; }

@@ -24,8 +24,11 @@ export type ListingForm = {
   questions: string[];
   capacity: string;
   joinMode: "approval" | "open";
+  /** "venue" means priced (the name predates online payments; drafts keep it). */
   pricing: "free" | "venue";
   price: string;
+  /** For a priced gathering: how guests pay. */
+  payMode: "venue" | "online" | "deposit";
   includes: string;
   rules: string;
 };
@@ -44,12 +47,12 @@ export const emptyListing: ListingForm = {
   title: "", category: "Games", description: "", photo: "",
   date: "", time: "", end: "", city: "", area: "", meetingPoint: "", address: "", pin: null,
   minAge: "0", studentsOnly: false, womenOnly: false, friendsWelcome: false, questions: [],
-  capacity: "8", joinMode: "approval", pricing: "free", price: "", includes: "", rules: "",
+  capacity: "8", joinMode: "approval", pricing: "free", price: "", payMode: "venue", includes: "", rules: "",
 };
 
 /** Restores a saved draft, tolerating older or partial drafts. */
 export function listingFromDraft(data: Partial<ListingForm>): ListingForm {
-  return { ...emptyListing, ...data, questions: Array.isArray(data.questions) ? data.questions.slice(0, 3) : [], pin: validPin(data.pin) };
+  return { ...emptyListing, ...data, payMode: ["venue", "online", "deposit"].includes(data.payMode as string) ? data.payMode! : "venue", questions: Array.isArray(data.questions) ? data.questions.slice(0, 3) : [], pin: validPin(data.pin) };
 }
 
 /** A pin with real coordinates, or null. */
@@ -73,6 +76,7 @@ export function listingFromEvent(event: Event): ListingForm {
     friendsWelcome: Boolean(event.conditions?.friendsWelcome),
     questions: event.questions || [], capacity: String(event.capacity), joinMode: event.joinMode || "approval",
     pricing: event.priceInr ? "venue" : "free", price: event.priceInr ? String(event.priceInr) : "",
+    payMode: event.paymentMode || "venue",
     includes: event.includes || "", rules: event.rules,
   };
 }
@@ -142,6 +146,7 @@ export function toEventPayload(form: ListingForm, userId: string) {
     questions: form.questions.map((q) => q.trim()).filter(Boolean),
     capacity: Number(form.capacity), joinMode: form.joinMode,
     priceInr: form.pricing === "venue" ? Number(form.price) : 0,
+    paymentMode: form.pricing === "venue" ? form.payMode : undefined,
     includes: form.pricing === "venue" && form.includes.trim() ? form.includes.trim() : undefined,
     rules: form.rules.trim(),
     host: userId, id: "server-generated", color: "orange",
@@ -150,6 +155,8 @@ export function toEventPayload(form: ListingForm, userId: string) {
   };
 }
 
-export function priceText(priceInr?: number) {
-  return priceInr ? `₹${priceInr.toLocaleString("en-IN")} · paid to the host by UPI` : "Free";
+export function priceText(priceInr?: number, mode?: "venue" | "online" | "deposit") {
+  if (!priceInr) return "Free";
+  const price = `₹${priceInr.toLocaleString("en-IN")}`;
+  return mode === "online" ? `${price} · pay online` : mode === "deposit" ? `${price} · half online, half at the venue` : `${price} · pay at the venue`;
 }
