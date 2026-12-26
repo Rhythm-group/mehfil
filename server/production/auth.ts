@@ -73,6 +73,8 @@ export function publicProfile(row: Awaited<ReturnType<typeof ensureProfile>>) {
     bio: row.bio || undefined,
     interests: row.interests || [],
     emailVerified: Boolean(row.email_verified_at),
+    /** A confirmation link has gone out for this address (none if it was saved before email was on). */
+    emailLinkSent: Boolean(row.email_verification_sent_at),
     emailPrefs: prefsOf(row),
     emailDelivery: emailEnabled(),
   };

@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS public.host_payment_details (
 );
 ALTER TABLE public.host_payment_details ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.host_payment_details FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.host_payment_details TO service_role;
 
 -- 2. Payment fields on a request. payment_status: NULL (free), 'pay-at-venue' (host has no UPI ID),
 --    'due', 'sent', 'received', 'refund_due', 'refunded', 'expired', 'void' (left before paying).

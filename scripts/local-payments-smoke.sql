@@ -184,6 +184,8 @@ BEGIN
 
   -- The table and functions stay out of reach of signed-in users.
   PERFORM pg_temp.expect('UPI table closed to users', has_table_privilege('authenticated', 'public.host_payment_details', 'SELECT')::text, 'false');
+  -- The app's server role reads and saves UPI IDs (the tests themselves run as a superuser).
+  PERFORM pg_temp.expect('UPI table open to the server', has_table_privilege('service_role', 'public.host_payment_details', 'SELECT,INSERT,UPDATE')::text, 'true');
   PERFORM pg_temp.expect('mark paid closed to users', has_function_privilege('authenticated', 'public.mehfil_mark_paid(text,text,text)', 'EXECUTE')::text, 'false');
   PERFORM pg_temp.expect('settle closed to users', has_function_privilege('authenticated', 'public.mehfil_settle_payment(text,text,text)', 'EXECUTE')::text, 'false');
   PERFORM pg_temp.expect('bad UPI ID refused', pg_temp.refused($q$INSERT INTO public.host_payment_details VALUES ('pay-host2', 'not a upi id')$q$, 'new row for relation "host_payment_details" violates check constraint "host_payment_details_upi_id_check"')::text, 'true');

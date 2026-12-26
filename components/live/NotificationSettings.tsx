@@ -81,8 +81,10 @@ export default function NotificationSettings() {
     {email && (profile.emailVerified
       ? <p className="live-email-status" data-confirmed><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><span>Email: <strong>{profile.email}</strong> is confirmed.</span></p>
       : <div className="live-email-status">
-        <p><strong>Confirm your email to get updates.</strong> We sent a link to {profile.email}. It works for 3 days.</p>
-        <button type="button" className="secondary" onClick={() => void resend()} disabled={sending} aria-busy={sending || undefined}>{sending ? "Sending…" : "Send a new link"}</button>
+        {profile.emailLinkSent
+          ? <p><strong>Confirm your email to get updates.</strong> We sent a link to {profile.email}. It works for 3 days.</p>
+          : <p><strong>Confirm your email to get updates.</strong> We&apos;ll send a link to {profile.email}.</p>}
+        <button type="button" className="secondary" onClick={() => void resend()} disabled={sending} aria-busy={sending || undefined}>{sending ? "Sending…" : profile.emailLinkSent ? "Send a new link" : "Send confirmation link"}</button>
       </div>)}
     {canPush && phone !== "checking" && <div className="live-email-status" data-confirmed={phone === "on" || undefined}>
       {phone === "on" && <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><p>Notifications are on for this phone.</p><button type="button" className="secondary" disabled={phoneBusy} onClick={() => void togglePhone(false)}>Turn off</button></>}

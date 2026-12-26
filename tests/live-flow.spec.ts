@@ -687,7 +687,9 @@ test("the profile asks to confirm the email address and saves which emails to ge
   sent.emailPrefs = undefined;
   await page.goto("/signin");
   await expect(page.getByText("Confirm your email to get updates.")).toBeVisible();
-  await page.getByRole("button", { name: "Send a new link" }).click();
+  // No link has gone out for this address yet, so the page doesn't claim one has.
+  await expect(page.getByText("We'll send a link to mira@example.com.")).toBeVisible();
+  await page.getByRole("button", { name: "Send confirmation link" }).click();
   await expect(page.getByText("We sent a new link to mira@example.com.")).toBeVisible();
   expect(sent.verificationRequests).toBe(1);
   const reminders = page.getByRole("checkbox", { name: /Reminders/ });
