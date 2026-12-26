@@ -1,6 +1,6 @@
 -- Payments through Razorpay, into each host's own Razorpay account (Mehfil connects as a Razorpay
 -- partner through OAuth and never holds the money). Replaces the direct-UPI reference flow of
--- migrations 17 and 19. Safe to run more than once.
+-- migrations 17 and 20. Safe to run more than once.
 --
 -- Per gathering the host picks how guests pay:
 --   venue   — at the venue (cash/UPI there); Mehfil only records it if the host marks it.
