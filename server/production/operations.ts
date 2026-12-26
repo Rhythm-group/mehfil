@@ -206,6 +206,7 @@ export async function createEvent(req: NextRequest) {
     const { data, error } = await adminDb().from("events")
       .insert(domainEventToDbInsert(event)).select("*").single();
     const created = dbResult({ data, error });
+    sendQueuedSoon();
     // Publishing from a draft removes the draft; a failure here should not undo the published event.
     if (draftId) await adminDb().from("event_drafts").delete().eq("id", draftId).eq("host_id", user.id);
     return ok(visibleEvent(created, user.id), 201);

@@ -1,4 +1,4 @@
--- Razorpay payment checks (migration 20): what's owed per payment mode, verified payments from the
+-- Razorpay payment checks (migration 21): what's owed per payment mode, verified payments from the
 -- webhook, refunds owed and their results, deadlines, late payments and price cuts.
 -- Run only against a disposable local database, after scripts/local-supabase-bootstrap.sql and every migration.
 INSERT INTO public.users (id, phone, name, email, verified, host_verified) VALUES

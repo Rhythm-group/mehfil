@@ -186,7 +186,7 @@ export interface Database {
           payment_sent_at: string | null;
           payment_received_at: string | null;
           payment_refunded_at: string | null;
-          /** Razorpay (migration 20). */
+          /** Razorpay (migration 21). */
           payment_online: number | null;
           payment_charge_paise: number | null;
           payment_fee_paise: number | null;

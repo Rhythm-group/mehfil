@@ -254,7 +254,7 @@ BEGIN
 END;
 $$;
 
--- 7. Price cuts follow through to the online part too (replaces migration 19's version).
+-- 7. Price cuts follow through to the online part too (replaces migration 20's version).
 CREATE OR REPLACE FUNCTION public.mehfil_reprice_payments()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
