@@ -13,6 +13,7 @@ import { emailEnabled } from "./email";
 import { prefsOf, type EmailPrefs } from "@/lib/notification-copy";
 import { categoryMembers } from "@/lib/live-categories";
 import { blockedBetween } from "./people";
+import { takeAction } from "./limits";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
 
 function ageOn(dateOfBirth: string, onDate: string) {
@@ -439,6 +440,7 @@ export async function submitReport(req: NextRequest, id: string) {
     const user = await currentUser(req);
     const body = await req.json();
     const reason = requireText(body.reason, "reason", 2000);
+    await takeAction(user.id, "report");
     const { data, error } = await adminDb().from("reports")
       .insert({ event_id: id, user_id: user.id, reason })
       .select("id,status,created_at").single();

@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
+
 const config: NextConfig = {
   devIndicators: false,
   trailingSlash: true,
@@ -20,4 +22,18 @@ const config: NextConfig = {
     agentUpgrade: false,
   },
 };
-export default config;
+
+// Uploads source maps to Sentry during production builds so error stack traces point at the real
+// source. Needs SENTRY_AUTH_TOKEN at build time (set it on Vercel, never commit it); without the
+// token the upload is skipped and the build carries on. Browser source maps are removed from the
+// output after upload, so they're never served publicly.
+export default withSentryConfig(config, {
+  org: "gather-f1",
+  project: "mehfil",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  telemetry: false,
+  widenClientFileUpload: true,
+  // Vercel bills an ISR write only when the page changed; keep Sentry from changing it every time.
+  deterministicPrerenders: true,
+});

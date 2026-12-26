@@ -35,15 +35,17 @@ const policies = {
       ["Bringing a friend", "If you bring a friend (+1), they accept with their own account. You see your friend's first name once they accept, your friend sees yours, and the host sees you both as a party."],
       ["Emails", "If you confirm your email address, we email you about your requests and gatherings: decisions, waitlist changes, cancellations, reminders and feedback requests, and, for hosts, new requests and summaries. You choose which of these you get in your profile, and every email has a link to stop that kind. We never put a venue's exact address in an email. Emails are sent through Resend, which processes your address and the message to deliver it."],
       ["Phone notifications and offline use", "If you turn on notifications for a phone, your browser's push service (from Google, Apple, Mozilla or Microsoft) delivers them; we store only the delivery address your browser gives us, and signing out turns them off for that phone. So that your entry pass and the day's details open without signal, the app keeps a copy of your upcoming confirmed gatherings on your device. It is removed after the gathering and when you sign out."],
-      ["Why we use it", "We use this information to operate account access, event reservations, hosting, safety review, and support. Our hosting, authentication and email providers process data needed to deliver the service. Maps on a gathering page are loaded from Google Maps, which receives the venue's map position when a host or confirmed guest views it."],
+      ["Why we use it", "We use this information to operate account access, event reservations, hosting, safety review, and support. Our hosting, authentication and email providers process data needed to deliver the service. Our error-monitoring provider (Sentry, in the United States) receives technical error reports and request timings, without your name, contact details, messages or sign-in data. Maps on a gathering page are loaded from Google Maps, which receives the venue's map position when a host or confirmed guest views it."],
       ["Your choices", "You can edit your profile, choose which notifications you get, download a copy of your data, and delete your account from your profile at any time. Deleting your account cancels gatherings you are hosting (guests are told), gives up your places, and deletes your profile, photo, requests, messages, reviews and notifications. Safety reports you made, or that mention you, are kept without your account so they can still be reviewed. If you verified as a host, we keep only the one-way code from that check, never your Aadhaar number, for 180 days so the same Aadhaar can't verify a new host account straight away. You can also send a privacy request through the grievance form."],
     ],
   },
   cookies: {
     title: "Cookies and local storage",
     sections: [
-      ["Essential storage", "The sign-in provider uses browser storage to keep you signed in. Mehfil stores your light or dark theme choice in local storage on your device."],
-      ["Your control", "You can sign out and clear site data in your browser. Clearing site data removes your local theme choice and may sign you out."],
+      ["Essential storage", "Mehfil does not use advertising or tracking cookies. To work, it keeps a few things on your device: your sign-in (stored by our sign-in provider), and while you verify your identity as a host, a short-lived secure cookie that links the DigiLocker step to your browser."],
+      ["Making the app work offline", "So that your entry pass and the day's details open without signal, the app keeps a copy of your upcoming confirmed gatherings and passes on your device, and the app's own files (not your data) in your browser's cache. Hosts' door check-ins made without signal wait on the device until they can be sent. The copy is removed after the gathering and when you sign out."],
+      ["Your preferences", "Your light or dark theme and the city you chose on Discover are remembered on your device. If you open a friend's +1 link, its code is kept for that browser tab until you accept."],
+      ["Your control", "You can sign out, and clear site data in your browser settings. Clearing site data removes everything above, including the offline copy, and signs you out."],
     ],
   },
 } as const;
@@ -56,5 +58,5 @@ export default async function LegalPage({ params }: PageProps<"/legal/[slug]">) 
   const { slug } = await params;
   if (!(slug in policies)) notFound();
   const policy = policies[slug as PolicySlug];
-  return <SiteChrome><div className="live-legal"><p className="eyebrow">Updated 25 December 2026</p><h1>{policy.title}</h1>{policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<p>Questions or concerns? <a href="/grievance/">Contact us through the report form.</a></p></div></SiteChrome>;
+  return <SiteChrome><div className="live-legal"><p className="eyebrow">Updated 26 December 2026</p><h1>{policy.title}</h1>{policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<p>Questions or concerns? <a href="/grievance/">Contact us through the report form.</a></p></div></SiteChrome>;
 }

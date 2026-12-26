@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { adminDb, ApiFailure, dbResult } from "./config";
 import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
+import { takeAction } from "./limits";
 
 const rows = (result: { data: any; error: any }): any[] => dbResult({ data: result.data || [], error: result.error });
 
@@ -12,6 +13,7 @@ const rows = (result: { data: any; error: any }): any[] => dbResult({ data: resu
 export async function exportMyData(req: NextRequest) {
   try {
     const user = await currentUser(req);
+    await takeAction(user.id, "export");
     const profile = await ensureProfile(user);
     const db = adminDb();
     const [requests, hosted, messages, reviews, reports, notifications, follows, blocks, verification, pushes] = await Promise.all([

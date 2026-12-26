@@ -64,3 +64,47 @@ test("a change notice says what changed and what it was before", async () => {
   const timeOnly = noticeCopy("gathering_changed", { eventTitle: "Chess", eventDate: "2026-12-31", eventTime: "19:00", changed: ["when"] });
   assert.doesNotMatch(timeOnly.body, /now in/);
 });
+
+test("the daily clean-up deletes only cover photos no gathering or draft uses, and only after two days", async () => {
+  const { removeUnusedCovers } = await import("../server/production/maintenance");
+  const base = "https://x.supabase.co/storage/v1/object/public/event-covers/";
+  const now = Date.parse("2026-12-26T00:00:00Z");
+  const old = new Date(now - 3 * 86400_000).toISOString();
+  const fresh = new Date(now - 3600_000).toISOString();
+  const files: Record<string, Array<{ name: string; created_at: string }>> = {
+    host1: [
+      { name: "live.png", created_at: old }, { name: "live-thumb.jpg", created_at: old },        // a published gathering's cover
+      { name: "draft.jpg", created_at: old },                                                   // a draft's cover
+      { name: "replaced.jpg", created_at: old }, { name: "replaced-thumb.jpg", created_at: old }, // nobody uses it
+      { name: "just-uploaded.jpg", created_at: fresh },                                         // too new to judge
+    ],
+  };
+  const removed: string[] = [];
+  const result = (data: unknown) => ({ data, error: null });
+  const db = {
+    from: (table: string) => ({
+      select: () => table === "events"
+        ? { not: async () => result([{ photo_url: `${base}host1/live.png` }]) }
+        : Promise.resolve(result([{ data: { photo: `${base}host1/draft.jpg` } }, { data: {} }])),
+    }),
+    storage: {
+      from: () => ({
+        list: async (folder: string) => result(folder ? files[folder] : [{ name: "host1" }]),
+        remove: async (paths: string[]) => { removed.push(...paths); return result(null); },
+      }),
+    },
+  };
+  const count = await removeUnusedCovers(db as never, now);
+  assert.equal(count, 2);
+  assert.deepEqual(removed.sort(), ["host1/replaced-thumb.jpg", "host1/replaced.jpg"]);
+});
+
+test("the daily clean-up route needs the schedule's secret", async () => {
+  const route = await import("../app/api/v1/maintenance/route");
+  const saved = process.env.MEHFIL_CRON_SECRET;
+  process.env.MEHFIL_CRON_SECRET = "cron-secret-value";
+  try {
+    assert.equal((await route.POST(req("/api/v1/maintenance/", { method: "POST", headers: { authorization: "Bearer wrong-secret-val" } }))).status, 401);
+    assert.equal((await route.POST(req("/api/v1/maintenance/", { method: "POST" }))).status, 401);
+  } finally { if (saved === undefined) delete process.env.MEHFIL_CRON_SECRET; else process.env.MEHFIL_CRON_SECRET = saved; }
+});

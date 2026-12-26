@@ -4,6 +4,8 @@ import { adminDb, ApiFailure, dbResult } from "./config";
 import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
 import { IdentityError, identityHash, identityProvider, newPkcePair } from "./identity";
+import { takeAction } from "./limits";
+import { reportError } from "./report-error";
 
 const SESSION_MINUTES = 10;
 const STATE_COOKIE = "mehfil_verify";
@@ -130,6 +132,7 @@ export async function completeVerification(req: NextRequest) {
   } catch (error) {
     if (error instanceof IdentityError && error.reason === "not_linked") return back("not_linked");
     console.error("[identity] verification failed:", error instanceof Error ? error.message : "unknown error");
+    reportError(error, "identity");
     return back("failed");
   }
 }
@@ -210,6 +213,7 @@ export async function uploadCover(req: NextRequest) {
     const file = form.get("file");
     if (!(file instanceof Blob)) throw new ApiFailure("Choose an image", 400);
     if (file.size > MAX_COVER_BYTES) throw new ApiFailure("Images must be 2 MB or smaller", 413);
+    await takeAction(user.id, "cover");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = imageType(bytes); // Trust the file's contents, not its name or declared type.
     if (!type) throw new ApiFailure("Use a JPEG, PNG or WebP image", 415);

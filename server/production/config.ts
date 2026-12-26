@@ -1,4 +1,5 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { reportError } from "./report-error";
 
 export class ApiFailure extends Error {
   constructor(message: string, public readonly status: number) {
@@ -17,6 +18,7 @@ export function adminDb() {
 export function safeError(error: unknown) {
   if (error instanceof ApiFailure) return error;
   console.error("[production-api]", error);
+  reportError(error, "api");
   return new ApiFailure("The request could not be completed", 503);
 }
 
@@ -74,6 +76,7 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
     // Supabase errors don't serialise usefully as objects; log the fields that explain the failure.
     const { code, details, hint } = result.error as { code?: string; details?: string; hint?: string };
     console.error(`[production-db] ${code || "no-code"}: ${message}${details ? ` | ${details}` : ""}${hint ? ` | hint: ${hint}` : ""}`);
+    reportError(new Error(`Database ${code || "error"}: ${message}`), "database");
     throw new ApiFailure("Database operation failed", 503);
   }
   return result.data;

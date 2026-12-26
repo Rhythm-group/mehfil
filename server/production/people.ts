@@ -5,6 +5,7 @@ import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth"
 import { fail, ok } from "./http";
 import { imageType } from "./hosting";
 import { indiaDate, publicEvent, publicName, withListingFacts } from "./feed";
+import { takeAction } from "./limits";
 
 const AVATAR_BUCKET = "avatars";
 const MAX_AVATAR_BYTES = 1024 * 1024;
@@ -76,6 +77,7 @@ export async function setFollow(req: NextRequest, rawId: string, follow: boolean
       const host = dbResult(await db.from("users").select("host_verified").eq("id", id).maybeSingle());
       if (!host?.host_verified) throw new ApiFailure("Only hosts can be followed", 400);
       if (await blockedBetween(user.id, id)) throw new ApiFailure("You can't follow this person", 403);
+      await takeAction(user.id, "follow");
       dbResult(await db.from("follows").upsert({ follower_id: user.id, host_id: id }, { onConflict: "follower_id,host_id", ignoreDuplicates: true }));
     } else {
       dbResult(await db.from("follows").delete().eq("follower_id", user.id).eq("host_id", id));
@@ -97,6 +99,7 @@ export async function setBlock(req: NextRequest, rawId: string, block: boolean) 
     if (block) {
       const exists = dbResult(await db.from("users").select("id").eq("id", id).maybeSingle());
       if (!exists) throw new ApiFailure("Person not found", 404);
+      await takeAction(user.id, "block");
       dbResult(await db.from("blocks").upsert({ blocker_id: user.id, blocked_id: id }, { onConflict: "blocker_id,blocked_id", ignoreDuplicates: true }));
       dbResult(await db.from("follows").delete()
         .or(`and(follower_id.eq.${user.id},host_id.eq.${id}),and(follower_id.eq.${id},host_id.eq.${user.id})`));
@@ -115,6 +118,7 @@ export async function reportPerson(req: NextRequest, rawId: string) {
     if (id === user.id) throw new ApiFailure("You can't report yourself", 400);
     const body = await req.json();
     const reason = requireText(body?.reason, "reason", 2000);
+    await takeAction(user.id, "report");
     const exists = dbResult(await adminDb().from("users").select("id").eq("id", id).maybeSingle());
     if (!exists) throw new ApiFailure("Person not found", 404);
     const report = dbResult(await adminDb().from("reports").insert({ user_id: user.id, target_user_id: id, reason }).select("id,status,created_at").single());
@@ -131,6 +135,7 @@ export async function uploadAvatar(req: NextRequest) {
     const file = form.get("file");
     if (!(file instanceof Blob)) throw new ApiFailure("Choose a photo", 400);
     if (file.size > MAX_AVATAR_BYTES) throw new ApiFailure("Photos must be 1 MB or smaller", 413);
+    await takeAction(user.id, "avatar");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = imageType(bytes); // Trust the file's contents, not its name or declared type.
     if (!type) throw new ApiFailure("Use a JPEG, PNG or WebP photo", 415);

@@ -8,6 +8,7 @@ import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
 import { emailConfig, readUnsubscribeToken, readVerificationToken, sendEmail, unsubscribeToken, emailVerificationToken, verifyWebhook } from "./email";
 import { renderEmail } from "./email-templates";
+import { reportError } from "./report-error";
 import { pushConfig, sendPush, validPushEndpoint } from "./push";
 
 const BATCH = 50;
@@ -166,18 +167,23 @@ async function deliver(notice: any, user: any, event: any, place: string | undef
 /** After an action that queues notices, send them once the response has gone out. */
 export function sendQueuedSoon() {
   after(async () => {
-    try { await drainOutbox(2); } catch (error) { console.error("[notifications] send failed", error); }
+    try { await drainOutbox(2); } catch (error) { console.error("[notifications] send failed", error); reportError(error, "notifications"); }
   });
 }
 
-/** POST /notifications/send — called every few minutes by the database schedule (pg_cron + pg_net). */
+/** Routes the database schedule wakes (pg_cron + pg_net) carry the shared MEHFIL_CRON_SECRET. */
+export function requireCronSecret(req: NextRequest) {
+  const secret = process.env.MEHFIL_CRON_SECRET?.trim();
+  const given = req.headers.get("authorization")?.replace(/^Bearer /, "") || "";
+  if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+    throw new ApiFailure("Unauthorized", 401);
+  }
+}
+
+/** POST /notifications/send — called every few minutes by the database schedule. */
 export async function sendRoute(req: NextRequest) {
   try {
-    const secret = process.env.MEHFIL_CRON_SECRET?.trim();
-    const given = req.headers.get("authorization")?.replace(/^Bearer /, "") || "";
-    if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
-      throw new ApiFailure("Unauthorized", 401);
-    }
+    requireCronSecret(req);
     return ok({ handled: await drainOutbox() });
   } catch (error) { return fail(error); }
 }
