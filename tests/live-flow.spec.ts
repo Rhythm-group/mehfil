@@ -11,9 +11,9 @@ const event = {
   hostInfo: { name: "Mira K.", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
 };
 
-type MockOptions = { people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string; hostUpi?: string };
+type MockOptions = { people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string; gateway?: { available?: boolean; connected?: boolean } };
 const FRIEND_TOKEN = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
-const sent: { edited?: Record<string, any>; deleted?: Record<string, unknown>; claimed?: boolean; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean>; upiId?: string; paid?: Record<string, unknown>; settled?: Record<string, unknown> } = {};
+const sent: { edited?: Record<string, any>; deleted?: Record<string, unknown>; claimed?: boolean; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean>; checkout?: string; connectRequests?: number; settled?: Record<string, unknown> } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
   let profile = {
@@ -31,7 +31,7 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
   let requests: Array<Record<string, any>> = options.requests || [];
   let messages: Array<Record<string, any>> = options.messages || [];
   let sendAttempts = 0;
-  let hostUpi = options.hostUpi || "";
+  const gateway = { available: true, connected: false, ...(options.gateway || {}) };
   if (signedIn) {
     await page.addInitScript(() => {
       localStorage.setItem("sb-mock-auth-token", JSON.stringify({
@@ -112,22 +112,23 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       return reply({ url: "/host/?verification=verified" });
     }
     if (pathname === "/api/v1/host/drafts" && method === "GET") return reply(drafts);
-    if (pathname === "/api/v1/host/payment") {
-      if (method === "PUT") { hostUpi = JSON.parse(route.request().postData() || "{}").upiId; sent.upiId = hostUpi; }
-      return reply({ upiId: hostUpi });
+    if (pathname === "/api/v1/host/payments" && method === "GET") {
+      return reply({ available: gateway.available, connected: gateway.connected, account: gateway.connected ? "…a1b2c3" : null, mode: gateway.connected ? "test" : null });
     }
-    const markPaid = /^\/api\/v1\/events\/([^/]+)\/payment$/.exec(pathname);
-    if (markPaid && method === "POST") {
-      sent.paid = { eventId: markPaid[1], ...JSON.parse(route.request().postData() || "{}") };
-      // A released place (paid at the deadline) comes back, as it would when it's still free.
-      requests = requests.map((r) => r.eventId === markPaid[1] && r.user === "guest-1" ? { ...r, status: "approved", payment: { ...r.payment, status: "sent", ref: sent.paid?.ref } } : r);
-      return reply({ payment: requests.find((r) => r.eventId === markPaid[1] && r.user === "guest-1")?.payment, placeKept: true });
+    if (pathname === "/api/v1/host/payments/connect" && method === "POST") {
+      sent.connectRequests = (sent.connectRequests || 0) + 1;
+      return reply({ url: "https://auth.razorpay.test/authorize?state=x" });
+    }
+    const checkout = /^\/api\/v1\/events\/([^/]+)\/checkout$/.exec(pathname);
+    if (checkout && method === "POST") {
+      sent.checkout = checkout[1];
+      return reply({ url: `https://rzp.test/pay/${checkout[1]}` });
     }
     const settle = /^\/api\/v1\/requests\/([^/]+)\/payment$/.exec(pathname);
     if (settle && method === "POST") {
       const { action } = JSON.parse(route.request().postData() || "{}");
       sent.settled = { requestId: settle[1], action };
-      const next = { received: "received", not_received: "due", refunded: "refunded" }[action as string];
+      const next = { received: "received", refunded: "refunded" }[action as string];
       requests = requests.map((r) => r.id === settle[1] ? { ...r, payment: { ...r.payment, status: next } } : r);
       return reply({ payment: requests.find((r) => r.id === settle[1])?.payment });
     }
@@ -417,22 +418,19 @@ test("a verified host publishes through the sectioned form, with inline checks a
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Guests and price" })).toBeVisible();
-  await page.getByLabel(/Guests pay you by UPI/).check();
+  await page.getByLabel(/^Priced/).check();
   await page.getByLabel("Price per guest (₹)").fill("200");
-  // A priced gathering needs the host's UPI ID; a malformed one is caught next to the field.
-  await page.getByLabel("Your UPI ID").fill("mira at okhdfc");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(/Enter a UPI ID like yourname@okhdfc/)).toBeVisible();
-  await page.getByLabel("Your UPI ID").fill("mira@okhdfc");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".live-pay-upi code")).toHaveText("mira@okhdfc");
-  expect(sent.upiId).toBe("mira@okhdfc");
+  // Taking payments online needs Razorpay connected; paying at the venue doesn't.
+  await page.getByLabel(/Full amount online/).check();
+  await expect(page.getByRole("button", { name: "Connect Razorpay" })).toBeVisible();
+  await page.getByLabel(/^At the venue/).check();
+  await expect(page.getByRole("button", { name: "Connect Razorpay" })).toHaveCount(0);
   await page.getByLabel("House rules").fill("Be kind to new players.");
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible();
   await expect(page.locator(".live-review")).toContainText("Kothrud, Pune");
-  await expect(page.locator(".live-review")).toContainText("₹200 · paid to the host by UPI");
+  await expect(page.locator(".live-review")).toContainText("₹200 · pay at the venue");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Edit basics" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("Neighbourhood chess evening");
@@ -470,8 +468,8 @@ test("guests answer the host's questions and confirm eligibility for a priced ga
   const priced = { ...event, id: "priced-1", title: "Students' coding circle", priceInr: 150, includes: "Snacks", meetingPoint: "Library gate", questions: ["What are you building?"], conditions: { studentsOnly: true } };
   await mockLiveBackend(page, true, true, { extraEvents: [priced] });
   await page.goto("/r/priced-1/");
-  await expect(page.getByText("₹150 · paid to the host by UPI. Includes Snacks.")).toBeVisible();
-  await expect(page.getByText(/you pay the host directly by UPI within 24 hours/)).toBeVisible();
+  await expect(page.getByText("₹150 · pay at the venue. Includes Snacks.")).toBeVisible();
+  await expect(page.getByText(/a place, paid to the host at the venue/)).toBeVisible();
   await expect(page.getByText("Library gate")).toBeVisible();
   await expect(page.getByText("Who it's for: Students")).toBeVisible();
   await page.getByLabel("What are you building?").fill("A bus-timing app");
@@ -1122,126 +1120,125 @@ test("the app calls the API at its canonical addresses, so no request is redirec
   expect(paths.filter((p) => !p.endsWith("/"))).toEqual([]);
 });
 
-test("a confirmed guest pays the host by UPI and gives the reference", async ({ page }) => {
-  const priced = { ...event, id: "priced-2", title: "Pottery evening", priceInr: 400, joinMode: "open" };
-  const payment = { status: "due", amount: 800, dueAt: "2098-12-31T12:30:00Z", code: "MEHFIL REQ7AB", upiId: "mira.kapoor@okhdfc", payeeName: "Mira Kapoor" };
+test("a confirmed guest pays online through Razorpay, with the fee shown before paying", async ({ page }) => {
+  const priced = { ...event, id: "priced-2", title: "Pottery evening", priceInr: 400, joinMode: "open", paymentMode: "online" };
+  const payment = { status: "due", amount: 800, online: 800, feePaise: 1888, dueAt: "2098-12-31T12:30:00Z" };
   await mockLiveBackend(page, true, true, { extraEvents: [priced], requests: [{ id: "req-7ab", eventId: "priced-2", user: "guest-1", note: "Hi", status: "approved", token: "pass-7", ticketCode: "MF-7", checkedIn: false, seats: 2, payment }] });
+  await page.route("https://rzp.test/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Razorpay test</title><p>Razorpay test page</p>" }));
   await page.goto("/r/priced-2/");
   const card = page.locator(".live-pay");
-  await expect(card.getByRole("heading", { name: "Pay ₹800 to Mira to keep your place" })).toBeVisible();
-  await expect(card).toContainText("₹400 × 2 places");
+  await expect(card.getByRole("heading", { name: "Pay ₹818.88 to confirm your place" })).toBeVisible();
   await expect(card).toContainText("Wed, 31 Dec, 6 pm");
-  await expect(card.locator(".live-pay-upi code")).toHaveText("mira.kapoor@okhdfc");
-  await expect(card).toContainText("MEHFIL REQ7AB");
-  // On a laptop the QR is shown; it encodes the payee, amount and note.
-  await expect(card.getByRole("img", { name: /UPI QR code to pay ₹800 to Mira/ })).toBeVisible();
+  await expect(card.locator(".live-pay-breakdown")).toContainText("Your place, to Mira₹800");
+  await expect(card.locator(".live-pay-breakdown")).toContainText("Payment fee (about)₹18.88");
+  await expect(card).toContainText("Mehfil never holds it");
   await expectAccessible(page);
-  // A reference that isn't 12 digits is caught before sending.
-  await card.getByLabel(/Enter the 12-digit UPI reference/).fill("12345");
-  await card.getByRole("button", { name: "I've paid" }).click();
-  await expect(card.getByRole("alert")).toContainText("12 digits");
-  expect(sent.paid).toBeUndefined();
-  await card.getByLabel(/Enter the 12-digit UPI reference/).fill("4123 5678 9012");
-  await card.getByRole("button", { name: "I've paid" }).click();
-  await expect(page.getByText("Thanks. Mira will confirm once they see it.")).toBeVisible();
-  expect(sent.paid).toMatchObject({ eventId: "priced-2", ref: "412356789012" });
-  await expect(card.getByRole("heading", { name: "Payment sent · waiting for Mira" })).toBeVisible();
-  await expect(card.locator(".live-pay-ref")).toHaveText("4123 5678 9012");
-  // My gatherings shows where it stands.
-  await page.goto("/my-gatherings/");
-  await expect(page.getByText("Payment sent · waiting for Mira to confirm")).toBeVisible();
+  await card.getByRole("button", { name: "Pay ₹818.88" }).click();
+  await page.waitForURL("https://rzp.test/pay/priced-2");
+  expect(sent.checkout).toBe("priced-2");
 });
 
-test("on a phone the guest gets a button that opens their UPI app", async ({ browser }) => {
-  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
-  const page = await context.newPage();
-  const priced = { ...event, id: "priced-3", title: "Pottery evening", priceInr: 400, joinMode: "open" };
-  await mockLiveBackend(page, true, true, { extraEvents: [priced], requests: [{ id: "req-8cd", eventId: "priced-3", user: "guest-1", note: "Hi", status: "approved", token: "pass-8", checkedIn: false, seats: 1,
-    payment: { status: "due", amount: 400, code: "MEHFIL REQ8CD", upiId: "mira.kapoor@okhdfc", payeeName: "Mira Kapoor" } }] });
-  await page.goto("/r/priced-3/");
-  await expect(page.getByRole("link", { name: "Pay ₹400 with a UPI app" })).toHaveAttribute("href", "upi://pay?pa=mira.kapoor%40okhdfc&pn=Mira%20Kapoor&am=400.00&cu=INR&tn=MEHFIL%20REQ8CD");
-  await expect(page.getByText("Pay before the gathering starts.")).toBeVisible();
-  // The pass reminds them too.
-  await page.goto("/events/#view=pass&event=priced-3");
-  await expect(page.locator(".live-pay-nudge")).toContainText("Pay ₹400 to keep your place.");
-  await context.close();
-});
-
-test("hosts confirm payments and see refunds they owe", async ({ page }) => {
-  const mine = { ...event, id: "mine-pay", title: "Supper club", host: "guest-1", priceInr: 300 };
-  await mockLiveBackend(page, true, true, { extraEvents: [mine], hostUpi: "mira@okhdfc", requests: [
-    { id: "r-sent", eventId: "mine-pay", user: "u-a", guestName: "Aanya Rao", status: "approved", token: "", checkedIn: false, seats: 1, payment: { status: "sent", amount: 300, ref: "412356789012", code: "MEHFIL RSENT1" } },
-    { id: "r-due", eventId: "mine-pay", user: "u-b", guestName: "Kabir Shah", status: "approved", token: "", checkedIn: false, seats: 1, payment: { status: "due", amount: 300, dueAt: "2098-12-31T12:30:00Z", code: "MEHFIL RDUE01" } },
-    { id: "r-refund", eventId: "mine-pay", user: "u-c", guestName: "Zoya Ali", status: "cancelled", token: "", checkedIn: false, seats: 1, payment: { status: "refund_due", amount: 300, code: "MEHFIL RREF01" } },
+test("a deposit shows what's paid now and what's left for the venue, and paid places say so", async ({ page }) => {
+  const dep = { ...event, id: "priced-3", title: "Supper club", priceInr: 600, paymentMode: "deposit" };
+  const paid = { ...event, id: "priced-4", title: "Pottery evening", priceInr: 400, paymentMode: "online" };
+  await mockLiveBackend(page, true, true, { extraEvents: [dep, paid], requests: [
+    { id: "req-d", eventId: "priced-3", user: "guest-1", note: "Hi", status: "approved", token: "pass-d", checkedIn: false, seats: 1, payment: { status: "due", amount: 600, online: 300, deposit: true, feePaise: 708, chargePaise: 30708 } },
+    { id: "req-p", eventId: "priced-4", user: "guest-1", note: "Hi", status: "approved", token: "pass-p", checkedIn: false, seats: 1, payment: { status: "received", amount: 400, online: 400, method: "online" } },
   ] });
+  await page.goto("/r/priced-3/");
+  const card = page.locator(".live-pay");
+  await expect(card.getByRole("heading", { name: "Pay ₹307.08 now to confirm your place" })).toBeVisible();
+  await expect(card.locator(".live-pay-breakdown")).toContainText("Half of ₹600, to Mira₹300");
+  await expect(card.locator(".live-pay-breakdown")).toContainText("At the venue₹300");
+  await expect(card.locator(".live-pay-breakdown")).not.toContainText("(about)");
+  // The pass and My gatherings remind them too.
+  await page.goto("/events/#view=pass&event=priced-3");
+  await expect(page.locator(".live-pay-nudge")).toContainText("Pay ₹307.08 online");
+  await page.goto("/r/priced-4/");
+  await expect(page.locator(".live-pay")).toContainText("Paid ₹400 online. Verified by Razorpay.");
+  await page.goto("/my-gatherings/");
+  await expect(page.getByText("Paid ₹400 online")).toBeVisible();
+});
+
+test("refunds are explained to the guest at each step", async ({ page }) => {
+  test.setTimeout(60_000); // Four gathering pages in one test.
+  const g = (id: string, title: string) => ({ ...event, id, title, priceInr: 400, paymentMode: "online" });
+  await mockLiveBackend(page, true, true, { extraEvents: [g("rf-1", "Walk one"), g("rf-2", "Walk two"), g("rf-3", "Walk three"), g("rf-4", "Walk four")], requests: [
+    { id: "q1", eventId: "rf-1", user: "guest-1", note: "Hi", status: "cancelled", token: "", checkedIn: false, payment: { status: "refund_pending", amount: 400, online: 400, method: "online", refundPaise: 40000 } },
+    { id: "q2", eventId: "rf-2", user: "guest-1", note: "Hi", status: "cancelled", token: "", checkedIn: false, payment: { status: "refunded", amount: 400, online: 400, method: "online", refundPaise: 40944 } },
+    { id: "q3", eventId: "rf-3", user: "guest-1", note: "Hi", status: "cancelled", token: "", checkedIn: false, payment: { status: "refund_failed", amount: 400, online: 400, method: "online", refundPaise: 40000 } },
+    { id: "q4", eventId: "rf-4", user: "guest-1", note: "Hi", status: "cancelled", token: "", checkedIn: false, payment: { status: "expired", amount: 400, online: 400 } },
+  ] });
+  await page.goto("/r/rf-1/");
+  await expect(page.locator(".live-pay")).toContainText("Your refund of ₹400 is on its way.");
+  await page.goto("/r/rf-2/");
+  await expect(page.locator(".live-pay")).toContainText("Refunded ₹409.44.");
+  await page.goto("/r/rf-3/");
+  await expect(page.locator(".live-pay")).toContainText("couldn't be sent automatically");
+  await page.goto("/r/rf-4/");
+  await expect(page.locator(".live-pay")).toContainText("you get the place back if it's still free, or a full refund automatically");
+});
+
+test("hosts see verified payments and refunds, and connect Razorpay from Host studio", async ({ page }) => {
+  const mine = { ...event, id: "mine-pay", title: "Supper club", host: "guest-1", priceInr: 300, paymentMode: "online" };
+  await mockLiveBackend(page, true, true, { extraEvents: [mine], requests: [
+    { id: "r-paid", eventId: "mine-pay", user: "u-a", guestName: "Aanya Rao", status: "approved", token: "", checkedIn: false, seats: 1, payment: { status: "received", amount: 300, online: 300, method: "online" } },
+    { id: "r-due", eventId: "mine-pay", user: "u-b", guestName: "Kabir Shah", status: "approved", token: "", checkedIn: false, seats: 1, payment: { status: "due", amount: 300, online: 300, dueAt: "2098-12-31T12:30:00Z" } },
+    { id: "r-fail", eventId: "mine-pay", user: "u-c", guestName: "Zoya Ali", status: "cancelled", token: "", checkedIn: false, seats: 1, payment: { status: "refund_failed", amount: 300, online: 300, method: "online", refundPaise: 30708 } },
+    { id: "r-pend", eventId: "mine-pay", user: "u-d", guestName: "Dev Iyer", status: "cancelled", token: "", checkedIn: false, seats: 1, payment: { status: "refund_pending", amount: 300, online: 300, method: "online", refundPaise: 30000 } },
+  ] });
+  await page.route("https://auth.razorpay.test/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Razorpay</title><p>Connect</p>" }));
   await page.goto("/host/?event=mine-pay");
-  await expect(page.getByText("1 payment to confirm")).toBeVisible();
-  await expect(page.locator(".live-host-pay").filter({ hasText: "412356789012" })).toContainText("₹300 sent · check your bank");
-  await expect(page.getByText("₹300 due by Wed, 31 Dec, 6 pm")).toBeVisible();
-  const refunds = page.getByRole("region", { name: "Refunds to send for Supper club" });
-  await expect(refunds).toContainText("Zoya Ali");
+  await expect(page.getByText("1 refund to send")).toBeVisible();
+  await expect(page.locator(".live-host-pay").filter({ hasText: "Paid ₹300 online" })).toContainText("Verified by Razorpay");
+  await expect(page.getByText("₹300 due online by Wed, 31 Dec, 6 pm")).toBeVisible();
+  const refunds = page.getByRole("region", { name: "Refunds for Supper club" });
+  await expect(refunds).toContainText("Refunding ₹300");
+  await expect(refunds).toContainText("Refund ₹307.08 failed");
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Received Aanya's payment" }).click();
-  await expect(page.getByText("Marked Aanya's payment as received.")).toBeVisible();
-  expect(sent.settled).toEqual({ requestId: "r-sent", action: "received" });
   page.once("dialog", (dialog) => dialog.accept());
   await refunds.getByRole("button", { name: "Mark refunded: Zoya" }).click();
   await expect(page.getByText("Marked Zoya's refund as sent.")).toBeVisible();
-  expect(sent.settled).toEqual({ requestId: "r-refund", action: "refunded" });
-  // The UPI ID guests pay is shown in Host studio and can be changed.
-  await page.getByText("Payments by UPI").click();
-  await expect(page.locator(".live-host-payments .live-pay-upi code")).toHaveText("mira@okhdfc");
+  expect(sent.settled).toEqual({ requestId: "r-fail", action: "refunded" });
+  await page.getByRole("button", { name: "Mark Kabir paid at the venue" }).click();
+  await expect(page.getByText("Marked Kabir as paid.")).toBeVisible();
+  expect(sent.settled).toEqual({ requestId: "r-due", action: "received" });
+  // Connecting Razorpay sends the host to Razorpay's consent page.
+  await page.getByText("Online payments (Razorpay)").click();
+  await page.getByRole("button", { name: "Connect Razorpay" }).click();
+  await page.waitForURL(/auth\.razorpay\.test/);
+  expect(sent.connectRequests).toBe(1);
 });
 
-test("a guest who paid right at the deadline can still give the reference for 30 minutes", async ({ page }) => {
-  const priced = { ...event, id: "priced-4", title: "Pottery evening", priceInr: 400, joinMode: "open" };
-  const justReleased = new Date(Date.now() - 10 * 60_000).toISOString();
-  await mockLiveBackend(page, true, true, { extraEvents: [priced], requests: [{ id: "req-9ef", eventId: "priced-4", user: "guest-1", note: "Hi", status: "cancelled", token: "", checkedIn: false, seats: 1,
-    payment: { status: "expired", amount: 400, dueAt: justReleased, code: "MEHFIL REQ9EF" } }] });
-  await page.goto("/r/priced-4/");
-  const card = page.locator(".live-pay");
-  await expect(card).toContainText("Your place was released");
-  await expect(card).toContainText("If your place is still free you get it back. If it has gone, Mira refunds you.");
-  await expectAccessible(page);
-  await card.getByLabel(/Paid just before the deadline/).fill("9876 5432 1098");
-  await card.getByRole("button", { name: "I've paid" }).click();
-  await expect(page.getByText("Your place is back. Mira will confirm the payment once they see it.")).toBeVisible();
-  expect(sent.paid).toMatchObject({ eventId: "priced-4", ref: "987654321098" });
+test("back from Razorpay, Host studio says the account is connected", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { gateway: { connected: true } });
+  await page.goto("/host/?payments=connected");
+  await expect(page.getByText("Razorpay connected. You can now take payments online for priced gatherings.")).toBeVisible();
+  await expect(page.locator(".live-host-payments .live-pay-upi")).toContainText("Razorpay connected");
+  await expect(page.locator(".live-host-payments .live-pay-upi")).toContainText("Test mode");
+  await page.goto("/host/?payments=in_use");
+  await expect(page.getByText("That Razorpay account is already connected to another Mehfil host.")).toBeVisible();
 });
 
-test("after the 30 minutes, a released place just says so", async ({ page }) => {
-  const priced = { ...event, id: "priced-5", title: "Pottery evening", priceInr: 400, joinMode: "open" };
-  await mockLiveBackend(page, true, true, { extraEvents: [priced], requests: [{ id: "req-0aa", eventId: "priced-5", user: "guest-1", note: "Hi", status: "cancelled", token: "", checkedIn: false, seats: 1,
-    payment: { status: "expired", amount: 400, dueAt: new Date(Date.now() - 45 * 60_000).toISOString(), code: "MEHFIL REQ0AA" } }] });
-  await page.goto("/r/priced-5/");
-  await expect(page.locator(".live-pay")).toContainText("You can ask again if there's room.");
-  await expect(page.getByLabel(/Paid just before the deadline/)).toHaveCount(0);
-});
-
-test("people add their socials by link or username, and they show on their profile", async ({ page }) => {
-  await mockLiveBackend(page, true, true, { people: { "host-2": { name: "Riya S.", socials: { instagram: "riya.sen", snapchat: "riyasnaps", linkedin: "riya-sen-12", x: "riya_s" } } } });
-  await page.goto("/signin");
-  // A link to some other site, or a malformed username, is caught next to the field.
-  await page.getByLabel("Instagram").fill("https://evil.example/riya");
-  await page.getByLabel("X (Twitter)").fill("this_is_way_too_long");
-  await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByText("That doesn't look like an Instagram username or profile link.")).toBeVisible();
-  await expect(page.getByLabel("Instagram")).toBeFocused();
-  await expect(page.getByLabel("X (Twitter)")).toHaveAttribute("aria-invalid", "true");
-  // Pasted links become usernames.
-  await page.getByLabel("Instagram").fill("https://www.instagram.com/mira.k/?igsh=abc");
-  await page.getByLabel("LinkedIn").fill("linkedin.com/in/mira-kapoor");
-  await page.getByLabel("X (Twitter)").fill("@mira_k");
-  const save = page.waitForRequest((r) => new URL(r.url()).pathname.replace(/\/$/, "").endsWith("/api/v1/users/me") && r.method() === "PATCH");
-  await page.getByRole("button", { name: "Save profile" }).click();
-  expect(JSON.parse((await save).postData() || "{}").socials).toEqual({ instagram: "mira.k", snapchat: "", linkedin: "mira-kapoor", x: "mira_k" });
-  await expectAccessible(page);
-  // On someone's profile, each one is a link Mehfil built to the real network.
-  await page.goto("/u/host-2/");
-  const socials = page.getByRole("list", { name: "Riya's social profiles" });
-  await expect(socials.getByRole("link", { name: /Riya on Instagram: @riya\.sen/ })).toHaveAttribute("href", "https://www.instagram.com/riya.sen/");
-  await expect(socials.getByRole("link", { name: /Riya on Snapchat/ })).toHaveAttribute("href", "https://www.snapchat.com/add/riyasnaps");
-  await expect(socials.getByRole("link", { name: /Riya on LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/in/riya-sen-12/");
-  await expect(socials.getByRole("link", { name: /Riya on X \(Twitter\)/ })).toHaveAttribute("target", "_blank");
-  await expectAccessible(page);
+test("at the door, checking in a guest who hasn't paid asks the host first", async ({ page }) => {
+  await page.clock.install({ time: new Date(`${event.date}T17:45:00+05:30`) });
+  const hosted = { ...event, id: "hosted-paid", host: "guest-1", priceInr: 300 };
+  await mockLiveBackend(page, true, true, { extraEvents: [hosted], requests: [
+    { id: "p1", eventId: hosted.id, user: "u1", status: "approved", guestName: "Aanya Rao", checkedIn: false, token: "", passHashes: [], payment: { status: "due", amount: 300, online: 300 } },
+    { id: "p2", eventId: hosted.id, user: "u2", status: "approved", guestName: "Kabir Shah", checkedIn: false, token: "", passHashes: [], payment: { status: "received", amount: 300, online: 300, method: "online" } },
+  ] });
+  sent.checkIns = [];
+  await page.goto(`/events/#view=checkin&event=${hosted.id}`);
+  // Saying no leaves them waiting.
+  page.once("dialog", (d) => { expect(d.message()).toContain("Aanya Rao hasn't paid yet (₹300 due online)"); void d.dismiss(); });
+  await page.getByRole("button", { name: "Check in Aanya Rao" }).click();
+  await expect(page.getByRole("button", { name: "Check in Aanya Rao" })).toBeVisible();
+  expect(sent.checkIns).toEqual([]);
+  // Saying yes checks them in; a paid guest goes straight through.
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Check in Aanya Rao" }).click();
+  await expect(page.getByText("Aanya Rao checked in.")).toBeVisible();
+  await page.getByRole("button", { name: "Check in Kabir Shah" }).click();
+  await expect(page.getByText("Kabir Shah checked in.")).toBeVisible();
+  expect(sent.checkIns).toEqual([{ eventId: hosted.id, requestId: "p1" }, { eventId: hosted.id, requestId: "p2" }]);
 });

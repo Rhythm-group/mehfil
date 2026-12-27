@@ -87,6 +87,7 @@ export interface Database {
           join_note: string | null;
           join_mode: string;
           price_inr: number | null;
+          payment_mode: "venue" | "online" | "deposit" | null;
           includes: string | null;
           status: "published" | "cancelled";
           meeting_point: string | null;
@@ -122,6 +123,7 @@ export interface Database {
           join_note?: string | null;
           join_mode?: string;
           price_inr?: number | null;
+          payment_mode?: "venue" | "online" | "deposit" | null;
           includes?: string | null;
           status?: "published" | "cancelled";
           meeting_point?: string | null;
@@ -156,6 +158,7 @@ export interface Database {
           join_note?: string | null;
           join_mode?: string;
           price_inr?: number | null;
+          payment_mode?: "venue" | "online" | "deposit" | null;
           includes?: string | null;
           status?: "published" | "cancelled";
           meeting_point?: string | null;
@@ -174,7 +177,7 @@ export interface Database {
           ticket_code: string | null;
           checked_in: boolean;
           checked_in_at: string | null;
-          payment_status: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void" | null;
+          payment_status: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refund_pending" | "refunded" | "refund_failed" | "expired" | "void" | null;
           /** Paying the host by UPI (migration 17). */
           payment_amount: number | null;
           payment_requested_at: string | null;
@@ -183,6 +186,21 @@ export interface Database {
           payment_sent_at: string | null;
           payment_received_at: string | null;
           payment_refunded_at: string | null;
+          /** Razorpay (migration 21). */
+          payment_online: number | null;
+          payment_charge_paise: number | null;
+          payment_fee_paise: number | null;
+          payment_link_id: string | null;
+          payment_link_url: string | null;
+          payment_link_seq: number;
+          payment_link_claimed_at: string | null;
+          payment_link_cancelled_at: string | null;
+          gateway_account_id: string | null;
+          gateway_payment_id: string | null;
+          refund_amount_paise: number | null;
+          gateway_refund_id: string | null;
+          refund_requested_at: string | null;
+          refund_error: string | null;
           answers: string[];
           /** Places held: 2 for a guest bringing a friend, 0 for the friend's own request. */
           seats: number;
@@ -201,7 +219,7 @@ export interface Database {
           ticket_code?: string | null;
           checked_in?: boolean;
           checked_in_at?: string | null;
-          payment_status?: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void" | null;
+          payment_status?: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refund_pending" | "refunded" | "refund_failed" | "expired" | "void" | null;
           answers?: string[];
           created_at?: string;
           updated_at?: string;
@@ -216,16 +234,21 @@ export interface Database {
           ticket_code?: string | null;
           checked_in?: boolean;
           checked_in_at?: string | null;
-          payment_status?: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refunded" | "expired" | "void" | null;
+          payment_status?: "pay-at-venue" | "paid" | "due" | "sent" | "received" | "refund_due" | "refund_pending" | "refunded" | "refund_failed" | "expired" | "void" | null;
           answers?: string[];
           created_at?: string;
           updated_at?: string;
         };
       };
-      host_payment_details: {
-        Row: { user_id: string; upi_id: string; updated_at: string };
-        Insert: { user_id: string; upi_id: string; updated_at?: string };
-        Update: { user_id?: string; upi_id?: string; updated_at?: string };
+      host_gateway_accounts: {
+        Row: { user_id: string; provider: "razorpay"; account_id: string; access_token_enc: string; refresh_token_enc: string; public_token: string | null; mode: "test" | "live"; expires_at: string; refresh_expires_at: string; refreshing_at: string | null; status: "connected" | "revoked"; connected_at: string; updated_at: string };
+        Insert: { user_id: string; provider?: "razorpay"; account_id: string; access_token_enc: string; refresh_token_enc: string; public_token?: string | null; mode: "test" | "live"; expires_at: string; refresh_expires_at: string; refreshing_at?: string | null; status?: "connected" | "revoked"; connected_at?: string; updated_at?: string };
+        Update: Partial<{ user_id: string; provider: "razorpay"; account_id: string; access_token_enc: string; refresh_token_enc: string; public_token: string | null; mode: "test" | "live"; expires_at: string; refresh_expires_at: string; refreshing_at: string | null; status: "connected" | "revoked"; connected_at: string; updated_at: string }>;
+      };
+      gateway_events: {
+        Row: { event_id: string; event: string; received_at: string };
+        Insert: { event_id: string; event: string; received_at?: string };
+        Update: Partial<{ event_id: string; event: string; received_at: string }>;
       };
       host_verifications: {
         Row: {

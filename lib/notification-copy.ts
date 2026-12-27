@@ -27,8 +27,10 @@ export type NoticeData = {
   changed?: Array<"when" | "where">; previousDate?: string; previousTime?: string; previousArea?: string; previousCity?: string;
   /** Paying the host by UPI: rupees owed, the deadline, and how it stands. */
   amount?: number; dueAt?: string | null; payAtVenue?: boolean; refundDue?: boolean;
-  /** Last 4 digits of the guest's UPI reference, for the host. */
+  /** Last 4 digits of the guest's UPI reference, for the host (older direct-UPI notices). */
   paymentRef?: string;
+  /** Online payments: half now (deposit), and what's left to pay at the venue. */
+  deposit?: boolean; restAtVenue?: number | null;
   /** The guest paid just after their place was released and it had gone. */
   latePayment?: boolean;
 };
@@ -52,10 +54,11 @@ function payLine(data: NoticeData) {
   if (!data.amount) return "";
   const host = data.hostName || "the host";
   if (data.payAtVenue) return ` Pay ${rupees(data.amount)} to ${host} at the venue.`;
-  return ` Next, pay ${rupees(data.amount)} to ${host} by UPI${data.dueAt ? ` by ${momentLabel(data.dueAt)} IST` : ""}, or your place goes to the next person. Open the gathering to pay.`;
+  const rest = data.deposit && data.restAtVenue ? ` The other ${rupees(data.restAtVenue)} is paid to ${host} at the venue.` : "";
+  return ` Next, pay ${rupees(data.amount)} online${data.dueAt ? ` by ${momentLabel(data.dueAt)} IST` : ""}, or your place goes to the next person.${rest}`;
 }
 const refundLine = (data: NoticeData) => data.refundDue && data.amount
-  ? ` You paid ${rupees(data.amount)}, so ${data.hostName || "the host"} owes you a refund by UPI.` : "";
+  ? ` Your payment of ${rupees(data.amount)} comes back to you.` : "";
 
 /** Wording for every notice, shared by the in-app bell and emails. */
 export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
@@ -114,21 +117,27 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
     case "companion_cancelled":
       return { ...base, view: "discover", cta: "Find another gathering", title: `Your +1 place at ${t} has ended`, body: `${data.inviterName || "The friend who invited you"} can no longer go, so your place went with theirs. You can ask for a place yourself if there's room.` };
     case "payment_reminder":
-      return { ...base, cta: "Pay now", title: `Pay for ${t} by ${data.dueAt ? momentLabel(data.dueAt) : "the deadline"}`, body: `Your place isn't paid yet. Pay ${rupees(data.amount)} to ${data.hostName || "the host"} by UPI and enter the UPI reference, or the place is released for the next person.` };
+      return { ...base, cta: "Pay now", title: `Pay for ${t} by ${data.dueAt ? momentLabel(data.dueAt) : "the deadline"}`, body: `Your place isn't paid yet. Pay ${rupees(data.amount)} online, or the place is released for the next person.` };
     case "payment_expired":
       return { ...base, showDetails: false, title: `Your place at ${t} was released`, body: "Payment wasn't made by the deadline, so the place went to the next person. You can ask again if there's room." };
     case "payment_received":
-      return { ...base, title: `Payment confirmed for ${t}`, body: `${data.hostName || "The host"} confirmed your ${rupees(data.amount)}. You're all set. Your entry pass is in Mehfil.` };
+      return { ...base, title: `Payment confirmed for ${t}`, body: `Your ${rupees(data.amount)} has been received.${data.deposit && data.restAtVenue ? ` Bring ${rupees(data.restAtVenue)} for ${data.hostName || "the host"} at the venue.` : ""} You're all set: your entry pass is in Mehfil.` };
+    case "host_payment_received":
+      return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", title: `${data.guestName || "A guest"} paid for ${t}`, body: `${rupees(data.amount)} was paid online through Razorpay into your account. It reaches your bank in about 2 working days.` };
+    case "host_refund_failed":
+      return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", showDetails: false, title: `A refund for ${t} couldn't be sent`, body: `Razorpay couldn't refund ${rupees(data.amount)}${data.guestName ? ` to ${data.guestName}` : ""}, often because your Razorpay balance was too low. Please send it back yourself, then mark it refunded in Host studio.` };
     case "payment_not_received":
       return { ...base, cta: "Check payment", title: `${data.hostName || "The host"} hasn't received your payment for ${t}`, body: `They couldn't find your ${rupees(data.amount)} in their account. Check the UPI reference or pay again${data.dueAt ? ` by ${momentLabel(data.dueAt)} IST` : ""} to keep your place.` };
     case "refund_due":
-      return { ...base, showDetails: false, title: `A refund is owed for ${t}`, body: `You gave up your place more than a day ahead, so ${data.hostName || "the host"} owes you ${rupees(data.amount)} back by UPI. We'll let you know when they mark it sent.` };
+      return { ...base, showDetails: false, title: `Your refund for ${t} is on its way`, body: `You gave up your place more than a day ahead, so your payment comes back to you. Online payments go back to the account you paid from, usually within 5–7 working days.` };
     case "refunded":
-      return { ...base, showDetails: false, title: `${data.hostName || "The host"} sent your refund for ${t}`, body: `They marked ${rupees(data.amount)} as sent back to you. Check your UPI app; if it isn't there in a day, report a concern from the gathering page.` };
+      return { ...base, showDetails: false, title: `Your refund for ${t} has been sent`, body: `${rupees(data.amount)} is on its way back to you. Online payments reach the account you paid from within 5–7 working days. If it hasn't arrived by then, report a concern from the gathering page.` };
+    case "host_price_lowered":
+      return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", showDetails: false, title: `Refunds owed after lowering the price of ${t}`, body: `${plural(data.count || 1, "guest", "guests")} had already paid the old price, ${rupees(data.amount)} more in total. Send each of them the difference by UPI. Guests who hadn't paid yet now owe the new price.` };
     case "late_payment_kept":
       return { ...base, title: `You're back in: ${t}`, body: `Your payment came in just after the deadline, and your place was still free, so it's yours again with a new entry pass. ${data.hostName || "The host"} will confirm the payment once they see it.` };
     case "late_payment_refund":
-      return { ...base, showDetails: false, title: `A refund is owed for ${t}`, body: `Your payment came in after the deadline and your place had already gone to someone else, so ${data.hostName || "the host"} owes you ${rupees(data.amount)} back by UPI. We'll let you know when they mark it sent.` };
+      return { ...base, showDetails: false, title: `Your payment for ${t} is being refunded`, body: `Your payment came in after the deadline and your place had already gone to someone else, so it's being refunded in full to the account you paid from.` };
     case "host_payment_sent":
       return { ...base, view: "host", cta: "Confirm payment", category: "hostAlerts", title: `${data.guestName || "A guest"} paid for ${t}`, body: `They say they've sent ${rupees(data.amount)} (UPI reference ending ${data.paymentRef || "…"}). Check your bank app, then mark it received in Host studio.` };
     case "host_payment_expired":

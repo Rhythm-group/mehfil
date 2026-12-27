@@ -11,7 +11,7 @@ import { priceText } from "@/components/live/listing";
 import CopyInviteButton from "@/components/live/CopyInviteButton";
 import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete } from "@/lib/live-flow";
-import { HostPayment, UpiSettings } from "@/components/live/Payments";
+import { GatewaySettings, HostPayment } from "@/components/live/Payments";
 
 type Verification = { verified: boolean; maskedId: string | null; verifiedName: string | null; available: boolean };
 type Draft = { id: string; data: { title?: string; date?: string; city?: string }; updatedAt: string };
@@ -27,6 +27,15 @@ const RESULT_MESSAGES: Record<string, { text: string; error?: boolean }> = {
   failed: { text: "Verification didn't complete. Please try again in a few minutes.", error: true },
 };
 
+const PAYMENT_MESSAGES: Record<string, { text: string; error?: boolean }> = {
+  connected: { text: "Razorpay connected. You can now take payments online for priced gatherings." },
+  cancelled: { text: "Connecting Razorpay was cancelled. You can try again whenever you're ready.", error: true },
+  expired: { text: "That Razorpay link expired. Please start again.", error: true },
+  mismatch: { text: "We couldn't match the Razorpay connection to this browser. Start again from the same device and browser.", error: true },
+  in_use: { text: "That Razorpay account is already connected to another Mehfil host.", error: true },
+  failed: { text: "Razorpay didn't connect. Please try again in a few minutes.", error: true },
+};
+
 export default function HostView() {
   const { profile, goThroughProfile, setNotice, showError, reload } = useLive();
   const [verification, setVerification] = useState<Verification | null>(null);
@@ -39,6 +48,15 @@ export default function HostView() {
     if (message.error) showError(message.text); else setNotice(message.text);
     window.history.replaceState(null, "", "/host");
     if (result === "verified") reload().catch(showError);
+  }, []);
+
+  // And of connecting Razorpay (?payments=…).
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("payments");
+    if (!result) return;
+    const message = PAYMENT_MESSAGES[result] || PAYMENT_MESSAGES.failed;
+    if (message.error) showError(message.text); else setNotice(message.text);
+    window.history.replaceState(null, "", "/host");
   }, []);
 
   useEffect(() => {
@@ -92,6 +110,7 @@ function VerifyIdentity({ available }: { available: boolean | null }) {
 function HostDashboard({ verification }: { verification: Verification | null }) {
   const { state, userId, today, nowTime, go, route, profile, linkTo } = useLive();
   const focusId = route.id;
+  const focusPayments = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("payments");
   const isPastEvent = (e: Event) => e.status === "cancelled" || e.date < today || (e.date === today && e.end <= nowTime);
   const focused = state.events.find((e) => e.id === focusId && e.host === userId);
   const [tab, setTab] = useState<"current" | "history">(focused && isPastEvent(focused) ? "history" : "current");
@@ -136,9 +155,9 @@ function HostDashboard({ verification }: { verification: Verification | null }) 
       <button className="primary" onClick={() => go("create", "")}>+ Host a new gathering</button>
     </header>
     <TodayCard role="host" />
-    <details className="live-host-payments">
-      <summary>Payments by UPI</summary>
-      <UpiSettings intro="Guests at your priced gatherings pay you directly by UPI once their place is confirmed. Mehfil never handles the money; you confirm each payment when it arrives." />
+    <details className="live-host-payments" open={focusPayments || undefined}>
+      <summary>Online payments (Razorpay)</summary>
+      <GatewaySettings intro="Take payments online for priced gatherings: in full, or half to book and the rest at the venue. Guests pay through Razorpay into your own account, and refunds go back automatically." />
     </details>
 
     <div className="live-tabs" role="tablist" aria-label="Your gatherings">
@@ -227,7 +246,7 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
   const pending = requests.filter((r) => r.status === "pending");
   const confirmed = requests.filter((r) => r.status === "approved");
   const waitlisted = requests.filter((r) => r.status === "waitlisted");
-  const toConfirm = confirmed.filter((r) => r.payment?.status === "sent").length;
+  const toConfirm = requests.filter((r) => r.payment?.status === "refund_failed" || (r.payment?.status === "refund_due" && r.payment.method === "cash")).length;
   return <article className="live-host-card" id={`host-event-${item.id}`} data-focused={focused || undefined}>
     <div className="live-host-card-art"><LiveArt event={item} thumbnail /></div>
     <div className="live-host-card-body">
@@ -237,8 +256,8 @@ function CurrentEvent({ item, focused }: { item: Event; focused: boolean }) {
         <span className="live-chip">{confirmed.reduce((sum, r) => sum + (r.seats ?? 1), 0)} of {item.capacity - 1} places taken</span>
         {pending.length > 0 && <span className="live-chip live-chip--attention">{pending.length} awaiting review</span>}
         {waitlisted.length > 0 && <span className="live-chip">{waitlisted.length} waitlisted</span>}
-        <span className="live-chip">{priceText(item.priceInr)}</span>
-        {toConfirm > 0 && <span className="live-chip live-chip--attention">{toConfirm} {toConfirm === 1 ? "payment" : "payments"} to confirm</span>}
+        <span className="live-chip">{priceText(item.priceInr, item.paymentMode)}</span>
+        {toConfirm > 0 && <span className="live-chip live-chip--attention">{toConfirm} {toConfirm === 1 ? "refund" : "refunds"} to send</span>}
       </p>
       <div className="live-host-actions">
         <button className="secondary" onClick={() => go("event", item.id)}>View listing</button>
@@ -287,14 +306,15 @@ function PastEvent({ item, focused }: { item: Event; focused: boolean }) {
   </article>;
 }
 
-/** Guests who paid and then lost their place in a way that earns a refund. Stays until sent. */
+/** Guests who paid and then lost their place in a way that earns a refund, until it's sent. Online
+ *  refunds go back through Razorpay by themselves; cash ones (and failed online ones) are the host's to send. */
 function RefundsOwed({ item }: { item: Event }) {
   const { state } = useLive();
-  const owed = state.requests.filter((r) => r.eventId === item.id && r.status !== "approved" && r.payment?.status === "refund_due");
+  const owed = state.requests.filter((r) => r.eventId === item.id && r.status !== "approved" && ["refund_due", "refund_pending", "refund_failed"].includes(r.payment?.status || ""));
   if (!owed.length) return null;
-  return <div className="live-refunds" role="region" aria-label={`Refunds to send for ${item.title}`}>
-    <h4>Refunds to send</h4>
-    <p className="live-hint">These guests paid and then left more than a day before, were removed, paid after their place had gone, or the gathering was cancelled. Send each amount back by UPI, then mark it refunded.</p>
+  return <div className="live-refunds" role="region" aria-label={`Refunds for ${item.title}`}>
+    <h4>Refunds</h4>
+    <p className="live-hint">These guests paid and then left more than a day before, were removed, paid after their place had gone, or the gathering was cancelled. Online payments are refunded automatically through Razorpay; anything paid at the venue, or a refund Razorpay couldn&apos;t make, is yours to send back.</p>
     {owed.map((r) => <div className="live-row" key={r.id}>
       <Avatar name={r.guestName || "Guest"} id={r.user} src={r.guestAvatar} />
       <div className="live-request"><strong>{r.guestName || "Guest"}</strong><HostPayment request={r} /></div>

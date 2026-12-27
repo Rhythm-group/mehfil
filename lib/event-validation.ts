@@ -37,6 +37,8 @@ export function validateEvent(e: Event, options: ValidationOptions = {}) {
       Math.abs(e.venuePoint.longitude) > 180)
   )
     throw Error("Choose a valid map pin.");
+  if (e.paymentMode !== undefined && !["venue", "online", "deposit"].includes(e.paymentMode))
+    throw Error("Choose how guests pay.");
   if (e.joinMode !== undefined && !["open", "approval"].includes(e.joinMode))
     throw Error("Invalid joining mode.");
   if (

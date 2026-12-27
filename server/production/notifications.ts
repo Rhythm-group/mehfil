@@ -9,6 +9,7 @@ import { fail, ok } from "./http";
 import { emailConfig, readUnsubscribeToken, readVerificationToken, sendEmail, unsubscribeToken, emailVerificationToken, verifyWebhook } from "./email";
 import { renderEmail } from "./email-templates";
 import { reportError } from "./report-error";
+import { payLinkFor } from "./gateway";
 import { pushConfig, sendPush, validPushEndpoint } from "./push";
 
 const BATCH = 50;
@@ -55,11 +56,11 @@ async function drainOutbox(maxBatches = 5) {
     const [userResult, eventResult, placeResult] = await Promise.all([
       db.from("users").select("id,name,email,email_verified_at,email_suppressed_at,email_prefs").in("id", userIds),
       eventIds.length ? db.from("events").select("id,title,date,time,status").in("id", eventIds) : { data: [], error: null },
-      eventIds.length ? db.from("requests").select("event_id,user_id,status").in("event_id", eventIds).in("user_id", userIds) : { data: [], error: null },
+      eventIds.length ? db.from("requests").select("id,event_id,user_id,status,payment_status").in("event_id", eventIds).in("user_id", userIds) : { data: [], error: null },
     ]);
     const users = new Map(rows(userResult).map((u) => [u.id, u]));
     const events = new Map(rows(eventResult).map((e) => [e.id, e]));
-    const places = new Map(rows(placeResult).map((r) => [`${r.event_id}:${r.user_id}`, r.status]));
+    const places = new Map(rows(placeResult).map((r) => [`${r.event_id}:${r.user_id}`, r]));
 
     await Promise.all(claimed.map(async (notice): Promise<void> => {
       const outcome = await deliver(notice, users.get(notice.user_id), notice.event_id ? events.get(notice.event_id) : null,
@@ -135,7 +136,11 @@ export async function deletePushSubscription(req: NextRequest) {
   } catch (error) { return fail(error); }
 }
 
-async function deliver(notice: any, user: any, event: any, place: string | undefined, site: string): Promise<Outcome> {
+/** Notices whose button should open the guest's payment page when a payment is still due. */
+const PAY_NOW = new Set(["approved", "promoted", "payment_reminder"]);
+
+async function deliver(notice: any, user: any, event: any, placeRow: { id: string; status: string; payment_status: string | null } | undefined, site: string): Promise<Outcome> {
+  const place = placeRow?.status;
   if (!user || !user.email || user.email.endsWith("@placeholder.invalid")) return { status: "skipped", error: "No email address" };
   if (!user.email_verified_at) return { status: "skipped", error: "Email not confirmed" };
   if (user.email_suppressed_at) return { status: "skipped", error: "Address bounced or reported spam" };
@@ -153,7 +158,8 @@ async function deliver(notice: any, user: any, event: any, place: string | undef
   const email = renderEmail({
     title: copy.title, body: copy.body,
     details: copy.showDetails ? noticeDetails(notice.data) : undefined,
-    cta: notice.event_id ? { label: copy.cta, url: `${site}${pathFor(copy.view, notice.event_id)}` } : { label: "Find a gathering", url: `${site}${pathFor("discover")}` },
+    cta: notice.event_id ? { label: copy.cta, url: (PAY_NOW.has(notice.kind) && placeRow?.status === "approved" && placeRow.payment_status === "due" && payLinkFor(placeRow.id)) || `${site}${pathFor(copy.view, notice.event_id)}` }
+      : { label: "Find a gathering", url: `${site}${pathFor("discover")}` },
     reason: REASONS[copy.category], settingsUrl: `${site}/signin/`,
     unsubscribe: { url: `${site}/email/unsubscribe/?token=${encodeURIComponent(unsubscribeToken(user.id, copy.category))}`, category: copy.category },
   });

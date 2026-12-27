@@ -40,12 +40,18 @@ test("confirmation links work once signed, stop working when expired, tampered w
 
 test("unsubscribe links are tied to a user and one kind of email", async () => {
   const { unsubscribeToken, readUnsubscribeToken } = await import("../server/production/email");
+  const { CATEGORY_LABELS } = await import("../lib/notification-copy");
   await withEnv(EMAIL_ENV, () => {
+    for (const category of Object.keys(CATEGORY_LABELS) as Array<keyof typeof CATEGORY_LABELS>) {
+      const token = unsubscribeToken("user-1", category);
+      assert.deepEqual(readUnsubscribeToken(token), { userId: "user-1", category });
+    }
     const token = unsubscribeToken("user-1", "reminders");
     assert.deepEqual(readUnsubscribeToken(token), { userId: "user-1", category: "reminders" });
     assert.equal(readUnsubscribeToken(token.replace("reminders", "updates")), null, "can't switch the category");
     assert.equal(readUnsubscribeToken(token.replace("user-1", "user-2")), null, "can't switch the user");
     assert.equal(readUnsubscribeToken("user-1.everything.sig"), null);
+    assert.equal(readUnsubscribeToken("user-1.__proto__.sig"), null);
   });
 });
 

@@ -16,7 +16,8 @@ import { parseSocial, SOCIAL_NETWORKS } from "@/lib/socials";
 import { blockedBetween } from "./people";
 import { takeAction } from "./limits";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
-import { hostUpis, paymentOf, requireUpiForPrice, type HostUpi } from "./payments";
+import { paymentOf } from "./payments";
+import { hostCanTakePayments, paymentWorkSoon } from "./gateway";
 
 function ageOn(dateOfBirth: string, onDate: string) {
   return Number(onDate.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
@@ -33,7 +34,7 @@ function visibleEvent(row: any, userId?: string, approved = false): Event {
   };
 }
 
-function visibleRequest(row: any, payee?: HostUpi): Request {
+function visibleRequest(row: any): Request {
   const req = dbRequestToDomain(row);
   const active = ["pending", "approved", "waitlisted"].includes(req.status);
   return {
@@ -42,7 +43,7 @@ function visibleRequest(row: any, payee?: HostUpi): Request {
     ticketCode: req.status === "approved" ? row.ticket_code || undefined : undefined,
     checkedIn: row.checked_in,
     friendToken: active && row.friend_token ? row.friend_token : undefined,
-    payment: paymentOf(row, payee),
+    payment: paymentOf(row),
   };
 }
 
@@ -107,9 +108,8 @@ export async function state(req: NextRequest) {
       ? (dbResult(await db.rpc("mehfil_attended", { p_user_ids: guestIds })) as any[] || []).map((a) => [a.user_id, a.attended])
       : []);
     const approvedIds = new Set(own.filter((r) => r.status === "approved").map((r) => r.event_id));
-    // The other person in each of the user's parties, and who to pay for places still owing.
-    const owingHosts = own.filter((r) => r.status === "approved" && ["due", "sent"].includes(r.payment_status) && r.event).map((r) => r.event.host_id);
-    const [partners, payees] = await Promise.all([partnerNames(own), hostUpis(owingHosts)]);
+    // The other person in each of the user's parties: who invited them, or the friend coming along.
+    const partners = await partnerNames(own);
     const events = new Map<string, Event>();
     for (const r of own) if (r.event) events.set(r.event.id, visibleEvent(r.event, user.id, approvedIds.has(r.event.id)));
     for (const e of hosted) events.set(e.id, visibleEvent(e, user.id));
@@ -119,7 +119,7 @@ export async function state(req: NextRequest) {
       blocked: (dbResult({ data: blockResult.data || [], error: blockResult.error }) as any[]).map((b) => ({ id: b.blocked_id, name: b.person?.name || "Someone" })),
       events: [...events.values()],
       requests: [
-        ...own.map((r) => ({ ...visibleRequest(r, payees.get(r.event?.host_id)), partnerName: partners.get(r.id) })),
+        ...own.map((r) => ({ ...visibleRequest(r), partnerName: partners.get(r.id) })),
         ...hosted.flatMap((e) => (e.requests || []).map((r: any) => ({
           ...hostRequest(r), guestName: r.guest?.name || "Guest",
           guestAvatar: r.guest?.avatar_url || undefined, guestBio: r.guest?.bio || undefined, guestAttended: attended.get(r.user_id) ?? 0,
@@ -187,6 +187,12 @@ function listingFromBody(body: any, id: string, hostId: string): Event {
   return event;
 }
 
+/** Online and deposit payments need the host's Razorpay account connected. */
+async function requireOnlinePayments(hostId: string, event: Event) {
+  if (!event.priceInr || !["online", "deposit"].includes(event.paymentMode || "")) return;
+  if (!(await hostCanTakePayments(hostId))) throw new ApiFailure("Connect Razorpay in Host studio to take payments online, or choose pay at the venue", 400);
+}
+
 export async function createEvent(req: NextRequest) {
   try {
     const user = await currentUser(req);
@@ -196,10 +202,11 @@ export async function createEvent(req: NextRequest) {
     const draftId = typeof body.draftId === "string" ? body.draftId : "";
     delete body.draftId;
     const event = listingFromBody(body, crypto.randomUUID(), user.id);
-    await requireUpiForPrice(user.id, event.priceInr);
+    await requireOnlinePayments(user.id, event);
     const { data, error } = await adminDb().from("events")
       .insert(domainEventToDbInsert(event)).select("*").single();
     const created = dbResult({ data, error });
+    sendQueuedSoon();
     // Publishing from a draft removes the draft; a failure here should not undo the published event.
     if (draftId) await adminDb().from("event_drafts").delete().eq("id", draftId).eq("host_id", user.id);
     return ok(visibleEvent(created, user.id), 201);
@@ -214,7 +221,7 @@ export async function editEvent(req: NextRequest, id: string) {
   try {
     const user = await currentUser(req);
     const event = listingFromBody(await req.json(), id, user.id);
-    await requireUpiForPrice(user.id, event.priceInr);
+    await requireOnlinePayments(user.id, event);
     const { id: _id, host_id: _host, ...patch } = domainEventToDbInsert(event);
     const result = await rpc("mehfil_edit_event", { p_event_id: id, p_host_id: user.id, p_patch: patch });
     sendQueuedSoon();
@@ -256,8 +263,7 @@ export async function reserve(req: NextRequest, id: string) {
       row = dbResult(await adminDb().from("requests").update({ answers }).eq("id", row.id).select("*").single());
     }
     sendQueuedSoon();
-    const payee = row.payment_status === "due" ? (await hostUpis([event.host_id])).get(event.host_id) : undefined;
-    return ok({ request: visibleRequest(row, payee), status: row.status }, row.status === "waitlisted" ? 202 : 200);
+    return ok({ request: visibleRequest(row), status: row.status }, row.status === "waitlisted" ? 202 : 200);
   } catch (error) { return fail(error); }
 }
 
@@ -266,6 +272,7 @@ export async function cancel(req: NextRequest, id: string) {
     const user = await currentUser(req);
     const row = await rpc("mehfil_cancel", { p_event_id: id, p_user_id: user.id });
     sendQueuedSoon();
+    paymentWorkSoon();
     return ok({ cancelled: true, request: visibleRequest(row) });
   } catch (error) { return fail(error); }
 }
@@ -281,6 +288,7 @@ export async function decide(req: NextRequest, id: string) {
       p_request_id: id, p_host_id: user.id, p_action: body.status,
     });
     sendQueuedSoon();
+    paymentWorkSoon();
     return ok(hostRequest(row));
   } catch (error) { return fail(error); }
 }
@@ -470,6 +478,7 @@ export async function cancelEvent(req: NextRequest, id: string) {
     const user = await currentUser(req);
     const row = await rpc("mehfil_cancel_event", { p_event_id: id, p_host_id: user.id });
     sendQueuedSoon();
+    paymentWorkSoon();
     return ok({ event: visibleEvent(row, user.id), cancelled: true });
   } catch (error) { return fail(error); }
 }
