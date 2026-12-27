@@ -5,11 +5,12 @@ import { apiUrl, liveAuth, livePost } from "@/lib/api/live";
 import { clearOfflineData } from "@/lib/offline";
 import { disablePush } from "@/lib/push-client";
 import { downloadFile } from "./ShareCard";
+import { leaveWith } from "./goodbye";
 import { useLive } from "./LiveContext";
 
 /** Downloading a copy of your data, and deleting your account. */
 export default function AccountData() {
-  const { profile, state, userId, today, nowTime, busy, setBusy, showError, setNotice, clearPrivateData, go } = useLive();
+  const { profile, state, userId, today, nowTime, busy, setBusy, showError, setNotice, clearPrivateData } = useLive();
   const [downloading, setDownloading] = useState(false);
   const [confirm, setConfirm] = useState("");
   if (!profile) return null;
@@ -38,30 +39,35 @@ export default function AccountData() {
       await liveAuth().auth.signOut({ scope: "local" }).catch(() => undefined);
       clearOfflineData();
       clearPrivateData();
-      go("discover", "", "", true);
-      setNotice("Your account has been deleted. Thank you for being part of Mehfil.");
+      leaveWith("Your account has been deleted. Thank you for being part of Mehfil.");
     } catch (error) { showError(error); } finally { setBusy(false); }
   };
 
-  return <section className="live-account-data" aria-labelledby="account-data-heading">
-    <h2 id="account-data-heading">Your data</h2>
-    <p className="live-hint">A copy of everything Mehfil holds about your account: your profile, requests, gatherings, messages, reviews, reports and notifications.</p>
-    <button type="button" className="secondary" disabled={downloading} aria-busy={downloading || undefined} onClick={() => void download()}>{downloading ? "Preparing…" : "Download my data"}</button>
-
-    <details className="live-delete-account">
-      <summary>Delete my account</summary>
+  return <>
+    <details>
+      <summary><h2>Your data</h2><span>Get a copy</span></summary>
+      <div>
+        <p className="mf-hint">Everything Mehfil holds about your account in one file: your profile, requests, gatherings, messages, reviews, reports and notifications.</p>
+        <button type="button" className="mf-btn mf-btn--quiet mf-btn--small" disabled={downloading} aria-busy={downloading || undefined} onClick={() => void download()}>{downloading ? "Preparing" : "Download my data"}</button>
+      </div>
+    </details>
+    <details>
+      <summary><h2>Delete account</h2></summary>
       <div>
         <p><strong>This can&apos;t be undone.</strong> Download your data first if you&apos;d like a copy.</p>
-        <ul>
+        <ul className="pf-consequences">
           <li>Your profile, photo, requests, messages, reviews and notifications are deleted, and you&apos;re signed out everywhere.</li>
           {hosting.length > 0 && <li>Your {hosting.length === 1 ? "upcoming gathering" : `${hosting.length} upcoming gatherings`} ({hosting.map((e) => e.title).join(", ")}) will be cancelled, and guests will be told.</li>}
           {places.length > 0 && <li>{places.length === 1 ? "Your place or request" : `Your ${places.length} places and requests`} will be given up, so the next person on each waitlist moves up.</li>}
           <li>Safety reports are kept without your name, as our privacy notice explains.</li>
           {profile.hostVerified && <li>We keep only a one-way code from your DigiLocker check, for 180 days, so the same Aadhaar can&apos;t verify a new host account straight away. Never your Aadhaar number.</li>}
         </ul>
-        <label>Type DELETE to confirm <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} /></label>
-        <button type="button" className="primary live-danger-fill" disabled={busy || confirm.trim() !== "DELETE"} onClick={() => void remove()}>Delete my account</button>
+        <div className="mf-group pf-confirm">
+          <label className="mf-field" htmlFor="delete-confirm">Type DELETE to confirm</label>
+          <input id="delete-confirm" className="mf-input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        </div>
+        <button type="button" className="mf-btn mf-btn--danger" disabled={busy || confirm.trim() !== "DELETE"} onClick={() => void remove()}>Delete my account</button>
       </div>
     </details>
-  </section>;
+  </>;
 }

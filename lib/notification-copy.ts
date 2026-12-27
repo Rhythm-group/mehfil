@@ -149,7 +149,7 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
     case "host_new_gathering":
       return { ...base, category: "followedHosts", title: `${data.hostName || "A host you follow"} is hosting: ${t}`, body: "Places at small gatherings go quickly. Have a look and ask to join if it suits you." };
     case "host_feedback":
-      return { ...base, view: "reviews", cta: "Rate your guests", category: "hostAlerts", showDetails: false, title: `How did ${t} go?`, body: "Rate the guests who came. It helps every host on Mehfil." };
+      return { ...base, view: "reviews", cta: "Rate your guests", category: "hostAlerts", showDetails: false, title: `How did ${t} go?`, body: "Rate the guests who came. Each one sees theirs once they've rated you too." };
     default:
       return { ...base, title: t, body: "There's an update about this gathering." };
   }

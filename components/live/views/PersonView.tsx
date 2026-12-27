@@ -1,33 +1,48 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Person } from "@/types/domain";
-import { dateLabel, timeLabel, withStop } from "@/lib/formatters";
+import { withStop } from "@/lib/formatters";
 import { liveRequest, livePost } from "@/lib/api/live";
+import { hostingFacts } from "@/lib/people";
+import { Icon } from "@/components/live/Art";
 import Avatar from "@/components/live/Avatar";
-import LiveArt from "@/components/live/LiveArt";
-import { spotsText, trackRecord } from "@/components/live/HostInfo";
-import { EmptyIcon, useLive } from "@/components/live/LiveContext";
+import ConfirmAction from "@/components/live/ConfirmAction";
+import { VerifiedMark } from "@/components/live/HostInfo";
+import { useLive } from "@/components/live/LiveContext";
 import { SocialLinks } from "@/components/live/SocialLinks";
+import GatheringCard from "@/components/ui/GatheringCard";
+import ReportForm from "@/components/live/ReportForm";
 
 /** Someone's profile: who they are, their track record as a host, and follow, block or report. */
 export default function PersonView() {
   const { route, userId, linkTo, go, goThroughProfile, reload, showError, setNotice, busy, setBusy } = useLive();
   const [person, setPerson] = useState<Person | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "failed">("loading");
+  const [more, setMore] = useState(false);
   const [reporting, setReporting] = useState(false);
   const id = route.id;
   const self = id === userId;
+  const latest = useRef(0);
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async () => {
+    const turn = ++latest.current;
     setStatus("loading");
-    liveRequest<Person>(`/people/${encodeURIComponent(id)}`)
-      .then((found) => { if (active) { setPerson(found); setStatus("ready"); } })
-      .catch(() => { if (active) setStatus("missing"); });
-    return () => { active = false; };
-  }, [id, userId]);
+    try {
+      const found = await liveRequest<Person>(`/people/${encodeURIComponent(id)}`);
+      if (turn === latest.current) { setPerson(found); setStatus("ready"); }
+    } catch (error) {
+      // Only the server can say someone doesn't exist; anything else may work next time.
+      if (turn === latest.current) setStatus(/not found/i.test((error as Error).message) ? "missing" : "failed");
+    }
+  }, [id]);
+  useEffect(() => { void load(); return () => { latest.current++; }; }, [load, userId]);
 
+  if (status === "loading") return <section className="mf pp-state" aria-busy="true"><p role="status" className="mf-hint">Loading profile…</p></section>;
+  if (status === "failed") return <section className="mf pp-state disc-empty"><h1>This profile didn&apos;t load</h1><p>Check your connection and try again.</p><button className="mf-btn" onClick={() => void load()}>Try again</button></section>;
+  if (status === "missing" || !person) return <section className="mf pp-state disc-empty"><h1>Profile not found</h1><p>The link may be incomplete, or the account no longer exists.</p><a className="mf-btn" {...linkTo("discover")}>Browse gatherings</a></section>;
+
+  const path = `/people/${encodeURIComponent(person.id)}`;
   const act = async (action: () => Promise<unknown>, change: Partial<Person>, message: string) => {
     setBusy(true);
     try {
@@ -35,81 +50,76 @@ export default function PersonView() {
       setPerson((current) => current && { ...current, ...change });
       setNotice(message);
       await reload().catch(() => undefined);
-    } catch (error) { showError(error); } finally { setBusy(false); }
+      return true;
+    } catch (error) { showError(error); return false; } finally { setBusy(false); }
   };
-
-  if (status === "loading") return <section className="live-panel" aria-busy="true"><p role="status" className="live-hint">Loading profile…</p></section>;
-  if (status === "missing" || !person) {
-    return <section className="live-panel"><div className="live-empty"><EmptyIcon /><h1>Profile not found</h1><p>The link may be incomplete, or the account no longer exists.</p><a className="secondary" {...linkTo("discover")}>Browse gatherings</a></div></section>;
-  }
-
-  const path = `/people/${encodeURIComponent(person.id)}`;
   const follow = (on: boolean) => {
     if (!userId) { goThroughProfile("person", person.id); return; }
     void act(() => on ? livePost(`${path}/follow`, {}) : liveRequest(`${path}/follow`, { method: "DELETE" }),
       { following: on, followers: person.followers + (on ? 1 : -1) },
       on ? `You're following ${person.name}, and we'll tell you when they host something new.` : withStop(`You've unfollowed ${person.name}`));
   };
-  const block = (on: boolean) => void act(
-    () => on ? livePost(`${path}/block`, {}) : liveRequest(`${path}/block`, { method: "DELETE" }),
-    { blockedByMe: on, following: false },
-    on ? `${withStop(`You blocked ${person.name}`)} They can't ask to join your gatherings and you won't see their messages. They aren't told.` : withStop(`You unblocked ${person.name}`));
+  const block = async (on: boolean) => {
+    const done = await act(
+      () => on ? livePost(`${path}/block`, {}) : liveRequest(`${path}/block`, { method: "DELETE" }),
+      { blockedByMe: on, following: false, followers: person.followers - (on && person.following ? 1 : 0) },
+      on ? `${withStop(`You blocked ${person.name}`)} They can't ask to join your gatherings and you won't see their messages. They aren't told.` : withStop(`You unblocked ${person.name}`));
+    // The button that was pressed is gone.
+    if (done) { setMore(false); document.getElementById("main-content")?.focus({ preventScroll: true }); }
+    return done;
+  };
 
-  return <section className="live-panel live-person">
-    <button type="button" className="back" onClick={() => window.history.length > 1 ? window.history.back() : go("discover", "")}>← Back</button>
-    <header className="live-person-head">
+  const first = person.name.split(" ")[0];
+  const letters = Math.max(6, ...person.name.split(/\s+/).map((word) => word.length));
+  const { headline, details } = hostingFacts(person);
+  const empty = !person.bio && !person.interests.length;
+
+  return <article className="mf pp">
+    <button type="button" className="ev-round pp-back" onClick={() => window.history.length > 1 ? window.history.back() : go("discover", "")}><Icon name="back" />Back</button>
+
+    <header className="pp-head" style={{ "--letters": letters } as React.CSSProperties}>
       <Avatar name={person.name} id={person.id} src={person.avatar} size="xl" />
-      <div>
+      <div className="pp-who">
         <h1>{person.name}</h1>
-        {person.host && <p className="live-verified"><svg className="live-verified-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 5l3.5-.4.9 3.4 3 1.9-1.4 3.2 1.4 3.2-3 1.9-.9 3.4-3.5-.4L12 23.5 9.4 21l-3.5.4-.9-3.4-3-1.9 1.4-3.2L2 9.7l3-1.9.9-3.4 3.5.4Z" /><path className="live-verified-tick" d="m8 12.5 2.8 2.8L16.5 9.6" /></svg>Host · ID verified with DigiLocker</p>}
-        <p className="live-person-stats">
-          {person.host && <span>{trackRecord({ name: person.name, verified: true, hosted: person.hosted, rating: person.rating, ratingCount: person.ratingCount })}</span>}
-          {person.host && <span>{person.followers} {person.followers === 1 ? "follower" : "followers"}</span>}
-          <span>Attended {person.attended} {person.attended === 1 ? "gathering" : "gatherings"}</span>
-        </p>
+        {person.host && <p><VerifiedMark />Host · ID verified with DigiLocker</p>}
       </div>
-    </header>
-    {person.bio && <p className="live-person-bio">{person.bio}</p>}
-    {person.interests.length > 0 && <ul className="live-person-interests" aria-label="Interests">{person.interests.map((i) => <li key={i}>{i}</li>)}</ul>}
-    {person.socials && <SocialLinks socials={person.socials} name={person.name} />}
-
-    {self ? <div className="live-next-step"><p>This is how others see your profile.</p><a className="secondary" {...linkTo("profile")}>Edit profile</a></div>
-      : person.blockedByMe ? <div className="live-next-step"><p>{withStop(`You blocked ${person.name}`)} They can&apos;t ask to join your gatherings, and their messages are hidden from you.</p><button type="button" className="secondary" disabled={busy} onClick={() => block(false)}>Unblock</button></div>
-      : <div className="live-person-actions">
-        {person.host && (person.following
-          ? <button type="button" className="secondary" disabled={busy} aria-pressed="true" onClick={() => follow(false)}>Following</button>
-          : <button type="button" className="primary" disabled={busy} aria-pressed="false" onClick={() => follow(true)}>Follow</button>)}
-        {userId && <details className="live-person-more">
-          <summary>More</summary>
-          <div>
-            <button type="button" className="live-link-button" disabled={busy} onClick={() => block(true)}>Block {person.name}</button>
-            <button type="button" className="live-link-button" onClick={() => setReporting(true)}>Report {person.name}</button>
-          </div>
-        </details>}
+      {self ? <div className="pp-note"><p>This is how others see your profile.</p><a className="mf-btn mf-btn--quiet mf-btn--small" {...linkTo("profile")}>Edit profile</a></div>
+        : person.blockedByMe ? <div className="pp-note"><p>{withStop(`You blocked ${person.name}`)} They can&apos;t ask to join your gatherings, and their messages are hidden from you.</p><button type="button" className="mf-btn mf-btn--quiet mf-btn--small" disabled={busy} onClick={() => void block(false)}>Unblock</button></div>
+        : <div className="pp-actions">
+          {person.host && <button type="button" className={`mf-btn${person.following ? " mf-btn--quiet" : ""}`} disabled={busy} aria-pressed={Boolean(person.following)} onClick={() => follow(!person.following)}>{person.following ? <><Icon name="check" />Following</> : "Follow"}</button>}
+          {userId && <button type="button" className="mf-btn mf-btn--quiet" aria-expanded={more} aria-controls="person-more" onClick={() => { setMore(!more); setReporting(false); }}>More</button>}
+        </div>}
+      {more && !self && !person.blockedByMe && <div className="pp-more" id="person-more">
+        {reporting ? <ReportForm hint={`Only our team reads this. ${withStop(`We don't tell ${person.name}`)}`} onCancel={() => setReporting(false)} onSend={async (reason) => {
+          try { await livePost(`${path}/report`, { reason }); } catch { return false; }
+          setReporting(false); setMore(false);
+          setNotice("Report sent. Our team reviews every report privately.");
+          document.getElementById("main-content")?.focus();
+          return true;
+        }} /> : <>
+          <button type="button" className="mf-btn mf-btn--quiet mf-btn--small" onClick={() => setReporting(true)}>Report {person.name}</button>
+          <ConfirmAction label={`Block ${person.name}`} question={`Block ${person.name}?`} yes={`Block ${first}`} no="Don't block" onConfirm={() => block(true)}>
+            They can&apos;t ask to join your gatherings, and you won&apos;t see their messages.{person.host && " If you follow each other, that ends."} They aren&apos;t told, and you can undo it here.
+          </ConfirmAction>
+        </>}
       </div>}
+    </header>
 
-    {reporting && <form className="live-report-form" onSubmit={(e) => {
-      e.preventDefault();
-      const form = e.currentTarget;
-      const reason = String(new FormData(form).get("reason") || "");
-      void act(() => livePost(`${path}/report`, { reason }), {}, "Report sent. Our team reviews every report privately.").then(() => { setReporting(false); });
-    }}>
-      <label>What happened? <textarea name="reason" required maxLength={2000} rows={4} /></label>
-      <p className="live-hint">Reports are private: {person.name} won&apos;t know. For immediate danger, contact local emergency services.</p>
-      <div className="live-confirm-actions"><button className="primary" disabled={busy}>Send report</button><button type="button" className="secondary" onClick={() => setReporting(false)}>Cancel</button></div>
-    </form>}
-
-    {person.host && <>
-      <h2>Upcoming gatherings</h2>
-      {person.upcoming.length ? <div className="live-grid">
-        {person.upcoming.map((item) => <a className="live-event-card" key={item.id} {...linkTo("event", item.id)}>
-          <LiveArt event={item} thumbnail />
-          <span className="eyebrow">{item.category} · {item.city}</span>
-          <strong>{item.title}</strong>
-          <span className="live-card-meta">{dateLabel(item.date)} · {timeLabel(item.time)} IST · {item.area}</span>
-          <span className="live-card-price">{item.priceInr ? `₹${item.priceInr.toLocaleString("en-IN")}` : "Free"}{item.spotsLeft !== undefined && ` · ${spotsText(item)}`}</span>
-        </a>)}
-      </div> : <p className="live-hint">Nothing coming up right now.{!self && person.host && !person.following && " Follow to hear when there's something new."}</p>}
-    </>}
-  </section>;
+    <div className="pp-main">
+      <section className="pp-facts" data-host={person.host || undefined} aria-label="On Mehfil">
+        <p>{headline}</p>
+        <ul>{details.map((fact) => <li key={fact}>{fact}</li>)}</ul>
+        {self && person.host && person.rating === undefined && <p className="mf-hint">Your average rating shows here once you have 3 ratings.</p>}
+      </section>
+      {person.bio && <p className="pp-bio">{person.bio}</p>}
+      {self && empty && <p className="mf-hint">You haven&apos;t written anything about yourself yet. A line or two helps hosts and guests know who&apos;s coming.</p>}
+      {person.interests.length > 0 && <section><h2>Into</h2><ul className="pp-interests" aria-label="Interests">{person.interests.map((i) => <li key={i}>{i}</li>)}</ul></section>}
+      {Object.values(person.socials || {}).some(Boolean) && <section><h2>Elsewhere</h2><SocialLinks socials={person.socials} name={person.name} /></section>}
+      {person.host && <section>
+        <h2>Coming up</h2>
+        {person.upcoming.length ? <div className="mf-grid">{person.upcoming.map(({ hostInfo: _host, ...item }) => <GatheringCard key={item.id} event={item} {...linkTo("event", item.id)} />)}</div>
+          : <p className="mf-hint">Nothing coming up right now.{!self && !person.following && !person.blockedByMe && ` Follow ${first} to hear when there's something new.`}</p>}
+      </section>}
+    </div>
+  </article>;
 }

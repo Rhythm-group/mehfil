@@ -141,3 +141,11 @@ test("Payments: endpoints need sign-in, the sync needs the schedule's secret, we
     assert.match(forged.headers.get("location") || "", /\/events\/$/);
   });
 });
+
+test("money paid in person is still the host's to give back once it's owed", () => {
+  const cash = { payment_amount: 300, payment_status: "refund_due", status: "cancelled" };
+  assert.equal(paymentOf(cash)?.method, "cash");
+  assert.equal(paymentOf({ ...cash, payment_status: "refunded" })?.method, "cash");
+  assert.equal(paymentOf({ ...cash, gateway_payment_id: "pay_1" })?.method, "online");
+  assert.equal(paymentOf({ ...cash, payment_status: "due" })?.method, undefined);
+});

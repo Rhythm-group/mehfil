@@ -2,34 +2,45 @@
 
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { dateLabel, timeLabel } from "@/lib/formatters";
+import { Icon, SeatDots } from "@/components/live/Art";
+import ConfirmAction from "@/components/live/ConfirmAction";
 import { useLive } from "@/components/live/LiveContext";
+import { HostPayment } from "@/components/live/Payments";
 import { livePost } from "@/lib/api/live";
+import { dateLabel, rupees, timeLabel } from "@/lib/formatters";
+import { doorState, entryCode, hostProblem } from "@/lib/hosting";
 import { isNetworkError, passHash, queueCheckIn, queuedCheckIns } from "@/lib/offline";
 import type { Request } from "@/types/domain";
 
-/** Whether a guest's place still needs paying (or the host hasn't confirmed it yet). */
+type Result = { tone: "good" | "bad"; title: string; text?: string; guestId?: string };
+/** A reason of this screen's own, already in words for the host. */
+class DoorProblem extends Error {}
+
 const unpaid = (r: Request) => r.payment?.status === "due";
-const unpaidText = (r: Request) => `₹${(r.payment?.online ?? r.payment?.amount ?? 0).toLocaleString("en-IN")} due online`;
+const nameOf = (r?: Request) => r?.guestName || "Guest";
+const first = (r?: Request) => nameOf(r).split(" ")[0];
 
 /**
  * Door check-in for the host: scan a pass, type its code, or pick a guest by name. Without signal,
  * passes are matched on this phone and check-ins are queued until it is back online.
  */
 export default function CheckinView() {
-  const { event, isHost, busy, setBusy, go, showError, setNotice, today, state, reload } = useLive();
+  const { event, isHost, busy, setBusy, linkTo, setNotice, today, nowTime, state, reload } = useLive();
   const [camera, setCamera] = useState(false);
   const [query, setQuery] = useState("");
+  const [code, setCode] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
   const [queued, setQueued] = useState(queuedCheckIns);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
   const eventId = event?.id;
 
+  // Always by name, arrived or not, so nobody moves while the host is looking for them.
   const guests = state.requests
     .filter((r) => r.eventId === eventId && r.status === "approved")
-    .sort((a, b) => (a.guestName || "").localeCompare(b.guestName || ""));
+    .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   const waiting = queued.filter((q) => q.eventId === eventId);
   const arrived = new Set([...guests.filter((g) => g.checkedIn).map((g) => g.id), ...waiting.map((q) => q.requestId)]);
-  const nameOf = (id?: string) => guests.find((g) => g.id === id || g.user === id)?.guestName || "Guest";
 
   // Back online, the app sends queued check-ins; refresh what this screen shows.
   useEffect(() => {
@@ -39,42 +50,43 @@ export default function CheckinView() {
     return () => { window.removeEventListener("online", refresh); window.clearInterval(timer); };
   }, []);
 
+  // The button or camera that led here is gone, so the answer takes the focus.
+  useEffect(() => { if (result) resultRef.current?.focus({ preventScroll: true }); }, [result]);
+
+  /** Resolves to whether they're in. */
   const checkIn = async (target: { pass?: string; requestId?: string }) => {
-    if (!eventId) return;
+    if (!eventId) return false;
     setBusy(true);
     setNotice("");
-    // Payment is between guest and host, so an unpaid guest isn't blocked, but the host decides knowingly.
-    const listed = target.requestId ? guests.find((g) => g.id === target.requestId) : undefined;
-    if (listed && unpaid(listed) && !window.confirm(`${listed.guestName || "This guest"} hasn't paid yet (${unpaidText(listed)}). Check them in anyway? If they pay you in cash, mark it in Host studio.`)) {
-      setBusy(false);
-      return;
-    }
+    setResult(null);
     try {
       try {
-        const result = await livePost<{ guestId: string }>("/organizer/check-in",
+        const done = await livePost<{ guestId: string }>("/organizer/check-in",
           target.requestId ? { eventId, requestId: target.requestId } : { eventId, qrToken: target.pass });
-        const scanned = listed || guests.find((g) => g.user === result.guestId && !g.companionOf);
-        setNotice(`${nameOf(target.requestId || result.guestId)} checked in.${scanned && unpaid(scanned) ? ` Their payment isn't confirmed yet (${unpaidText(scanned)}).` : ""}`);
+        const guest = guests.find((g) => target.requestId ? g.id === target.requestId : g.user === done.guestId);
         await reload().catch(() => undefined);
+        setResult({ tone: "good", title: `${nameOf(guest)} is checked in`, guestId: guest?.id });
       } catch (error) {
         if (!isNetworkError(error)) throw error;
         // No signal: check the pass against the guest list saved on this phone.
         let guest = target.requestId ? guests.find((g) => g.id === target.requestId) : undefined;
         if (!guest && target.pass) {
           if (!guests.some((g) => g.passHashes?.length)) {
-            throw new Error("Without signal, passes can be checked only if this phone opened Mehfil with signal today or yesterday. Check the guest in by name below.");
+            throw new DoorProblem("There's no signal, and this phone hasn't saved today's passes. Check them in by name instead.");
           }
           const hash = await passHash(target.pass);
           guest = guests.find((g) => g.passHashes?.includes(hash));
         }
-        if (!guest) throw new Error("This pass isn't on the guest list for this gathering.");
-        if (arrived.has(guest.id)) throw new Error(`${guest.guestName || "This guest"} is already checked in.`);
+        if (!guest) throw new DoorProblem("This pass isn't on the guest list for this gathering.");
+        if (arrived.has(guest.id)) throw new DoorProblem(`${nameOf(guest)} is already checked in.`);
         queueCheckIn({ eventId, requestId: guest.id, at: new Date().toISOString() });
         setQueued(queuedCheckIns());
-        setNotice(`${guest.guestName || "Guest"} checked in. Saved on this phone; it syncs when you're back online.${unpaid(guest) ? ` Their payment isn't confirmed yet (${unpaidText(guest)}).` : ""}`);
+        setResult({ tone: "good", title: `${nameOf(guest)} is checked in`, text: "Saved on this phone. It syncs when you're back online.", guestId: guest.id });
       }
+      return true;
     } catch (error) {
-      showError(error);
+      setResult({ tone: "bad", title: "Not checked in", text: error instanceof DoorProblem ? error.message : hostProblem((error as Error)?.message || "") });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -111,7 +123,7 @@ export default function CheckinView() {
         tick();
       } catch {
         setCamera(false);
-        showError("Camera unavailable. Enter the guest's code, or check them in by name.");
+        setResult({ tone: "bad", title: "The camera didn't open.", text: "Allow it in your browser's settings, or use their code or name." });
       }
     })();
     return () => {
@@ -123,45 +135,66 @@ export default function CheckinView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, eventId, isHost]);
 
-  if (!event || !isHost) return <section className="live-panel"><button className="back" onClick={() => go("host")}>← Host studio</button><p>Only the host can check guests in.</p></section>;
+  if (!event || !isHost) return <section className="mf dr"><a className="ev-round hm-back" {...linkTo("host")}><Icon name="back" />Host studio</a><div className="disc-empty"><h1>Door check-in</h1><p>Only the host can check guests in.</p></div></section>;
 
-  const shown = guests.filter((g) => !query || (g.guestName || "").toLowerCase().includes(query.trim().toLowerCase()));
-  const share = guests.length ? Math.round((arrived.size / guests.length) * 100) : 0;
-  return <section className="live-panel live-checkin">
-    <button className="back" onClick={() => go("host", event.id)}>← Host studio</button>
-    <h1>Door check-in</h1>
-    <p className="live-checkin-event">{event.title} · {dateLabel(event.date)}, {timeLabel(event.time)} IST</p>
-    {guests.length > 0 && <div className="live-arrivals">
-      <p><strong>{arrived.size} of {guests.length}</strong> {guests.length === 1 ? "guest" : "guests"} arrived</p>
-      <div className="live-arrivals-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>
+  const door = doorState(event, today, nowTime);
+  const open = door.state === "open";
+  const shown = guests.filter((g) => nameOf(g).toLowerCase().includes(query.trim().toLowerCase()));
+  const resultGuest = guests.find((g) => g.id === result?.guestId);
+
+  return <section className="mf dr" data-open={open || undefined}>
+    <div className="dr-head">
+      <a className="ev-round hm-back" {...linkTo("host", event.id)}><Icon name="back" />Guest list</a>
+      <h1>{!guests.length ? "Door check-in" : door.state === "before" ? `${guests.length} coming` : `${arrived.size} of ${guests.length} here`}</h1>
+      <SeatDots taken={arrived.size} total={guests.length} />
+      <p>{event.title}, {dateLabel(event.date)}, {timeLabel(event.time)}</p>
+    </div>
+
+    {result && <div ref={resultRef} className="dr-result" data-tone={result.tone} tabIndex={-1} role={result.tone === "bad" ? "alert" : "status"}>
+      <Icon name={result.tone === "good" ? "check" : "close"} size={28} />
+      <div><strong>{result.title}</strong>{result.text && <p>{result.text}</p>}{resultGuest && <HostPayment request={resultGuest} />}</div>
+      <button type="button" className="ev-round" aria-label="Dismiss" onClick={() => setResult(null)}><Icon name="close" /></button>
     </div>}
-    {event.date !== today ? <p className="live-next-step">Check-in opens on {dateLabel(event.date)}, two hours before the start. Open this page with signal that day and it works even if the venue has none.</p> : <>
-      {waiting.length > 0 && <p className="live-checkin-queued" role="status">{waiting.length} {waiting.length === 1 ? "check-in is" : "check-ins are"} saved on this phone and will sync when you&apos;re back online.</p>}
-      <div className="live-checkin-scan">
-        {!camera ? <button className="primary" onClick={() => setCamera(true)}>Scan a pass</button>
-          : <><video ref={videoRef} playsInline muted className="live-video" aria-label="QR camera preview" /><button className="secondary" onClick={() => setCamera(false)}>Stop camera</button></>}
-        <form className="live-checkin-code" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; void checkIn({ pass: String(new FormData(form).get("pass")) }).then(() => form.reset()); }}>
-          <label>Or type the entry code <input name="pass" required autoComplete="off" autoCapitalize="characters" placeholder="MF-…" /></label>
-          <button className="secondary" disabled={busy}>Check in</button>
+
+    <div className="dr-scan">
+      {open ? <>
+        {camera && <video ref={videoRef} playsInline muted className="dr-video" aria-label="Camera, looking for a pass" />}
+        <div className="dr-bar"><button type="button" className={`mf-btn${camera ? " mf-btn--quiet" : ""}`} disabled={busy && !camera} onClick={() => { setResult(null); setCamera(!camera); if (!camera) window.scrollTo({ top: 0 }); }}>
+          {camera ? "Stop camera" : <><Icon name="scan" />{result ? "Scan next pass" : "Scan a pass"}</>}
+        </button></div>
+        <form onSubmit={(e) => { e.preventDefault(); if (entryCode(code)) void checkIn({ pass: entryCode(code) }).then((done) => { if (done) setCode(""); }); }}>
+          <label className="mf-field" htmlFor="entry-code">Or type their entry code</label>
+          <div><input id="entry-code" className="mf-input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="MF-" />
+            <button className="mf-btn mf-btn--quiet" disabled={busy}>Check in</button></div>
         </form>
-      </div>
-    </>}
-    <h2>Guests</h2>
-    {guests.length > 6 && <label className="live-checkin-search">Find a guest <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Type a name" /></label>}
-    {!guests.length ? <p className="live-hint">No confirmed guests yet.</p>
-      : <ul className="live-guest-list">
-        {shown.map((guest) => <li key={guest.id} data-arrived={arrived.has(guest.id) || undefined}>
-          <span className="live-guest-name">{guest.guestName || "Guest"}{guest.companionOf && <span className="live-chip">+1 of {guests.find((g) => g.id === guest.companionOf)?.guestName?.split(" ")[0] || "a guest"}</span>}
-            {/* At the door the host can see who still owes, and settle it in Host studio. */}
-            {guest.payment?.status === "due" && <span className="live-chip live-chip--attention">Not paid yet</span>}
-            {guest.payment?.status === "pay-at-venue" && <span className="live-chip">Pays ₹{guest.payment.amount.toLocaleString("en-IN")} here</span>}</span>
-          {arrived.has(guest.id)
-            ? <span className="live-guest-status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{waiting.some((q) => q.requestId === guest.id) ? "Arrived · not synced yet" : "Arrived"}</span>
-            : event.date === today
-              ? <button type="button" className="secondary" disabled={busy} onClick={() => void checkIn({ requestId: guest.id })} aria-label={`Check in ${guest.guestName || "guest"}`}>Check in</button>
-              : <span className="live-guest-status live-guest-status--waiting">Not yet</span>}
-        </li>)}
-        {!shown.length && <li className="live-hint">No guest matches “{query}”.</li>}
+      </> : <p className="ev-status">{door.state === "before"
+        ? <span><strong>Check-in opens {event.date === today ? "" : `on ${dateLabel(event.date)} `}at {timeLabel(door.opens)}.</strong> Open this page that day while you have signal, and it works even if the venue has none.</span>
+        : <strong>Check-in has closed.</strong>}</p>}
+    </div>
+
+    <div className="dr-guests">
+      <h2>Guests</h2>
+      {waiting.length > 0 && <p className="ev-status" role="status">{waiting.length} {waiting.length === 1 ? "check-in is" : "check-ins are"} saved on this phone and will sync when you&apos;re back online.</p>}
+      {guests.length > 6 && <div className="dr-find"><label className="mf-field" htmlFor="find-guest">Find a guest</label><input id="find-guest" type="search" className="mf-input" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
+      {!guests.length ? <p>Nobody has a place yet.</p> : <ul className="hm-people">
+        {shown.map((guest) => {
+          const here = arrived.has(guest.id);
+          const label = `Check in ${nameOf(guest)}`;
+          return <li key={guest.id} data-arrived={here || undefined}>
+            <div className="hm-who">
+              <h3>{nameOf(guest)}</h3>
+              {guest.companionOf && <p>{first(guests.find((g) => g.id === guest.companionOf))}&apos;s +1</p>}
+              {here && <p><Icon name="check" size={18} />{waiting.some((q) => q.requestId === guest.id) ? "Arrived, not synced yet" : "Arrived"}</p>}
+              <HostPayment request={guest} />
+            </div>
+            {!here && open && (unpaid(guest)
+              ? <ConfirmAction calm label="Check in" aria={label} question={`${first(guest)} hasn't paid the ${rupees(guest.payment!.online ?? guest.payment!.amount)} due online.`} yes="Check in anyway" no="Not yet"
+                onConfirm={() => checkIn({ requestId: guest.id })}>If they pay you in person, mark it here too.</ConfirmAction>
+              : <button type="button" className="mf-btn mf-btn--strong mf-btn--small" disabled={busy} aria-label={label} onClick={() => void checkIn({ requestId: guest.id })}>Check in</button>)}
+          </li>;
+        })}
+        {!shown.length && <li>Nobody called &ldquo;{query.trim()}&rdquo; is on the list.</li>}
       </ul>}
+    </div>
   </section>;
 }

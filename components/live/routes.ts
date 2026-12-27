@@ -3,6 +3,9 @@ export type Route = { view: View; id: string };
 
 const views: View[] = ["discover", "event", "plans", "host", "create", "room", "pass", "checkin", "reviews", "profile", "person"];
 
+/** Where people without an account browse gatherings: the landing page. */
+export const PUBLIC_BROWSE = "/#gatherings";
+
 /** The URL for a screen. Screens without their own page use a `/events#view=…` fragment. */
 export function pathFor(view: View, id = "") {
   if (view === "discover") return "/events";
@@ -32,15 +35,19 @@ export function routeFromPath(pathname: string): Route | null {
   return null;
 }
 
-export function currentRoute(): Route {
-  if (typeof window === "undefined") return { view: "discover", id: "" };
-  if (window.location.hash.startsWith("#view=")) {
-    const params = new URLSearchParams(window.location.hash.slice(1));
+/** The screen a full address points at, including the ones kept after the # and drafts. */
+export function routeFromUrl(url: URL): Route | null {
+  if (url.hash.startsWith("#view=")) {
+    const params = new URLSearchParams(url.hash.slice(1));
     const view = params.get("view") as View;
     return { view: views.includes(view) ? view : "discover", id: params.get("event") || "" };
   }
-  const route = routeFromPath(window.location.pathname) || { view: "discover", id: "" };
-  if (route.view === "create") route.id = new URLSearchParams(window.location.search).get("draft") || "";
-  if (route.view === "host") route.id = new URLSearchParams(window.location.search).get("event") || "";
+  const route = routeFromPath(url.pathname);
+  if (route?.view === "create") route.id = url.searchParams.get("draft") || "";
+  if (route?.view === "host") route.id = url.searchParams.get("event") || "";
   return route;
+}
+
+export function currentRoute(): Route {
+  return (typeof window !== "undefined" && routeFromUrl(new URL(window.location.href))) || { view: "discover", id: "" };
 }

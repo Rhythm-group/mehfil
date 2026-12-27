@@ -1,3 +1,5 @@
+> **Superseded (December 2026).** The current direction is photo-first and lives in [docs/design-system.md](docs/design-system.md). This scrapbook specification is kept for its product context only.
+
 # Mehfil — Visual Design System & Product UI Specification
 
 > **Document status:** Updated visual direction and implementation specification  

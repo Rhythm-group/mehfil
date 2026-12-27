@@ -16,7 +16,7 @@ export function SocialLinks({ socials, name }: { socials: Socials; name: string 
   const present = SOCIAL_NETWORKS.filter((n) => socials[n.key]);
   if (!present.length) return null;
   const first = name.split(" ")[0];
-  return <ul className="live-socials" aria-label={`${first}'s social profiles`}>
+  return <ul className="pp-socials" aria-label={`${first}'s social profiles`}>
     {present.map((n) => <li key={n.key}>
       <a href={socialUrl(n.key, socials[n.key]!)} target="_blank" rel="noopener noreferrer nofollow ugc"
         aria-label={`${first} on ${n.label}: ${n.key === "linkedin" ? socials[n.key] : `@${socials[n.key]}`} (opens in a new tab)`}>
@@ -43,18 +43,18 @@ export function readSocialFields(form: FormData): { socials: Record<SocialKey, s
 
 /** The socials part of the profile form. */
 export function SocialFields({ socials, errors }: { socials?: Socials; errors: SocialErrors }) {
-  return <fieldset className="live-social-fields">
-    <legend>Socials <span className="live-optional">(optional)</span></legend>
-    <p className="live-hint">Shown publicly on your profile, so people you meet can find you. Paste a profile link or type a username.</p>
-    {SOCIAL_NETWORKS.map((n) => {
+  return <fieldset className="mf-group">
+    <legend className="mf-field">Socials</legend>
+    <p className="mf-hint">Anyone can see these on your profile. Type a username or paste the link.</p>
+    <div className="pf-socials">{SOCIAL_NETWORKS.map((n) => {
       const id = `social-${n.key}`;
       const error = errors[n.key];
-      return <div className="live-social-field" key={n.key}>
+      return <div className="mf-group" key={n.key}>
         <label htmlFor={id}><SocialIcon network={n.key} />{n.label}</label>
-        <input id={id} name={`social_${n.key}`} defaultValue={socials?.[n.key] || ""} autoComplete="off" autoCapitalize="none" spellCheck={false}
-          maxLength={300} placeholder={n.example} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
-        {error && <p className="live-field-error" id={`${id}-error`} role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg>{error}</p>}
+        <input id={id} name={`social_${n.key}`} className="mf-input" defaultValue={socials?.[n.key] || ""} autoComplete="off" autoCapitalize="none" spellCheck={false}
+          maxLength={300} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
+        {error && <p className="mf-error" id={`${id}-error`}>{error}</p>}
       </div>;
-    })}
+    })}</div>
   </fieldset>;
 }

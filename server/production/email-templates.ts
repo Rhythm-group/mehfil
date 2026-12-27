@@ -19,24 +19,27 @@ type Layout = {
  */
 export function renderEmail(layout: Layout) {
   const { title, body, details, cta, reason, settingsUrl, unsubscribe } = layout;
+  const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;";
   const unsubscribeHtml = unsubscribe
-    ? ` · <a href="${escape(unsubscribe.url)}" style="color:#5f5f66;">Stop ${escape(CATEGORY_LABELS[unsubscribe.category])}</a>` : "";
+    ? `<br><a href="${escape(unsubscribe.url)}" style="color:#625c55;">Stop ${escape(CATEGORY_LABELS[unsubscribe.category])}</a>` : "";
+  // The hidden line is what inboxes show next to the subject. Text on the orange button is dark: white is too faint on it.
   const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escape(title)}</title></head>
-<body style="margin:0;padding:0;background:#f4f4f5;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;"><tr><td align="center" style="padding:24px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
-<tr><td style="padding:28px 28px 8px;font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#171717;">mehfil<span style="color:#7130c4;">&#10035;</span></td></tr>
-<tr><td style="padding:8px 28px 0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;">
-<h1 style="margin:0 0 12px;font-size:21px;line-height:1.3;color:#171717;font-weight:700;">${escape(title)}</h1>
-<p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#3f3f46;">${escape(body)}</p>
-${details ? `<p style="margin:0 0 20px;padding:12px 14px;background:#f4f4f5;border-radius:8px;font-size:15px;line-height:1.4;color:#171717;">${escape(details)}</p>` : ""}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 28px;"><tr><td style="border-radius:8px;background:#7130c4;">
-<a href="${escape(cta.url)}" style="display:inline-block;padding:12px 20px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${escape(cta.label)}</a>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escape(title)}</title></head>
+<body style="margin:0;padding:0;background:#f3f1ee;">
+<div style="display:none;max-height:0;overflow:hidden;">${escape(body)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1ee;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#ffffff;border-radius:20px;">
+<tr><td style="padding:28px 28px 0;${font}font-size:26px;line-height:1;font-weight:900;letter-spacing:-1px;color:#141210;">mehfil<span style="color:#ff5c22;">.</span></td></tr>
+<tr><td style="padding:28px 28px 32px;${font}color:#141210;">
+<h1 style="margin:0 0 14px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.5px;word-break:break-word;">${escape(title)}</h1>
+<p style="margin:0 0 20px;font-size:17px;line-height:1.5;word-break:break-word;">${escape(body)}</p>
+${details ? `<p style="margin:0 0 24px;padding:16px 18px;background:#f3f1ee;border-radius:14px;font-size:17px;line-height:1.4;font-weight:700;word-break:break-word;">${escape(details)}</p>` : ""}
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:14px;background:#ff5c22;">
+<a href="${escape(cta.url)}" style="display:inline-block;padding:15px 26px;font-size:17px;line-height:1.3;font-weight:700;color:#141210;text-decoration:none;border-radius:14px;">${escape(cta.label)}</a>
 </td></tr></table>
 </td></tr>
-<tr><td style="padding:16px 28px 24px;border-top:1px solid #e4e4e7;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5f5f66;">
-${escape(reason)}<br><a href="${escape(settingsUrl)}" style="color:#5f5f66;">Email settings</a>${unsubscribeHtml}
+<tr><td style="padding:20px 28px 26px;border-top:1px solid #e4dfd9;${font}font-size:14px;line-height:1.6;color:#625c55;">
+${escape(reason)}<br><a href="${escape(settingsUrl)}" style="color:#625c55;">Email settings</a>${unsubscribeHtml}
 </td></tr>
 </table></td></tr></table>
 </body></html>`;

@@ -17,7 +17,8 @@ function timeAgo(iso: string, now = Date.now()) {
 
 /** News about the user's requests and gatherings, in the header. Opening it marks everything read. */
 export default function NotificationBell() {
-  const { state, setState, linkTo, go } = useLive();
+  const { state, setState, linkTo } = useLive();
+  const settings = linkTo("profile");
   const [open, setOpen] = useState(false);
   // Notices that were new when the panel opened keep their dot until it closes.
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -56,7 +57,7 @@ export default function NotificationBell() {
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></svg>
       {unread > 0 && <span className="live-bell-count" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
     </button>
-    {open && <div ref={panel} id={panelId} className="live-bell-panel" role="region" aria-label="Notifications" tabIndex={-1}>
+    {open && <div ref={panel} id={panelId} className="mf live-bell-panel" role="region" aria-label="Notifications" tabIndex={-1}>
       <h2>Notifications</h2>
       {state.notifications.length ? <ul>
         {state.notifications.map((notice) => {
@@ -72,7 +73,13 @@ export default function NotificationBell() {
           </li>;
         })}
       </ul> : <p className="live-bell-empty">Nothing yet. When a host replies, a place opens up or a gathering is coming up, you&apos;ll see it here.</p>}
-      <button type="button" className="live-link-button live-bell-settings" onClick={() => { setOpen(false); go("profile", ""); }}>Notification settings</button>
+      <a className="live-bell-settings" href={`${settings.href}#notifications`} onClick={(e) => {
+        setOpen(false);
+        settings.onClick(e);
+        if (!e.defaultPrevented) return; // Opened in a new tab.
+        window.history.replaceState(null, "", `${settings.href}#notifications`);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }}>Notification settings</a>
     </div>}
   </div>;
 }

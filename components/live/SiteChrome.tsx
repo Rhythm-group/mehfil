@@ -1,27 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const footerLinks = [
-  ["/legal/guidelines/", "Community guidelines"],
-  ["/legal/host-rules/", "Host rules"],
-  ["/legal/terms/", "Terms"],
-  ["/legal/privacy/", "Privacy"],
-  ["/legal/cookies/", "Cookies"],
-  ["/grievance/", "Report a concern"],
-  ["/credits/", "Photo credits"],
-] as const;
-
-export function SiteFooter() {
-  return <footer className="live-footer"><span>Mehfil</span><nav aria-label="Policies">{footerLinks.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav></footer>;
-}
-
-/** The name with its marigold, the flower at every Indian get-together. */
-export function Wordmark() {
-  return <span className="wordmark">
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="#e4641f">{[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <ellipse key={a} cx="12" cy="5.5" rx="3.4" ry="5" transform={`rotate(${a} 12 12)`} />)}<circle cx="12" cy="12" r="3.2" fill="#1f1b16" /></svg>mehfil
-  </span>;
-}
+import SiteFooter from "@/components/ui/SiteFooter";
+import Wordmark from "@/components/ui/Wordmark";
+import { Icon } from "./Art";
+import { useSignedIn } from "./useSignedIn";
 
 export function ThemeIcon({ theme }: { theme: "light" | "dark" }) {
   return theme === "dark"
@@ -47,17 +30,21 @@ export function useLiveTheme() {
 /** Header, footer and theme for pages that live outside the main app (legal pages, report form). */
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const [theme, toggle] = useLiveTheme();
+  const signedIn = useSignedIn();
   return (
     <div className="live-shell" data-theme={theme}>
       <header className="live-header">
-        <a className="wordmark" href="/events/">mehfil<span className="flower-glyph">✳</span></a>
-        <nav aria-label="Main navigation">
-          <a href="/events/">Discover</a>
-          <a href="/my-gatherings/">My gatherings</a>
-          <a href="/host/">Host</a>
-          <a href="/signin/">Account</a>
-        </nav>
-        <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggle}><ThemeIcon theme={theme} /></button>
+        <a className="live-home" href="/"><Wordmark /></a>
+        {signedIn && <nav aria-label="Main navigation">
+          <a href="/events/"><Icon name="search" size={22} /><span>Discover</span></a>
+          <a href="/my-gatherings/"><Icon name="ticket" size={22} /><span>My gatherings</span></a>
+          <a href="/host/"><Icon name="plus" size={22} /><span>Host</span></a>
+          <a href="/signin/"><Icon name="user" size={22} /><span>Account</span></a>
+        </nav>}
+        <div className="live-header-tools">
+          {!signedIn && <a className="live-signin" href="/signin/">Sign in</a>}
+          <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggle}><ThemeIcon theme={theme} /></button>
+        </div>
       </header>
       <main className="live-app">{children}</main>
       <SiteFooter />

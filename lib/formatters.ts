@@ -24,3 +24,20 @@ export function momentLabel(iso: string): string {
   const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).replace(":00", "").toLowerCase();
   return `${day}, ${time}`;
 }
+
+/** The two parts of a date block: { weekday: "Sun", day: "3" }. */
+export function dayBlock(date: string) {
+  const d = new Date(date + "T12:00:00+05:30");
+  const part = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-IN", { ...options, timeZone: "Asia/Kolkata" });
+  return { weekday: part({ weekday: "short" }), day: part({ day: "numeric" }) };
+}
+
+/** An Indian mobile number as people write it: +91 98765 43210. */
+export function phoneLabel(phone: string) {
+  return phone.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");
+}
+
+/** Rupees as people write them: ₹1,200 or ₹409.44. */
+export function rupees(amount: number) {
+  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}

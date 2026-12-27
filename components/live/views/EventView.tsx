@@ -5,21 +5,28 @@ import CantMakeIt from "@/components/live/CantMakeIt";
 import ShareCard from "@/components/live/ShareCard";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import HostCard from "@/components/live/HostInfo";
+import ReportForm from "@/components/live/ReportForm";
 import VenueMap from "@/components/live/VenueMap";
 import { useEffect, useState } from "react";
-import { dateLabel, timeLabel } from "@/lib/formatters";
-import LiveArt from "@/components/live/LiveArt";
-import { EmptyIcon, useLive } from "@/components/live/LiveContext";
+import { dayBlock, timeLabel } from "@/lib/formatters";
+import { useLive } from "@/components/live/LiveContext";
 import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete, requestStatusText } from "@/lib/live-flow";
 import { priceText } from "@/components/live/listing";
+import { Icon, SeatDots } from "@/components/live/Art";
+import Faces from "@/components/live/Faces";
+import JoinSheet, { joinLabel } from "@/components/live/JoinSheet";
+import YoureIn from "@/components/live/YoureIn";
+import Cover from "@/components/ui/Cover";
+import { priceLabel } from "@/components/ui/GatheringCard";
+import type { Request, RoomMember } from "@/types/domain";
 import CopyInviteButton from "@/components/live/CopyInviteButton";
 import { GuestPayment } from "@/components/live/Payments";
 
 type Quota = { totalCapacity: number; totalTaken: number; availableSpots: number };
 
 export default function EventView() {
-  const { event, eventLoading, mine, isHost, profile, busy, run, go, linkTo, goThroughProfile, inviteJoin, today, nowTime, state, section, route } = useLive();
+  const { event, eventLoading, mine, isHost, profile, busy, run, go, linkTo, goThroughProfile, inviteJoin, today, nowTime, state, section, route, hasRoom } = useLive();
   const [quota, setQuota] = useState<Quota | null>(null);
   // A +1 invite code from the link, kept through signing in.
   const [friendToken, setFriendToken] = useState(() => typeof window === "undefined" ? "" : readFriendInvite(route.id));
@@ -29,21 +36,25 @@ export default function EventView() {
     liveRequest<Quota>(`/events/${encodeURIComponent(event.id)}/quota`).then(setQuota).catch(() => setQuota(null));
   }, [event?.id, state.requests.length]);
 
-  // An invite link (?join=1) scrolls to and focuses the join action.
+  // Who's coming is for the host and confirmed guests only; the server refuses everyone else.
+  const [members, setMembers] = useState<RoomMember[]>([]);
   useEffect(() => {
-    if (!inviteJoin || !event) return;
-    const frame = window.requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLTextAreaElement>("#join-form textarea")
-        || document.querySelector<HTMLElement>(".live-invite-action");
-      target?.scrollIntoView({ block: "center", behavior: "smooth" });
-      target?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [inviteJoin, event?.id, profile?.id]);
+    if (!event || !hasRoom) { setMembers([]); return; }
+    liveRequest<{ members: RoomMember[] }>(`/events/${encodeURIComponent(event.id)}/room`).then((r) => setMembers(r.members || [])).catch(() => setMembers([]));
+  }, [event?.id, hasRoom]);
+  // While a +1 invite is waiting, accepting it is the main action, not asking separately.
+  const [inviteUsable, setInviteUsable] = useState(true);
+  const [joining, setJoining] = useState(false);
+  const [reported, setReported] = useState(false);
 
   if (!event) {
-    return eventLoading ? <p>Loading gathering…</p>
-      : <div className="live-empty"><EmptyIcon /><h1>Gathering not found.</h1><p>It may have been removed, or the link may be incomplete. Ask the person who shared it, or find another gathering.</p><button className="secondary" onClick={() => go("discover", "")}>Browse gatherings</button></div>;
+    return eventLoading ? <p role="status" className="live-hint">Loading gathering…</p>
+      : <section className="mf"><div className="disc-empty">
+        <img className="empty-photo" src="/images/landing/sketch.webp" alt="" />
+        <h1>Gathering not found</h1>
+        <p>It may have been removed, or the link may be incomplete. Ask the person who shared it, or find another one.</p>
+        <a className="mf-btn" {...linkTo("discover")}>See what&apos;s on</a>
+      </div></section>;
   }
 
   const started = eventHasStarted(event.date, event.time, today, nowTime);
@@ -52,76 +63,128 @@ export default function EventView() {
   const hostTools = isHost && section === "host";
   const minAge = Math.max(event.conditions?.minAge || 0, event.adultsOnly ? 18 : 0);
   const eligibility = [minAge ? `${minAge} and over` : "", event.conditions?.studentsOnly ? "Students" : "", event.conditions?.womenOnly ? "Women" : ""].filter(Boolean);
-  const declaration = [event.conditions?.studentsOnly && "a student", event.conditions?.womenOnly && "a woman"].filter(Boolean).join(" and ");
+  const cancelled = event.status === "cancelled";
+  const full = quota ? quota.availableSpots <= 0 : event.spotsLeft === 0;
+  const approved = mine?.status === "approved" && !cancelled;
+  const payDue = approved && mine.payment?.status === "due";
+  const canJoin = !cancelled && !started && !isHost && (!mine || mine.status === "cancelled");
+  const hostName = event.hostInfo?.name.split(" ")[0] || "the host";
+  const { weekday, day } = dayBlock(event.date);
+  const longDate = new Date(`${event.date}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+  const revealed = !event.address.startsWith("Exact address is shared");
+  const back = hostTools ? { ...linkTo("host", event.id), label: "Guest list" } : { ...linkTo("discover"), label: "All gatherings" };
 
-  return <section className="live-panel">
-    {/* Opened from Host studio, hosts get their tools; from Discover, they see what guests see. */}
-    {section === "host" ? <a className="back" {...linkTo("host", event.id)}>← Host studio</a> : <a className="back" {...linkTo("discover")}>← All gatherings</a>}
-    <div className="live-event-hero"><LiveArt event={event} /></div>
-    <p className="eyebrow">{event.category} · {event.area}, {event.city}</p>
-    <h1>{event.title}</h1>
-    <p>{dateLabel(event.date)} · {timeLabel(event.time)}–{timeLabel(event.end)} IST{event.status === "cancelled" ? " · Cancelled" : ""}</p>
-    {event.hostInfo && <HostCard host={event.hostInfo} hostId={event.host} profile={linkTo("person", event.host)} />}
-    <p>{event.description}</p>
-    <p><strong>House rules:</strong> {event.rules}</p>
-    {event.meetingPoint && <p><strong>Meeting point:</strong> {event.meetingPoint}</p>}
-    <p><strong>Address:</strong> {event.address}</p>
-    {event.venuePoint && <VenueMap point={event.venuePoint} title={event.title} />}
-    <p><strong>Price:</strong> {priceText(event.priceInr, event.paymentMode)}{event.priceInr && event.includes ? `. Includes ${event.includes}.` : ""}</p>
-    {eligibility.length > 0 && <p><strong>Who it's for:</strong> {eligibility.join(" · ")}</p>}
-    <p><strong>Joining:</strong> {event.joinMode === "open" ? "Open — places are confirmed straight away." : "The host reviews each request."}</p>
-    {quota && <p className="live-spots"><strong>{quota.totalTaken} going</strong> · {quota.availableSpots > 0 ? `${quota.availableSpots} of ${quota.totalCapacity} places left` : "Full — new requests join the waitlist"}</p>}
-    {hostTools && event.status !== "cancelled" && quota?.totalTaken === 0 && <div className="live-next-step"><strong>Your meetup is live.</strong><p>Share the link with friends or in your community groups to get your first guests.</p></div>}
-    <CopyInviteButton eventId={event.id} title={event.title} primary={hostTools} />
-    {inviteJoin && <p className="live-next-step">You were invited to this meetup. Sign in or request a place below to join.</p>}
-    {mine && !isHost && <div id="payment"><GuestPayment event={event} request={mine} /></div>}
+  const claiming = Boolean(friendToken) && inviteUsable && canJoin;
+  const main = `mf-btn${claiming ? " mf-btn--quiet" : ""}`;
 
-    {friendToken && !activeMine && !isHost && event.status !== "cancelled" && !started && <FriendClaim event={event} token={friendToken} onDone={() => setFriendToken("")} />}
-    {event.status === "cancelled" ? <p>This gathering was cancelled by the host.</p>
-      : hostTools ? <><button className="secondary" onClick={() => go("host", event.id)}>Manage guest list</button>{!started && <ShareCard event={event} kind="hosting" />}</>
-      : isHost ? <p className="live-hosting-note">You&apos;re hosting this gathering. <a {...linkTo("host", event.id)}>Manage it in Host studio →</a></p>
-      : mine && mine.status !== "cancelled" ? <>
-        {mine.companionOf && <p className="live-plus-one-done"><strong>You&apos;re {mine.partnerName ? `${mine.partnerName}'s` : "a friend's"} +1.</strong> Your place goes with theirs.</p>}
-        <p className="live-next-step"><strong>Your status:</strong> {started && ["pending", "waitlisted"].includes(mine.status) ? "Place was not confirmed" : requestStatusText(mine)}.</p>
-        {["pending", "waitlisted"].includes(mine.status) && started ? <p>This gathering has started and your place was not confirmed.</p>
-          : mine.status === "pending" ? <p>The host will review your introduction. Check My gatherings for an update.</p>
-          : mine.status === "waitlisted" ? <p>If a place opens, your status will update automatically.</p> : null}
-        {["declined", "removed"].includes(mine.status) && <p>This request is closed. You can discover another gathering.</p>}
-        {mine.status === "approved" && <><button className="primary" onClick={() => go("room", event.id)}>Open room</button><button className="secondary" onClick={() => go("pass", event.id)}>Entry pass</button>{!started && <AddToCalendar event={event} />}</>}
-        {mine.status === "approved" && !mine.checkedIn && <><ShareCard event={event} kind="going" firstName={profile?.name && profile.name !== "New member" ? profile.name.split(" ")[0] : undefined} /><CantMakeIt event={event} /></>}
-        {["pending", "waitlisted"].includes(mine.status) && !started && <button className="secondary live-danger" disabled={busy} onClick={() => run(() => livePost(`/events/${event.id}/cancel`, {}), "Request cancelled.")}>Cancel request</button>}
+  // The one action for this visitor. On phones it stays at the bottom of the screen with the price.
+  const action = canJoin
+    ? !profile ? <button className={main} onClick={() => goThroughProfile("event", event.id)}>Sign in to join</button>
+      : !profileIsComplete(profile) ? <button className={main} onClick={() => goThroughProfile("event", event.id)}>Complete profile</button>
+      : <button className={main} onClick={() => setJoining(true)}>{joinLabel(event, full)}</button>
+    : approved && !isHost ? <>
+      <button className={`mf-btn${payDue ? " mf-btn--quiet" : ""}`} onClick={() => go("room", event.id)}><Icon name="chat" />Open room</button>
+      <button className="mf-btn mf-btn--quiet" onClick={() => go("pass", event.id)}><Icon name="ticket" />Entry pass</button>
+    </> : null;
+
+  return <article className="mf ev">
+    <div className="ev-photo">
+      <Cover event={event} />
+      <a className="ev-round ev-back" href={back.href} onClick={back.onClick}><Icon name="back" /><span>{back.label}</span></a>
+      {!hostTools && <CopyInviteButton eventId={event.id} title={event.title} icon />}
+    </div>
+
+    <div className="ev-main">
+      <header className="ev-title">
+        <h1>{event.title}</h1>
+        <p>{event.category} in {event.area}{event.city && event.city !== event.area ? `, ${event.city}` : ""}</p>
+        {!event.photo && <p className="mf-hint">The host hasn&apos;t added a photo, so this one is just an example.</p>}
+      </header>
+
+      {cancelled ? <p className="ev-status" data-bad><strong>This gathering was cancelled by the host.</strong></p>
+        : mine && mine.status !== "cancelled" && !isHost ? <GuestStatus mine={mine} started={started} hostName={hostName} payDue={payDue} />
+        : started && !isHost ? <p className="ev-status"><strong>This gathering has started.</strong> New requests are closed.</p>
+        : inviteJoin && canJoin ? <p className="ev-status"><strong>You were invited to this gathering.</strong> Have a look, then {profile ? "ask for a place" : "sign in to ask for a place"}.</p> : null}
+      {mine?.payment && !isHost && <div id="payment"><GuestPayment event={event} request={mine} /></div>}
+      {friendToken && !activeMine && !isHost && !cancelled && !started && <FriendClaim event={event} token={friendToken} onDone={() => setFriendToken("")} onInvalid={() => setInviteUsable(false)} />}
+
+      {hostTools && !cancelled && <section className="ev-host-tools" aria-label="Your gathering">
+        {quota?.totalTaken === 0 && <p className="ev-status"><strong>Your gathering is live.</strong> Share the link with friends or in your community groups to get your first guests.</p>}
+        <div className="ev-buttons">
+          <CopyInviteButton eventId={event.id} title={event.title} primary />
+          <button className="mf-btn mf-btn--quiet" onClick={() => go("host", event.id)}>Manage guest list</button>
+          {!started && <ShareCard event={event} kind="hosting" />}
+        </div>
+      </section>}
+      {isHost && !hostTools && !cancelled && <p className="ev-status">You&apos;re hosting this gathering. <a {...linkTo("host", event.id)}>Manage it in Host studio</a></p>}
+
+      <div className="ev-facts">
+        <div>
+          <time className="ev-date" dateTime={event.date} aria-hidden="true"><small>{weekday}</small><b>{day}</b></time>
+          <p><strong>{longDate}</strong><br />{timeLabel(event.time)}–{timeLabel(event.end)} IST</p>
+        </div>
+        <div>
+          <span className="ev-fact-icon"><Icon name={revealed ? "pin" : "lock"} size={24} /></span>
+          <p><strong>{event.area}{event.city && event.city !== event.area ? `, ${event.city}` : ""}</strong>
+            {event.meetingPoint && <><br />Meet at {event.meetingPoint}</>}
+            <br />{revealed ? event.address : "The exact address shows here on the day, once you have a place"}</p>
+        </div>
+      </div>
+      {event.venuePoint && <VenueMap point={event.venuePoint} title={event.title} />}
+
+      {event.hostInfo && <HostCard host={event.hostInfo} hostId={event.host} profile={linkTo("person", event.host)} />}
+
+      {quota && <div className="ev-places">
+        <SeatDots taken={quota.totalTaken} total={quota.totalCapacity} />
+        <p><strong>{quota.totalTaken} going</strong>, {quota.availableSpots > 0 ? `${quota.availableSpots} of ${quota.totalCapacity} places left` : "and it's full. New requests join the waitlist"}</p>
+        <Faces members={members} />
+      </div>}
+
+      <section><h2>What you&apos;ll do</h2><p className="ev-description">{event.description}</p></section>
+      <section><h2>Good to know</h2><dl className="ev-know">
+        {eligibility.length > 0 && <div><dt>Who it&apos;s for</dt><dd>{eligibility.join(", ")}</dd></div>}
+        <div><dt>Price</dt><dd>{priceText(event.priceInr, event.paymentMode)}{event.priceInr && event.includes ? `. Includes ${event.includes}.` : ""}</dd></div>
+        <div><dt>Joining</dt><dd>{event.joinMode === "open" ? "Places are confirmed straight away" : `${hostName === "the host" ? "The host" : hostName} says yes to each guest`}</dd></div>
+        <div><dt>House rules</dt><dd>{event.rules}</dd></div>
+      </dl></section>
+
+      {approved && !isHost && (!started || !mine.checkedIn) && <section className="ev-going"><h2>Before you go</h2>
         {!started && !mine.companionOf && <FriendInvite event={event} mine={mine} />}
-      </>
-      : started ? <p>This gathering has started. New requests are closed.</p>
-      : profile && !profileIsComplete(profile) ? <div className="live-next-step"><p>Complete your profile before requesting a place.</p><button className="primary live-invite-action" onClick={() => goThroughProfile("event", event.id)}>Complete profile</button></div>
-      : profile ? <form id="join-form" onSubmit={(e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        const note = String(data.get("note"));
-        const answers = (event.questions || []).map((_, i) => String(data.get(`answer${i}`) || ""));
-        run(() => livePost<{ status: string }>(`/events/${event.id}/rsvp`, { note, answers, confirmEligibility: data.get("eligible") === "on", bringFriend: data.get("bringFriend") === "on" }),
-          (result) => (result.status === "approved" ? "Your place is confirmed." : result.status === "waitlisted" ? "You are on the waitlist." : "Your request is waiting for the host.") + (data.get("bringFriend") === "on" ? " Now send your +1 their invite link." : ""));
-      }}>
-        <label>Introduction to the host <textarea name="note" maxLength={1000} required defaultValue="I would love to join." /></label>
-        {event.questions?.map((question, i) => <label key={i}>{question} <textarea name={`answer${i}`} maxLength={500} required rows={2} /></label>)}
-        {declaration && <label className="live-choice"><input type="checkbox" name="eligible" required /><span>I confirm I'm {declaration}, as this gathering is for {eligibility.filter((x) => x === "Students" || x === "Women").join(" and ").toLowerCase()} only.</span></label>}
-        {event.conditions?.friendsWelcome && <label className="live-choice live-choice--described"><input type="checkbox" name="bringFriend" />
-          <span><strong>Bring a friend (+1)</strong><span className="live-hint">You&apos;ll get a link to send them; they accept with their own Mehfil account. If only one place is left, you both join the waitlist.</span></span></label>}
-        {event.priceInr ? <p className="live-hint">{event.paymentMode === "online" || event.paymentMode === "deposit"
-          ? `This gathering costs ₹${event.priceInr.toLocaleString("en-IN")} a place. Once your place is confirmed, you pay ${event.paymentMode === "deposit" ? "half now and the rest at the venue" : "online"} through Razorpay within 24 hours, or the place goes to the next person. Leave more than a day before and your payment comes back automatically.`
-          : `This gathering costs ₹${event.priceInr.toLocaleString("en-IN")} a place, paid to the host at the venue.`}</p> : null}
-        <button className="primary" disabled={busy}>{event.joinMode === "approval" ? "Request a place" : "Reserve a place"}</button>
-      </form>
-      : <button className="primary live-invite-action" onClick={() => goThroughProfile("event", event.id)}>Sign in to join</button>}
+        {!started && <AddToCalendar event={event} />}
+        {!mine.checkedIn && <div className="ev-buttons"><ShareCard event={event} kind="going" firstName={profile?.name && profile.name !== "New member" ? profile.name.split(" ")[0] : undefined} /><CantMakeIt event={event} /></div>}
+      </section>}
+      {activeMine && !approved && !isHost && !started && !cancelled && <div className="ev-buttons">
+        {!activeMine.companionOf && <FriendInvite event={event} mine={activeMine} />}
+        <CantMakeIt event={event} />
+      </div>}
 
-    {profile && <details className="live-report"><summary>Report a safety concern</summary>
-      <p>Your report is stored privately for the team to review. For immediate danger, contact local emergency services.</p>
-      <form onSubmit={(e) => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        const reason = String(new FormData(form).get("reason"));
-        run(() => livePost(`/events/${event.id}/reports`, { reason }), "Report submitted.").then((saved) => { if (saved) form.reset(); });
-      }}><label>What happened? <textarea name="reason" maxLength={2000} required /></label><button className="secondary" disabled={busy}>Submit report</button></form>
-    </details>}
-  </section>;
+      {profile && <details className="ev-report"><summary>Report a safety concern</summary>
+        {reported ? <p className="ev-status" role="status">Report sent. Our team reviews every report privately.</p>
+          : <ReportForm hint="Only our team reads this." onSend={async (reason) => {
+            try { await livePost(`/events/${event.id}/reports`, { reason }); } catch { return false; }
+            setReported(true);
+            return true;
+          }} />}
+      </details>}
+    </div>
+
+    <aside className="ev-act" data-cta={action ? "" : undefined} aria-label="Price and joining">
+      {!(approved && !isHost) && <p className="ev-price"><strong>{priceLabel(event)}</strong>{event.priceInr ? <span>{event.paymentMode === "online" ? "Pay online" : event.paymentMode === "deposit" ? "Half now, half there" : "Pay at the venue"}</span> : <span>{full ? "Full" : event.area}</span>}</p>}
+      {action && <div className="ev-act-buttons">{action}</div>}
+    </aside>
+
+    {joining && canJoin && <JoinSheet event={event} full={full} onClose={() => setJoining(false)} />}
+    {approved && !isHost && !payDue && !started && !mine.checkedIn && <YoureIn event={event} request={mine} members={members} />}
+  </article>;
+}
+
+/** Where this guest stands, in one or two sentences. */
+function GuestStatus({ mine, started, hostName, payDue }: { mine: Request; started: boolean; hostName: string; payDue: boolean }) {
+  if (["pending", "waitlisted"].includes(mine.status) && started) return <p className="ev-status"><strong>This gathering has started</strong> and your place was not confirmed.</p>;
+  if (mine.status === "pending") return <p className="ev-status"><strong>Waiting for {hostName} to say yes.</strong> You&apos;ll see the answer here and in My gatherings.</p>;
+  if (mine.status === "waitlisted") return <p className="ev-status"><strong>You&apos;re on the waitlist.</strong> If a place opens, this page updates by itself.</p>;
+  if (mine.status === "declined" || mine.status === "removed") return <p className="ev-status"><strong>{requestStatusText(mine)}.</strong> This request is closed, but there are other gatherings to join.</p>;
+  if (payDue) return null; // The payment card says what to do.
+  return <p className="ev-status" data-good><Icon name="check" /><span><strong>{mine.checkedIn ? "You're checked in." : mine.status === "approved" ? "You're going." : `${requestStatusText(mine)}.`}</strong>
+    {mine.companionOf && ` You're ${mine.partnerName ? `${mine.partnerName}'s` : "a friend's"} +1. Your place goes with theirs.`}</span></p>;
 }

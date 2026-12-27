@@ -14,8 +14,6 @@ type Network = {
   /** Pasted profile addresses we recognise, capturing the username. */
   hosts: RegExp;
   url: (handle: string) => string;
-  /** Shown under the field. */
-  example: string;
 };
 
 export const SOCIAL_NETWORKS: Network[] = [
@@ -23,25 +21,25 @@ export const SOCIAL_NETWORKS: Network[] = [
     key: "instagram", label: "Instagram",
     pattern: /^(?!.*\.\.)(?!\.)(?!.*\.$)[A-Za-z0-9._]{1,30}$/,
     hosts: /^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([^/?#]+)/i,
-    url: (h) => `https://www.instagram.com/${h}/`, example: "your.username or instagram.com/your.username",
+    url: (h) => `https://www.instagram.com/${h}/`,
   },
   {
     key: "snapchat", label: "Snapchat",
     pattern: /^[A-Za-z][A-Za-z0-9._-]{1,13}[A-Za-z0-9]$/,
     hosts: /^(?:https?:\/\/)?(?:www\.)?snapchat\.com\/(?:add\/)?([^/?#]+)/i,
-    url: (h) => `https://www.snapchat.com/add/${h}`, example: "your username or snapchat.com/add/username",
+    url: (h) => `https://www.snapchat.com/add/${h}`,
   },
   {
     key: "linkedin", label: "LinkedIn",
     pattern: /^[A-Za-z0-9-]{3,100}$/,
     hosts: /^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^/?#]+)/i,
-    url: (h) => `https://www.linkedin.com/in/${h}/`, example: "linkedin.com/in/your-name",
+    url: (h) => `https://www.linkedin.com/in/${h}/`,
   },
   {
     key: "x", label: "X (Twitter)",
     pattern: /^[A-Za-z0-9_]{1,15}$/,
     hosts: /^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/([^/?#]+)/i,
-    url: (h) => `https://x.com/${h}`, example: "@username or x.com/username",
+    url: (h) => `https://x.com/${h}`,
   },
 ];
 

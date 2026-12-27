@@ -1,5 +1,6 @@
 import type { Event } from "@/types/domain";
 import type { Point } from "@/types/location";
+import { browseCategory } from "@/lib/live-categories";
 
 /** Everything the host fills in on the create form. Also the shape saved as a draft. */
 export type ListingForm = {
@@ -33,18 +34,19 @@ export type ListingForm = {
   rules: string;
 };
 
+/** The steps of the create form. `label` names the step in the list, `title` heads its page. */
 export const SECTIONS = [
-  { key: "basics", label: "Basics", hint: "Title, category and cover" },
-  { key: "schedule", label: "Schedule and venue", hint: "When and where" },
-  { key: "eligibility", label: "Who can join", hint: "Age, eligibility, questions" },
-  { key: "guests", label: "Guests and price", hint: "Group size, joining, rules" },
-  { key: "review", label: "Review and publish", hint: "Check everything" },
+  { key: "basics", label: "The plan", title: "What's the plan?" },
+  { key: "schedule", label: "When and where", title: "When and where?" },
+  { key: "eligibility", label: "Who can join", title: "Who can join?" },
+  { key: "guests", label: "Group and price", title: "How many, and how much?" },
+  { key: "review", label: "Check it", title: "Look it over" },
 ] as const;
 export type SectionKey = (typeof SECTIONS)[number]["key"];
 export type FieldErrors = Partial<Record<keyof ListingForm | `question${number}`, string>>;
 
 export const emptyListing: ListingForm = {
-  title: "", category: "Games", description: "", photo: "",
+  title: "", category: "", description: "", photo: "",
   date: "", time: "", end: "", city: "", area: "", meetingPoint: "", address: "", pin: null,
   minAge: "0", studentsOnly: false, womenOnly: false, friendsWelcome: false, questions: [],
   capacity: "8", joinMode: "approval", pricing: "free", price: "", payMode: "venue", includes: "", rules: "",
@@ -67,7 +69,7 @@ export function validPin(pin: unknown): Point | null {
 export function listingFromEvent(event: Event): ListingForm {
   return {
     ...emptyListing,
-    title: event.title, category: event.category, description: event.description, photo: event.photo || "",
+    title: event.title, category: browseCategory(event.category), description: event.description, photo: event.photo || "",
     city: event.city || "", area: event.area, meetingPoint: event.meetingPoint || "",
     address: event.address.startsWith("Exact address is shared") ? "" : event.address,
     pin: validPin(event.venuePoint),
@@ -96,12 +98,13 @@ export function majorChanges(before: ListingForm, after: ListingForm) {
 }
 
 /** Field-level checks for one section; mirrors the server's validation so errors appear next to the field. */
-export function validateSection(form: ListingForm, section: SectionKey, today: string): FieldErrors {
+export function validateSection(form: ListingForm, section: SectionKey, today: string, nowTime = ""): FieldErrors {
   const errors: FieldErrors = {};
   const need = (key: keyof ListingForm, label: string) => { if (!String(form[key]).trim()) errors[key] = `Add ${label}.`; };
   if (section === "basics") {
     need("title", "a title");
     if (form.title.length > 90) errors.title = "Keep the title within 90 characters.";
+    if (!form.category) errors.category = "Choose the closest one.";
     need("description", "a description");
     if (form.description.length > 1200) errors.description = "Keep the description within 1,200 characters.";
   }
@@ -109,8 +112,9 @@ export function validateSection(form: ListingForm, section: SectionKey, today: s
     need("date", "a date");
     if (form.date && form.date < today) errors.date = "Choose today or a later date.";
     need("time", "a start time");
+    if (form.time && form.date === today && form.time <= nowTime) errors.time = "That time has already passed today.";
     need("end", "an end time");
-    if (form.time && form.end && form.end <= form.time) errors.end = "End time must be after the start time.";
+    if (form.time && form.end && form.end <= form.time) errors.end = "This has to be after the start time. Gatherings finish the same day, by 11:59 pm.";
     need("city", "a city");
     need("area", "a neighbourhood");
     need("address", "the exact address");
@@ -159,4 +163,31 @@ export function priceText(priceInr?: number, mode?: "venue" | "online" | "deposi
   if (!priceInr) return "Free";
   const price = `₹${priceInr.toLocaleString("en-IN")}`;
   return mode === "online" ? `${price} · pay online` : mode === "deposit" ? `${price} · half online, half at the venue` : `${price} · pay at the venue`;
+}
+
+/** "2 hours", "1 hour 30 min", or nothing until both times make sense. */
+export function lengthText(time: string, end: string) {
+  if (!time || !end || end <= time) return "";
+  const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+  const total = minutes(end) - minutes(time);
+  const hours = Math.floor(total / 60);
+  return [hours && `${hours} ${hours === 1 ? "hour" : "hours"}`, total % 60 && `${total % 60} min`].filter(Boolean).join(" ");
+}
+
+/**
+ * The server's reasons for refusing a listing, in our words, with the step and field to go back to.
+ * The form checks nearly all of this first; these are for what changed meanwhile.
+ */
+export function publishProblem(message: string): { step?: SectionKey; field?: keyof ListingForm; text: string } {
+  if (/upcoming event time/i.test(message)) return { step: "schedule", field: "time", text: "That time has already passed. Pick a later one." };
+  if (/supported city/i.test(message)) return { step: "schedule", field: "city", text: "Choose a city from the list." };
+  if (/razorpay/i.test(message)) return { step: "guests", field: "payMode", text: "Connect Razorpay to take payments online, or choose At the venue." };
+  if (/places can't go below/i.test(message)) return { step: "guests", field: "capacity", text: "More people have a place now than this group size allows." };
+  if (/price can't go up/i.test(message)) return { step: "guests", field: "price", text: "The price can't go up once people have asked to join." };
+  if (/how guests pay can't change/i.test(message)) return { step: "guests", field: "payMode", text: "How guests pay can't change once people have asked to join." };
+  if (/who can join can't|questions can't/i.test(message)) return { step: "eligibility", text: "Someone asked to join while you were editing, so who can join and the questions have to stay as they were." };
+  if (/cover photo/i.test(message)) return { step: "basics", field: "photo", text: "That photo can't be used. Add it again." };
+  if (/event is closed|event not found|only the host/i.test(message)) return { text: "This gathering has started or been cancelled, so it can't be changed any more." };
+  if (/verification required/i.test(message)) return { text: "Your ID check needs to be finished before you can publish." };
+  return { text: "" };
 }
