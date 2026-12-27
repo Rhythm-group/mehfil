@@ -9,7 +9,7 @@
 
 .land-hero { padding-block:clamp(20px, 3.4vw, 48px) 0; }
 .land-say { display:grid; grid-template-columns:minmax(0, 1.9fr) minmax(0, 1fr); gap:20px 48px; align-items:end; margin-bottom:clamp(22px, 3vw, 40px); }
-.land-say h1 { min-height:1.9em; font-size:clamp(44px, 6.4vw, 92px); }
+.land-say h1 { font-size:clamp(44px, 6.4vw, 92px); }
 .land-say p { max-width:36ch; margin-bottom:18px; font-size:18px; }
 .land-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .land-strip { display:flex; gap:8px; height:clamp(300px, 46vh, 520px); }
@@ -18,7 +18,15 @@
 .land-strip img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .land-strip .mf-date { opacity:0; transition:opacity .2s; }
 .land-strip [aria-pressed="true"] .mf-date { opacity:1; }
-.mf .land-caption { padding-top:14px; }
+/* The longest text holds the space, so nothing below moves when the photos take turns */
+.land-stack { display:grid; }
+.land-stack > * { grid-area:1 / 1; }
+.land-say h1 > * { align-self:end; }
+.land-unseen { visibility:hidden; }
+.land-under { display:flex; align-items:start; justify-content:space-between; gap:16px; min-height:54px; padding-top:10px; }
+.mf .land-caption { padding-top:9px; }
+.mf .land-pause { flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:var(--surface-sunken); }
+.mf .land-pause:hover { background:var(--border-subtle); }
 
 .land-section { padding-block:clamp(56px, 8vw, 112px); }
 .land-sunk { background:var(--surface-sunken); }
@@ -42,20 +50,30 @@
 .mf .land-host p { max-width:46ch; margin:18px 0 24px; font-size:18px; }
 .land-host .mf-cover { border-radius:var(--radius); }
 
-.land-faq { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.7fr); gap:24px 64px; }
-.land-faq details { border-top:1px solid var(--border-subtle); }
-.land-faq summary { padding:16px 0; font-size:18px; font-weight:700; cursor:pointer; }
-.mf .land-faq p { max-width:62ch; padding-bottom:18px; color:var(--text-secondary); }
+.land-faq { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.7fr); gap:28px 64px; align-items:start; }
+.land-faq > h2 { position:sticky; top:100px; }
+.land-faq details { border-top:2px solid var(--text-primary); }
+.land-faq details:last-child { border-bottom:2px solid var(--text-primary); }
+.land-faq summary { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:72px; padding:14px 0; list-style:none; cursor:pointer; }
+.land-faq summary::-webkit-details-marker { display:none; }
+.mf .land-faq h3 { font-size:clamp(22px, 2.2vw, 28px); font-weight:800; font-stretch:85%; line-height:1.1; }
+/* A plus that turns into a minus */
+.land-faq summary::after { content:""; flex:none; width:44px; height:44px; border-radius:50%; background:linear-gradient(currentColor, currentColor) center / 18px 3px no-repeat, linear-gradient(currentColor, currentColor) center / 3px 18px no-repeat, var(--surface-base); transition:background-size .2s var(--ease); }
+.land-faq details[open] summary::after { background-size:18px 3px, 3px 0, auto; }
+.land-faq summary:hover h3 { text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:5px; }
+.mf .land-faq p { max-width:58ch; padding:0 64px 26px 0; color:var(--text-secondary); font-size:18px; }
+
 
 
 @media (max-width:1000px) {
   .land-say { grid-template-columns:minmax(0, 1fr); }
-  .land-say h1 { min-height:0; }
 }
 @media (max-width:760px) {
   .land-header nav { display:none; }
   .land-hot, .land-host, .land-faq { grid-template-columns:minmax(0, 1fr); }
-  .land-say h1 { min-height:1.9em; font-size:11vw; }
+  .land-faq > h2 { position:static; }
+  .mf .land-faq p { padding-right:0; font-size:17px; }
+  .land-say h1 { font-size:11vw; }
   .land-strip { height:300px; gap:6px; }
   .land-strip button:nth-child(n+5) { display:none; }
   .land-strip button[aria-pressed="true"] { flex-grow:5; }

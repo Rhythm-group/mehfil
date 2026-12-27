@@ -3,6 +3,7 @@ import { archivo } from "@/components/ui/fonts";
 import "./globals.css";
 import "./design.css";
 import "./app.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: "Mehfil — Small gatherings near you",

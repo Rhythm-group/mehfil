@@ -108,7 +108,7 @@ function wordmark(ctx: CanvasRenderingContext2D, x: number, y: number, height: n
   ctx.translate(x, y);
   ctx.scale(height / LOGO.height, height / LOGO.height);
   ctx.fillStyle = INK;
-  ctx.fill(new Path2D(LOGO.letters));
+  ctx.fill(new Path2D(LOGO.letters.join("")));
   ctx.fillStyle = WHITE;
   ctx.fill(new Path2D(LOGO.chair));
   ctx.restore();

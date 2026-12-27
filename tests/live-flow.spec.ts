@@ -2721,3 +2721,103 @@ test("the logo, app icons and browser tab icon all load", async ({ page, request
     expect((await request.get(src)).status(), src).toBe(200);
   }
 });
+
+test("things arrive on the landing page as you reach them, and nothing stays hidden", async ({ page }) => {
+  await mockLiveBackend(page, false, false);
+  await page.goto("/");
+  const name = page.locator(".sf-name");
+  await expect(name).toHaveAttribute("data-arrive", "wait");
+  await expect(page.getByRole("heading", { level: 1, name: "Carrom on a terrace. One seat left." })).toBeVisible();
+  for (const part of await page.locator("[data-arrive]").all()) {
+    await part.scrollIntoViewIfNeeded();
+    await expect(part).toHaveAttribute("data-arrive", "in");
+  }
+  await expectAccessible(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("with less motion asked for, or without scripts, everything is simply there", async ({ browser }) => {
+  for (const options of [{ reducedMotion: "reduce" }, { javaScriptEnabled: false }] as const) {
+    const context = await browser.newContext({ ...options, baseURL: test.info().project.use.baseURL });
+    const page = await context.newPage();
+    if (!("javaScriptEnabled" in options)) await mockLiveBackend(page, false, false);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('[data-arrive="wait"]')).toHaveCount(0);
+    if ("reducedMotion" in options) expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await context.close();
+  }
+});
+
+test("the hero photos take turns without moving the page, and can be paused or picked", async ({ page }) => {
+  await page.clock.install();
+  await mockLiveBackend(page, false, false);
+  for (const [width, shown] of [[320, 4], [390, 4], [1440, 5]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const photos = page.getByRole("group", { name: "Example gatherings" }).getByRole("button");
+    const below = () => page.locator("#land-soon").evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
+    await expect(page.getByRole("button", { name: "Pause the photos" })).toBeVisible();
+    const top = await below();
+    for (let i = 1; i <= shown; i++) {
+      await page.clock.runFor(3900);
+      await expect(photos.nth(i % shown)).toHaveAttribute("aria-pressed", "true");
+      expect(await below(), `${width}px, photo ${i}`).toBe(top);
+    }
+  }
+  const sketch = page.getByRole("button", { name: "Picnic and sketching" });
+  await page.getByRole("button", { name: "Pause the photos" }).click();
+  await sketch.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sketch badly in a park. Two spots." })).toBeVisible();
+  await page.clock.runFor(20_000);
+  await expect(sketch).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Play the photos" }).click();
+  await page.clock.runFor(8100);
+  await expect(sketch).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the common questions open, and fit every screen", async ({ page }) => {
+  await mockLiveBackend(page, false, false);
+  await page.goto("/");
+  const all = page.locator(".land-faq details");
+  await expect(all).toHaveCount(8);
+  for (const one of await all.all()) if (await one.getAttribute("open") === null) await one.locator("summary").click();
+  await expect(page.getByText("but not the online payment fee")).toBeVisible();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}px`).toBe(true);
+  }
+  await expectAccessible(page);
+});
+
+test("at the door the ticket notices the check-in by itself and its stub tears", async ({ page }) => {
+  await page.clock.install({ time: new Date(`${event.date}T17:30:00+05:30`) });
+  let checkedIn = false, asked = 0;
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  await page.route("**/api/v1/state/", (route) => { asked++; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: {
+    events: [event], requests: [{ ...confirmedPass, checkedIn }], notifications: [], following: [], blocked: [] } }) }); });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`/events/#view=pass&event=${event.id}`);
+  await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
+  checkedIn = true;
+  await page.clock.runFor(8500);
+  await expect(page.getByText("Checked in. Enjoy the gathering!")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Entry QR code/ })).toHaveCount(0);
+  const before = asked;
+  await page.clock.runFor(30_000);
+  expect(asked, "stops asking once checked in").toBe(before);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectAccessible(page);
+});
+
+test("the ticket doesn't keep asking on other days", async ({ page }) => {
+  await page.clock.install({ time: new Date("2098-12-30T17:30:00+05:30") });
+  let asked = 0;
+  await mockLiveBackend(page, true, true, { requests: [confirmedPass] });
+  page.on("request", (r) => { if (r.url().includes("/api/v1/state")) asked++; });
+  await page.goto(`/events/#view=pass&event=${event.id}`);
+  await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
+  const before = asked;
+  await page.clock.runFor(30_000);
+  expect(asked).toBe(before);
+});

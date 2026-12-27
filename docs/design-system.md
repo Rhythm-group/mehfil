@@ -37,6 +37,18 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 
 Wrap a redesigned screen's content in `className="mf"`. Components use the role tokens (`--surface-base`, `--action`), never the `--p-*` primitives.
 
+## Motion
+
+One idea: things arrive and take their seat. It lives in `app/motion.css`, with no library.
+
+- Text moves or is uncovered. It never fades, so it can always be read.
+- With "reduce motion" on there is none, and without scripts everything simply shows.
+- On the landing page, mark an element `data-arrive` and `Arrivals.tsx` plays it once when it scrolls into view.
+- Anything that keeps moving by itself needs a pause button, stops when out of view, and must not shift the page (`Hero.tsx`).
+- In the app, move only what has just happened (a new notice, a ticket opening, the tab you picked), and keep it under half a second.
+- The ticket unfolds along its tear line and can be scanned within about a second. Once the host checks the guest in, the stub tears and stays hanging. Around the gathering, `PassView` asks every 8 seconds so this happens by itself.
+- Never put `transform` or `translate` on a whole screen: it breaks the bars fixed to the bottom on phones.
+
 ## Signed out and signed in
 
 - Signed out, the landing page is the only place to browse. Its "Coming up" section has the search, city and category filters. `/events` sends people there.
