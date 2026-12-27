@@ -123,4 +123,44 @@ BEGIN
   PERFORM pg_temp.expect('Aanya is told the gathering is cancelled', pg_temp.notices('f-a', 'cancelled'), 1);
 END $$;
 
+-- Block & age checks inside mehfil_claim_friend (both directions for host and inviter).
+INSERT INTO public.users (id, phone, name, email, verified, host_verified, dob) VALUES
+  ('f-adult', '9400000010', 'Tara Roy', 't@example.test', true, false, (now() AT TIME ZONE 'Asia/Kolkata')::date - interval '25 years'),
+  ('f-minor', '9400000011', 'Nikhil Rao', 'n@example.test', true, false, (now() AT TIME ZONE 'Asia/Kolkata')::date - interval '16 years');
+INSERT INTO public.events (id, title, category, area, city, date, time, end_time, capacity, host_id, description, address, join_mode, friends_welcome, adults_only)
+VALUES ('f-adults', 'Evening jazz', 'Music', 'Kothrud', 'Pune', (now() AT TIME ZONE 'Asia/Kolkata')::date + 3, '19:00', '21:00', 6, 'f-host', 'Music.', 'Private', 'open', true, true);
+DO $$
+DECLARE inv public.requests; f public.requests; err TEXT;
+BEGIN
+  inv := public.mehfil_reserve('f-adults', 'f-a', 'Jazz!', 2);
+  -- Host blocked claimant.
+  INSERT INTO public.blocks (blocker_id, blocked_id) VALUES ('f-host', 'f-adult');
+  BEGIN PERFORM public.mehfil_claim_friend(inv.friend_token, 'f-adult'); err := NULL; EXCEPTION WHEN OTHERS THEN err := SQLERRM; END;
+  IF err IS DISTINCT FROM 'This gathering isn''t available to you' THEN RAISE EXCEPTION 'host->claimant block not enforced: %', err; END IF;
+  DELETE FROM public.blocks WHERE blocker_id = 'f-host' AND blocked_id = 'f-adult';
+  -- Claimant blocked host.
+  INSERT INTO public.blocks (blocker_id, blocked_id) VALUES ('f-adult', 'f-host');
+  BEGIN PERFORM public.mehfil_claim_friend(inv.friend_token, 'f-adult'); err := NULL; EXCEPTION WHEN OTHERS THEN err := SQLERRM; END;
+  IF err IS DISTINCT FROM 'This gathering isn''t available to you' THEN RAISE EXCEPTION 'claimant->host block not enforced: %', err; END IF;
+  DELETE FROM public.blocks WHERE blocker_id = 'f-adult' AND blocked_id = 'f-host';
+  -- Inviter blocked claimant.
+  INSERT INTO public.blocks (blocker_id, blocked_id) VALUES ('f-a', 'f-adult');
+  BEGIN PERFORM public.mehfil_claim_friend(inv.friend_token, 'f-adult'); err := NULL; EXCEPTION WHEN OTHERS THEN err := SQLERRM; END;
+  IF err IS DISTINCT FROM 'This gathering isn''t available to you' THEN RAISE EXCEPTION 'inviter->claimant block not enforced: %', err; END IF;
+  DELETE FROM public.blocks WHERE blocker_id = 'f-a' AND blocked_id = 'f-adult';
+  -- Claimant blocked inviter.
+  INSERT INTO public.blocks (blocker_id, blocked_id) VALUES ('f-adult', 'f-a');
+  BEGIN PERFORM public.mehfil_claim_friend(inv.friend_token, 'f-adult'); err := NULL; EXCEPTION WHEN OTHERS THEN err := SQLERRM; END;
+  IF err IS DISTINCT FROM 'This gathering isn''t available to you' THEN RAISE EXCEPTION 'claimant->inviter block not enforced: %', err; END IF;
+  DELETE FROM public.blocks WHERE blocker_id = 'f-adult' AND blocked_id = 'f-a';
+  -- Missing DOB and underage rejected atomically.
+  BEGIN PERFORM public.mehfil_claim_friend(inv.friend_token, 'f-b'); err := NULL; EXCEPTION WHEN OTHERS THEN err := SQLERRM; END;
+  IF err IS DISTINCT FROM 'Add your date of birth before accepting' THEN RAISE EXCEPTION 'missing dob not enforced: %', err; END IF;
+  BEGIN PERFORM public.mehfil_claim_friend(inv.friend_token, 'f-minor'); err := NULL; EXCEPTION WHEN OTHERS THEN err := SQLERRM; END;
+  IF err IS DISTINCT FROM 'Age requirement is not met' THEN RAISE EXCEPTION 'min age not enforced: %', err; END IF;
+  -- Unblocked adult succeeds.
+  f := public.mehfil_claim_friend(inv.friend_token, 'f-adult');
+  IF f.status <> 'approved' OR f.companion_of <> inv.id THEN RAISE EXCEPTION 'eligible adult friend claim failed'; END IF;
+END $$;
+
 SELECT 'plus-one smoke: ok' AS result;

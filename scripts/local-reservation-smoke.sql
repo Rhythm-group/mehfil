@@ -89,6 +89,48 @@ BEGIN
   IF (public.mehfil_cancel_event('local-approval','local-host')).status <> 'cancelled' THEN
     RAISE EXCEPTION 'Repeated event cancellation failed';
   END IF;
+
+  -- Check-in by requestId: host/status/window checks run before reading public.requests.
+  INSERT INTO public.users (id, phone, name, email, verified, host_verified)
+    VALUES ('local-host2', '9100000005', 'Host 2', 'host2@example.test', true, true);
+  INSERT INTO public.events
+    (id,title,category,area,city,date,time,end_time,capacity,host_id,description,address,join_mode,price_inr)
+  VALUES
+    ('local-open-2','Open test 2','Board games','Dighi','Pune',
+     (now() AT TIME ZONE 'Asia/Kolkata')::date,
+     to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '5 minutes','HH24:MI'),
+     to_char((now() AT TIME ZONE 'Asia/Kolkata') + interval '30 minutes','HH24:MI'),
+     3,'local-host2','Open test 2','Private address','open',0);
+  c := public.mehfil_reserve('local-open-2','local-c','Hello from C');
+
+  -- Non-host passing a real requestId gets 403 host error (never Invalid pass).
+  BEGIN
+    PERFORM public.mehfil_check_in_request('local-open-2','local-a',c.id);
+    RAISE EXCEPTION 'Non-host checked in a guest by requestId';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'Only the host may check in' THEN
+      RAISE EXCEPTION 'Expected host error, got: %', SQLERRM;
+    END IF;
+  END;
+  -- Host of another event passing event 2's requestId gets Invalid pass.
+  BEGIN
+    PERFORM public.mehfil_check_in_request('local-open','local-host',c.id);
+    RAISE EXCEPTION 'Host checked in a request from another event';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'Invalid pass' THEN
+      RAISE EXCEPTION 'Expected Invalid pass for cross-event requestId, got: %', SQLERRM;
+    END IF;
+  END;
+  -- Legitimate host succeeds once, and a second attempt is refused.
+  PERFORM public.mehfil_check_in_request('local-open-2','local-host2',c.id);
+  BEGIN
+    PERFORM public.mehfil_check_in_request('local-open-2','local-host2',c.id);
+    RAISE EXCEPTION 'requestId check-in allowed twice';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'Pass already used' THEN
+      RAISE EXCEPTION 'Expected Pass already used, got: %', SQLERRM;
+    END IF;
+  END;
   RAISE NOTICE 'Reservation and check-in smoke checks passed';
 END;
 $$;

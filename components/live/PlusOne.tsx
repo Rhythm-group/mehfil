@@ -30,6 +30,7 @@ function forgetFriendInvite(eventId: string) {
 export function FriendClaim({ event, token, onDone }: { event: Event; token: string; onDone: () => void }) {
   const { profile, goThroughProfile, run } = useLive();
   const [invite, setInvite] = useState<{ inviterName: string; status: string } | "invalid" | null>(null);
+  const [eligible, setEligible] = useState(false);
 
   useEffect(() => {
     livePublic<{ inviterName: string; status: string }>(`/friend-invites/${token}`)
@@ -41,13 +42,20 @@ export function FriendClaim({ event, token, onDone }: { event: Event; token: str
     return <div className="live-next-step"><p><strong>This +1 invite can&apos;t be used.</strong> It may already have been accepted, or your friend changed their plans. You can still ask for a place yourself.</p></div>;
   }
   const name = invite.inviterName;
+  const groups = [event.conditions?.studentsOnly && "Students", event.conditions?.womenOnly && "Women"].filter(Boolean) as string[];
+  const declaration = [event.conditions?.studentsOnly && "a student", event.conditions?.womenOnly && "a woman"].filter(Boolean).join(" and ");
+  const needsConfirmation = Boolean(declaration);
   return <section className="live-plus-one live-plus-one--claim" aria-labelledby="friend-claim-title">
     <h2 id="friend-claim-title">{name} invited you as their +1</h2>
     <p>Your place goes with {name}&apos;s: {invite.status === "approved" ? `${name} is confirmed, so you're in as soon as you accept.` : invite.status === "pending" ? `the host is reviewing ${name}'s request, and you'll both hear together.` : `you're both on the waitlist and move up together.`}</p>
     <p className="live-hint">You&apos;ll get your own entry pass, so you need to be signed in with your own phone number.</p>
     {!profile ? <button type="button" className="primary" onClick={() => goThroughProfile("event", event.id)}>Sign in to accept</button>
       : !profileIsComplete(profile) ? <button type="button" className="primary" onClick={() => goThroughProfile("event", event.id)}>Complete your profile to accept</button>
-      : <button type="button" className="primary" onClick={() => run(() => livePost(`/friend-invites/${token}/claim`, {}), `You're ${name}'s +1.`).then((done) => { if (done) { forgetFriendInvite(event.id); onDone(); } })}>Accept invite</button>}
+      : <>
+        {needsConfirmation && <label className="live-choice"><input type="checkbox" checked={eligible} onChange={(e) => setEligible(e.target.checked)} /><span>I confirm I&apos;m {declaration}, as this gathering is for {groups.join(" and ").toLowerCase()} only.</span></label>}
+        <button type="button" className="primary" disabled={needsConfirmation && !eligible}
+          onClick={() => run(() => livePost(`/friend-invites/${token}/claim`, needsConfirmation ? { confirmEligibility: true } : {}), `You're ${name}'s +1.`).then((done) => { if (done) { forgetFriendInvite(event.id); onDone(); } })}>Accept invite</button>
+      </>}
   </section>;
 }
 

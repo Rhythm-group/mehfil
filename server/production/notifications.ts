@@ -6,11 +6,12 @@ import type { AppNotification } from "@/types/domain";
 import { adminDb, ApiFailure, dbResult } from "./config";
 import { currentUser, ensureProfile } from "./auth";
 import { fail, ok } from "./http";
-import { emailConfig, readUnsubscribeToken, readVerificationToken, sendEmail, unsubscribeToken, emailVerificationToken, verifyWebhook } from "./email";
+import { emailConfig, emailEnabled, readUnsubscribeToken, readVerificationToken, sendEmail, unsubscribeToken, emailVerificationToken, verifyWebhook } from "./email";
 import { renderEmail } from "./email-templates";
 import { reportError } from "./report-error";
 import { payLinkFor } from "./gateway";
 import { pushConfig, sendPush, validPushEndpoint } from "./push";
+import { takeAction, takeKeyedAction } from "./limits";
 
 const BATCH = 50;
 const MAX_ATTEMPTS = 5;
@@ -243,6 +244,10 @@ export async function requestVerification(req: NextRequest) {
     if (profile.email_verification_sent_at && Date.parse(profile.email_verification_sent_at) > Date.now() - VERIFY_COOLDOWN_MS) {
       throw new ApiFailure("We just sent a link. Check your inbox, or try again in a minute.", 429);
     }
+    if (!emailEnabled()) throw new ApiFailure("Email isn't switched on yet", 503);
+    const recipient = profile.email.trim().toLowerCase();
+    await takeAction(profile.id, "emailVerify");
+    await takeKeyedAction("email_recipient", recipient, 5, 3_600, "Too many confirmation emails have been sent to this address recently. Try again later.");
     await sendVerificationEmail(profile);
     return ok({ sent: true, verified: false });
   } catch (error) { return fail(error); }
