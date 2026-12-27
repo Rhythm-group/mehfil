@@ -7,7 +7,7 @@ import "./app.css";
 export const metadata: Metadata = {
   title: "Mehfil — Small gatherings near you",
   description: "Discover and host small meetups in your city.",
-  icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: "/icons/chairs.svg", apple: "/icons/chairs-apple-180.png" },
   appleWebApp: { capable: true, title: "Mehfil", statusBarStyle: "default" },
 };
 

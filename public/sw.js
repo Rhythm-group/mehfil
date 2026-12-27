@@ -10,6 +10,7 @@
  * - /api/*: always the network.
  * - Push: shows notifications and opens the right screen when one is tapped.
  */
+// Files in /icons/ are kept for good: when one changes, give it a new name.
 const VERSION = "mehfil-v1";
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
@@ -83,8 +84,8 @@ self.addEventListener("push", (event) => {
   if (!data.title) return;
   event.waitUntil(self.registration.showNotification(data.title, {
     body: data.body || "",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png",
+    icon: "/icons/chairs-192.png",
+    badge: "/icons/chairs-badge-96.png",
     tag: data.tag,
     data: { url: data.url || "/my-gatherings/" },
   }));

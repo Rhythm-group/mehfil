@@ -22,7 +22,8 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 | Header, phone bar and redesigned app screens | `app/app.css` |
 | Typeface: Archivo, with its width axis | `components/ui/fonts.ts` |
 | Footer, on every page | `components/ui/SiteFooter.tsx` (`big` on the landing page) |
-| Wordmark | `components/ui/Wordmark.tsx` |
+| Logo: the "h" is a chair, a seat saved for you | outlines in `lib/logo.ts`, shown by `components/ui/Wordmark.tsx` |
+| App icon: two chairs facing each other | `public/icons/chairs*`, `public/favicon.ico` (a changed icon needs a new file name, phones keep the old one) |
 | Cover and date block | `components/ui/Cover.tsx` |
 | Gathering card | `components/ui/GatheringCard.tsx` |
 | Join sheet, "You're in", faces | `components/live/JoinSheet.tsx`, `YoureIn.tsx`, `Faces.tsx` |

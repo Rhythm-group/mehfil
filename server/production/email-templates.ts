@@ -20,6 +20,8 @@ type Layout = {
 export function renderEmail(layout: Layout) {
   const { title, body, details, cta, reason, settingsUrl, unsubscribe } = layout;
   const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;";
+  // A PNG, because many email apps don't show SVGs. Until pictures load, the alt text shows in the same style.
+  const logo = new URL("/icons/logo-email.png", settingsUrl).href;
   const unsubscribeHtml = unsubscribe
     ? `<br><a href="${escape(unsubscribe.url)}" style="color:#625c55;">Stop ${escape(CATEGORY_LABELS[unsubscribe.category])}</a>` : "";
   // The hidden line is what inboxes show next to the subject. Text on the orange button is dark: white is too faint on it.
@@ -29,7 +31,7 @@ export function renderEmail(layout: Layout) {
 <div style="display:none;max-height:0;overflow:hidden;">${escape(body)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1ee;"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#ffffff;border-radius:20px;">
-<tr><td style="padding:28px 28px 0;${font}font-size:26px;line-height:1;font-weight:900;letter-spacing:-1px;color:#141210;">mehfil<span style="color:#ff5c22;">.</span></td></tr>
+<tr><td style="padding:28px 28px 0;${font}font-size:26px;line-height:1;font-weight:900;letter-spacing:-1px;color:#141210;"><img src="${escape(logo)}" width="111" height="30" alt="mehfil" style="display:block;border:0;"></td></tr>
 <tr><td style="padding:28px 28px 32px;${font}color:#141210;">
 <h1 style="margin:0 0 14px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.5px;word-break:break-word;">${escape(title)}</h1>
 <p style="margin:0 0 20px;font-size:17px;line-height:1.5;word-break:break-word;">${escape(body)}</p>

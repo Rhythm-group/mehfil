@@ -2706,3 +2706,18 @@ test("on wide screens Discover's filters sit beside the gatherings, and stay in 
     await expectAccessible(page);
   }
 });
+
+test("the logo, app icons and browser tab icon all load", async ({ page, request }) => {
+  await mockLiveBackend(page, false, false);
+  await page.goto("/");
+  const logo = page.getByRole("banner").getByRole("img", { name: "Mehfil" });
+  await expect(logo).toBeVisible();
+  const box = (await logo.boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(584 / 159, 1);
+  const { icons } = await (await request.get("/manifest.webmanifest")).json();
+  const links = await page.locator('link[rel~="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((l) => l.getAttribute("href")!));
+  expect(links.length).toBeGreaterThan(1);
+  for (const src of [...icons.map((i: { src: string }) => i.src), ...links, "/favicon.ico", "/icons/chairs-badge-96.png", "/icons/logo-email.png"]) {
+    expect((await request.get(src)).status(), src).toBe(200);
+  }
+});

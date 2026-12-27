@@ -111,7 +111,8 @@ test("email content is escaped, so a gathering title can't inject markup", async
     title: `You're in: <img src=x onerror=alert(1)>`, body: "A & B", cta: { label: "View", url: "https://mehfil.example/r/1?a=1&b=2" },
     reason: "Because.", settingsUrl: "https://mehfil.example/signin/", unsubscribe: { url: "https://mehfil.example/email/unsubscribe/?token=t", category: "reminders" },
   });
-  assert.ok(!email.html.includes("<img"), "markup is escaped");
+  assert.ok(!email.html.includes("<img src=x"), "markup is escaped");
+  assert.ok(email.html.includes(`src="https://mehfil.example/icons/logo-email.png"`), "the logo loads from our own site");
   assert.ok(email.html.includes("&lt;img src=x onerror=alert(1)&gt;"));
   assert.ok(email.html.includes("https://mehfil.example/r/1?a=1&amp;b=2"));
   assert.ok(email.html.includes("Stop reminders before a gathering"));

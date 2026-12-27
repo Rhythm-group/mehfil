@@ -1,4 +1,8 @@
-/** "mehfil", with a dotless i so the orange dot can be drawn on its own. Sized by font-size. */
+import { LOGO } from "@/lib/logo";
+
+/** The Mehfil logo. Letters take the text colour and the chair is orange. Sized by font-size. */
 export default function Wordmark({ className = "" }: { className?: string }) {
-  return <span className={`mf-mark ${className}`} role="img" aria-label="Mehfil"><span aria-hidden="true">mehf<i>ı</i>l</span></span>;
+  return <svg className={`mf-mark ${className}`} viewBox={`0 ${-LOGO.height} ${LOGO.width} ${LOGO.height + 1}`} role="img" aria-label="Mehfil">
+    <path fill="currentColor" d={LOGO.letters} /><path className="mf-chair" d={LOGO.chair} />
+  </svg>;
 }

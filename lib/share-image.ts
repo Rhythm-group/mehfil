@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import type { Event } from "@/types/domain";
+import { LOGO } from "@/lib/logo";
 import { coverPhoto } from "@/lib/cover-photos";
 import { browseCategory } from "@/lib/live-categories";
 import { dateLabel, timeLabel } from "@/lib/formatters";
@@ -101,16 +102,16 @@ async function qrImage(text: string, size: number, dark = INK) {
   return loadImage(await QRCode.toDataURL(text, { width: size, margin: 0, color: { dark, light: "#ffffff" }, errorCorrectionLevel: "M" }));
 }
 
-/** "mehfil" with its dot drawn on its own, white here because the ground is orange. */
-function wordmark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  ctx.font = `900 condensed ${size}px ${family()}`;
+/** The logo with its baseline at `y`, `height` tall. The chair is white here because the ground is orange. */
+function wordmark(ctx: CanvasRenderingContext2D, x: number, y: number, height: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(height / LOGO.height, height / LOGO.height);
   ctx.fillStyle = INK;
-  ctx.fillText("mehf\u0131l", x, y);
-  const before = ctx.measureText("mehf").width, i = ctx.measureText("\u0131").width;
+  ctx.fill(new Path2D(LOGO.letters));
   ctx.fillStyle = WHITE;
-  ctx.beginPath();
-  ctx.arc(x + before + i / 2, y - size * .7, size * .1, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fill(new Path2D(LOGO.chair));
+  ctx.restore();
 }
 
 const toFile = (el: HTMLCanvasElement, name: string) => new Promise<File>((resolve, reject) =>
@@ -136,7 +137,7 @@ export async function renderShareCard(event: Event, options: CardOptions): Promi
     const [el, ctx] = canvas(W, H);
     ctx.fillStyle = ORANGE;
     ctx.fillRect(0, 0, W, H);
-    wordmark(ctx, pad, story ? safe + 60 : 124, 76);
+    wordmark(ctx, pad, story ? safe + 60 : 124, 62);
 
     const artTop = story ? safe + 100 : 164, artH = story ? 520 : 470;
     if (usePhoto) { if (!await drawCover(ctx, event, pad, artTop, W - pad * 2, artH, 36)) return null; }
@@ -181,7 +182,7 @@ export async function renderPassImage(event: Event, pass: { token: string; code:
   const [el, ctx] = canvas(W, H);
   ctx.fillStyle = ORANGE;
   ctx.fillRect(0, 0, W, H);
-  wordmark(ctx, pad, 130, 70);
+  wordmark(ctx, pad, 130, 58);
   ctx.fillStyle = INK;
   ctx.font = body(40, 700);
   ctx.textAlign = "right";
