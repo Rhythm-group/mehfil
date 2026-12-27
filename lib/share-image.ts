@@ -114,8 +114,12 @@ function wordmark(ctx: CanvasRenderingContext2D, x: number, y: number, height: n
   ctx.restore();
 }
 
-const toFile = (el: HTMLCanvasElement, name: string) => new Promise<File>((resolve, reject) =>
-  el.toBlob((blob) => blob ? resolve(new File([blob], name, { type: "image/png" })) : reject(new Error("The image couldn't be made.")), "image/png"));
+/** Not toBlob: Chrome holds that back until the page is idle, up to 7 seconds on a busy phone. */
+async function toFile(el: HTMLCanvasElement, name: string) {
+  const data = el.toDataURL("image/png").split(",")[1];
+  if (!data) throw new Error("The image couldn't be made.");
+  return new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name, { type: "image/png" });
+}
 
 const fileName = (event: Event, suffix: string) =>
   `${event.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 40).toLowerCase() || "gathering"}-${suffix}.png`;

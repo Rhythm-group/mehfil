@@ -78,26 +78,33 @@
      about a second, because someone may be waiting at the door. */
   .tk { perspective:900px; transform-origin:50% 0; animation:ticket-drop .5s var(--out); }
   .tk-lower { animation:unfold .55s var(--settle) .3s backwards; }
+  @media (min-width:1200px) { .tk-lower { animation-name:unfold-side; } } /* lying on its side, it opens like a door */
   .tk-qr { animation:qr-land .4s var(--settle) .62s backwards; }
   .tk-code { animation:wipe .4s var(--out) .75s backwards; }
   @keyframes ticket-drop { from { translate:0 -46px; rotate:-3deg; } }
+  @keyframes unfold-side { from { transform:rotateY(92deg); } }
   @keyframes unfold { from { transform:rotateX(-92deg); } }
   @keyframes qr-land { from { scale:.4; rotate:-8deg; } }
   /* Checked in: the stub is torn along the line and stays hanging */
   .tk[data-used] .tk-lower { animation:tear .7s var(--out) .15s backwards; }
   .tk-done { animation:stamp .45s var(--out) .35s backwards; }
+  @media (min-width:1200px) { .tk[data-used] .tk-lower { animation-name:tear-side; } }
+  @keyframes tear-side { from { translate:0 0; rotate:0deg; } 35% { translate:30px 0; rotate:4deg; } 65% { translate:6px 0; rotate:.4deg; } }
   @keyframes tear { from { translate:0 0; rotate:0deg; } 35% { translate:0 26px; rotate:5deg; } 65% { translate:0 5px; rotate:.4deg; } }
 
   /* In the app: short, and only for something that just happened */
   .mf-few { animation:pop-small .4s var(--settle) .25s backwards; }
   .live-bell-count { animation:pop .35s var(--settle); }
   .live-bell-button:has(.live-bell-count) svg { transform-origin:50% 0; animation:ring .7s ease-in-out .3s; }
-  .live-notice { animation:notice-in .3s var(--out); }
+  .live-notice { --from:0 calc(100% + 32px); animation:notice-in .3s var(--out); }
+  .live-notice[data-leaving] { animation:notice-out .2s ease-in forwards; }
+  @media (max-width:760px) { .live-notice { --from:0 calc(-100% - 80px); } }
   .seat-dots i[data-taken] { animation:pop .35s var(--settle) calc(.15s + sibling-index() * 45ms) backwards; }
   .yi h2 { animation:stamp .45s var(--out) .1s backwards; }
   @keyframes pop-small { from { scale:.7; } }
   @keyframes ring { 20% { rotate:14deg; } 40% { rotate:-12deg; } 60% { rotate:8deg; } 80% { rotate:-4deg; } }
-  @keyframes notice-in { from { translate:0 -12px; } }
+  @keyframes notice-in { from { translate:var(--from); } }
+  @keyframes notice-out { to { translate:var(--from); } }
   @keyframes stamp { from { scale:1.35; } }
 }
 

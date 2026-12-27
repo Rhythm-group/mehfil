@@ -12,6 +12,7 @@ import Wordmark from "@/components/ui/Wordmark";
 import SiteFooter from "@/components/ui/SiteFooter";
 import { ThemeIcon, useLiveTheme } from "./SiteChrome";
 import { LiveContext, type LiveContextValue } from "./LiveContext";
+import Notice, { type NoticeData } from "@/components/live/Notice";
 import NotificationBell from "./NotificationBell";
 import { useFeed } from "./useFeed";
 import { currentRoute, pathFor, PUBLIC_BROWSE, routeFromUrl, type Route, type View } from "./routes";
@@ -100,8 +101,8 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [eventLoading, setEventLoading] = useState(Boolean(initialId));
-  const [notice, setNoticeText] = useState("");
-  const [noticeTone, setNoticeTone] = useState<"info" | "error">("info");
+  const [notice, setNoticeData] = useState<NoticeData | null>(null);
+  const noticeId = useRef(0);
   const feed = useFeed(initialFeed, route.view === "discover");
   // null until the first look; signed-out people browse on the landing page instead of Discover.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -113,8 +114,10 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
   stateRef.current = state;
   const reloadVersion = useRef(0);
 
-  const setNotice = useCallback((text: string) => { setNoticeText(text); setNoticeTone("info"); }, []);
-  const showError = useCallback((error: unknown) => { setNoticeText((error as Error)?.message || String(error)); setNoticeTone("error"); }, []);
+  const setNotice = useCallback((text: string) => setNoticeData(text ? { id: ++noticeId.current, text, tone: "info" } : null), []);
+  const showError = useCallback((error: unknown) => setNoticeData({ id: ++noticeId.current, text: (error as Error)?.message || String(error), tone: "error" }), []);
+  /** For problems shown nowhere else: this one waits to be dismissed. */
+  const showLastingError = useCallback((error: unknown) => setNoticeData({ id: ++noticeId.current, text: (error as Error)?.message || String(error), tone: "error", stays: true }), []);
 
   const clearPrivateData = useCallback(() => {
     reloadVersion.current++;
@@ -182,8 +185,8 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       refused.length && `Couldn't be recorded (check-in may have closed): ${names(refused)}.`,
     ].filter(Boolean).join(" ");
     const summary = synced ? `Synced ${synced} door check-in${synced === 1 ? "" : "s"} made offline.` : "";
-    if (problems) showError(new Error(`${summary} ${problems}`.trim())); else setNotice(summary);
-  }, [reload, setNotice, showError]);
+    if (problems) showLastingError(new Error(`${summary} ${problems}`.trim())); else setNotice(summary);
+  }, [reload, setNotice, showLastingError]);
 
   // First load: read the URL, load data, and follow browser navigation, tab focus and sign-in changes.
   useEffect(() => {
@@ -204,7 +207,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       url.searchParams.delete("email");
       window.history.replaceState(null, "", url);
     }
-    reload().catch(showError).finally(() => setReady(true));
+    reload().catch(showLastingError).finally(() => setReady(true));
     const onRoute = () => { setRoute(currentRoute()); readJoin(); };
     let lastReload = Date.now();
     const onVisible = () => {
@@ -234,7 +237,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       window.removeEventListener("popstate", onRoute);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [reload, clearPrivateData, showError, setNotice]);
+  }, [reload, clearPrivateData, showError, showLastingError, setNotice]);
 
   // Follow the connection: back online, refresh and send any check-ins made offline.
   useEffect(() => {
@@ -407,11 +410,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18" /></svg>
             {savedAt ? `You're offline. Showing what's saved on this phone, updated ${savedAgo(savedAt)}.` : "You're offline. Some things won't load until you're back online."}
           </p>}
-          {notice && <div className={`live-notice${noticeTone === "error" ? " live-notice--error" : ""}`} role={noticeTone === "error" ? "alert" : "status"}>
-            {noticeTone === "error" && <svg className="live-notice-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg>}
-            <p>{notice}</p>
-            <button onClick={() => setNotice("")} aria-label="Dismiss message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-          </div>}
+          {notice && <Notice key={notice.id} notice={notice} onClose={() => setNoticeData((now) => now?.id === notice.id ? null : now)} />}
           {/* Keyed by route so each screen starts fresh (form steps, chat, camera) when you arrive. */}
           <Suspense fallback={<p role="status" className="live-hint">Loading…</p>}>
             <Screen key={`${route.view}:${route.id}`} />

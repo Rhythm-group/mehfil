@@ -733,7 +733,6 @@ nextjs-portal {
 .live-header nav button { width:auto; border:0; background:transparent; padding:.6rem .75rem; cursor:pointer; font:inherit; white-space:nowrap; }
 .live-header nav button:hover,.live-header nav button:focus-visible { text-decoration:underline; }
 .live-app { max-width:1100px; min-height:75vh; margin:auto; padding:2rem clamp(1rem,4vw,3rem) 5rem; }
-.live-notice { padding:.9rem 1rem; border:1px solid #b9ab90; background:#fff5db; border-radius:.6rem; margin-bottom:1.5rem; }
 .live-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:1rem; margin-top:1.5rem; }
 .live-app>label input { width:100%; border:1px solid #9d9285; border-radius:.35rem; padding:.7rem; background:#fff; color:#24201e; font:inherit; }
 @media(max-width:650px) { .live-header { align-items:flex-start; flex-direction:column; } .live-header nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; } .live-header nav button { padding:.4rem; text-align:left; } .live-row { flex-wrap:wrap; } }
@@ -741,9 +740,6 @@ nextjs-portal {
 .live-skip:focus { top:1rem; }
 .live-header nav button[aria-current="page"] { color:#6d3f75; font-weight:700; text-decoration:underline; text-underline-offset:.4rem; }
 .live-app:focus { outline:none; }
-.live-notice { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
-.live-notice p { margin:0; }
-.live-notice button { width:auto; padding:0 .25rem; border:0; background:transparent; font-size:1.3rem; line-height:1; cursor:pointer; }
 @media(max-width:700px) { .live-filters { grid-template-columns:1fr; } }
 
 /* Live product surface. The demo keeps its scrapbook styles. */
@@ -754,9 +750,7 @@ nextjs-portal {
 .live-shell .wordmark span { color:var(--live-link) !important; }
 .live-shell .live-header nav button { color:var(--live-ink); }
 .live-shell .live-header nav button[aria-current="page"] { color:var(--live-link); }
-.live-shell .live-app { max-width:1200px; }
 .live-shell .eyebrow { color:var(--live-muted); }
-.live-shell .live-notice { background:var(--live-tint); border-color:var(--live-line); color:var(--live-ink); }
 .live-shell .secondary { background:var(--live-surface); color:var(--live-ink); border-color:var(--live-line); }
 @media(max-width:700px) { .live-discovery-heading { align-items:flex-start; flex-direction:column; } .live-shell .live-filters { grid-template-columns:1fr; } }
 .live-honeypot { position:absolute !important; left:-10000px; height:1px; width:1px; overflow:hidden; }
@@ -774,7 +768,6 @@ nextjs-portal {
 .live-shell .live-header nav a:hover,.live-shell .live-header nav a:focus-visible { text-decoration:underline; }
 .live-shell .live-header .wordmark { text-decoration:none; }
 .live-theme-toggle { display:grid; place-items:center; padding:0; width:40px; height:40px; border:1px solid var(--live-line); border-radius:999px; background:var(--live-surface); color:var(--live-ink); cursor:pointer; font:inherit; line-height:1; }
-.live-shell .live-notice button { color:var(--live-ink); }
 .live-shell .back { background:var(--live-surface); color:var(--live-ink); border:1px solid var(--live-line); }
 @media(max-width:650px) {
   .live-shell .live-header { grid-template-columns:1fr auto; grid-template-areas:"brand theme" "nav nav"; gap:.5rem; padding:.75rem 1rem .25rem; align-items:center; }
@@ -852,14 +845,6 @@ nextjs-portal {
 
 /* Category chips: toggle buttons with full state set */
 
-/* Messages: info vs error, icon, 40px dismiss target */
-.live-shell .live-notice { align-items:center; gap:12px; padding:8px 8px 8px 16px; border:1px solid var(--border-subtle); border-radius:12px; background:var(--surface-sunken); color:var(--text-primary); outline:1px solid transparent; }
-.live-shell .live-notice p { flex:1; }
-.live-shell .live-notice--error { background:var(--danger-surface); border-color:color-mix(in oklch, var(--danger) 45%, transparent); }
-.live-notice-icon { flex:none; width:20px; height:20px; fill:none; stroke:var(--danger); stroke-width:2; stroke-linecap:round; }
-.live-shell .live-notice button { flex:none; display:grid; place-items:center; width:40px; height:40px; padding:0; border-radius:var(--radius-control); color:var(--text-secondary); transition:background-color 120ms ease; }
-.live-shell .live-notice button:hover { background:var(--action-hover-tint); color:var(--text-primary); }
-.live-shell .live-notice button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
 
 /* Empty states */
 
@@ -903,9 +888,6 @@ nextjs-portal {
 /* The base stylesheet makes every button full width; live buttons size to their label. */
 .live-shell :is(.primary, .secondary, .back, .live-link-button) { width:auto; }
 /* Request rows: guest details stack vertically beside the actions. */
-/* Messages stay visible under the sticky header, wherever the page is scrolled. */
-.live-shell .live-notice { position:sticky; top:84px; z-index:15; box-shadow:var(--shadow-md); }
-@media (max-width:650px) { .live-shell .live-notice { top:112px; } }
 /* Copy button confirms in place; fixed minimum width so the label change doesn't shift the layout. */
 .live-copy { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; margin:.25rem .5rem .25rem 0; vertical-align:middle; }
 .live-shell .live-copy-button { min-width:10.5rem; margin:0; }
@@ -941,13 +923,12 @@ nextjs-portal {
 .live-shell .live-header-tools { display:flex; align-items:center; gap:.5rem; }
 @media (max-width: 650px) {
   .live-shell .live-header .live-header-tools { grid-area:theme; }
-  /* Below the header (brand row and tab row), where page notices also sit. */
 }
 
 /* Email settings in the profile */
 
 /* Offline */
-.live-shell .live-offline { display:flex; align-items:center; gap:.6rem; margin:0 0 1rem; padding:.6rem .9rem; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-sunken); color:var(--text-primary); font-size:14px; }
+.live-shell .live-offline { display:flex; width:fit-content; align-items:center; gap:.6rem; margin:0 0 1rem; padding:.6rem .9rem; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-sunken); color:var(--text-primary); font-size:14px; }
 .live-shell .live-offline svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
 
 /* I can't make it */

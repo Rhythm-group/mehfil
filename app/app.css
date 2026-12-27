@@ -4,7 +4,9 @@
 .live-shell h1 { font-weight:850; font-stretch:80%; letter-spacing:-.015em; word-spacing:.07em; line-height:1; text-wrap:balance; }
 
 /* Header: brand and tools. The navigation is a row on larger screens and a floating bar on phones. */
-.live-shell .live-header { min-height:68px; border-bottom:0; background:var(--surface-base); }
+/* Every page runs from the logo on the left to the tools on the right; nothing is boxed into the middle */
+.live-shell .live-app { max-width:none; padding-inline:var(--gutter); }
+.live-shell .live-header { padding-inline:var(--gutter); min-height:68px; border-bottom:0; background:var(--surface-base); }
 .live-shell .live-home { display:inline-flex; align-items:center; min-height:44px; color:var(--text-primary); text-decoration:none; }
 .live-shell .live-header nav a svg { display:none; }
 .live-shell .live-header nav a { font-weight:600; }
@@ -16,6 +18,20 @@
 .live-shell .live-header-tools { grid-column:-2; }
 .live-shell .live-signin { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:var(--radius); background:var(--surface-sunken); color:var(--text-primary); font-weight:650; text-decoration:none; white-space:nowrap; }
 .live-shell .live-signin:hover { background:var(--border-subtle); }
+
+/* Short messages float over the page in a corner, so nothing moves or gets covered for long (Notice.tsx) */
+.live-shell .live-notice { position:fixed; z-index:25; left:var(--gutter); bottom:24px; display:flex; align-items:center; gap:12px; width:max-content; max-width:min(440px, calc(100vw - 32px)); padding:6px 6px 6px 20px; border:1px solid var(--p-ink); border-radius:var(--radius); background:var(--p-ink); color:var(--p-paper); font-size:16px; line-height:1.4; box-shadow:0 8px 24px rgb(0 0 0 / .18); }
+.live-shell[data-theme="dark"] .live-notice { border-color:rgb(255 255 255 / .22); background:var(--surface-sunken); }
+.live-shell .live-notice p { flex:1; min-width:0; margin:0; padding-block:8px; overflow-wrap:anywhere; }
+.live-notice-icon { flex:none; width:22px; height:22px; margin-left:-4px; fill:none; stroke:var(--p-orange-light); stroke-width:2; stroke-linecap:round; }
+.live-shell .live-notice button { flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:calc(var(--radius) - 4px); background:transparent; color:inherit; cursor:pointer; }
+.live-shell .live-notice button:hover { background:rgb(255 255 255 / .12); }
+.live-shell .live-notice button:focus-visible { outline-color:var(--p-paper); outline-offset:-3px; }
+.live-shell:has(.pf-save) .live-notice { bottom:108px; }
+/* On phones the bottom belongs to the menu and the buttons, so messages drop in under the logo */
+@media (max-width:760px) {
+  .live-shell .live-notice, .live-shell:has(.pf-save) .live-notice { top:calc(68px + env(safe-area-inset-top, 0px)); bottom:auto; left:12px; right:12px; width:auto; max-width:none; }
+}
 
 @media (max-width:760px) {
   .live-shell .live-header { grid-template-columns:1fr auto; grid-template-areas:"brand theme"; padding:8px 16px; }
@@ -55,7 +71,7 @@
 
 /* Signing in and the first three questions. Nothing else competes: no navigation, one thing at a time. */
 .live-shell:has(.si) :is(.live-header nav, .live-bell) { display:none; }
-.si { display:grid; grid-template-columns:minmax(0, 420px) minmax(0, 1fr); gap:clamp(40px, 7vw, 96px); align-items:center; max-width:1080px; min-height:min(640px, calc(100dvh - 200px)); margin-inline:auto; }
+.si { display:grid; grid-template-columns:minmax(0, 420px) minmax(0, 1fr); gap:clamp(40px, 7vw, 96px); align-items:center; min-height:min(640px, calc(100dvh - 200px)); }
 /* A spread of photos. Each has a place and a tilt; the edge in the page colour separates them where they overlap. */
 .si-photo { grid-column:2; grid-row:1; position:relative; aspect-ratio:19 / 20; }
 .si-photo img { position:absolute; left:var(--x); top:var(--y); width:var(--w); aspect-ratio:var(--shape); rotate:var(--tilt); border-radius:var(--radius); background:var(--surface-sunken); object-fit:cover; box-shadow:0 0 0 5px var(--surface-base), 0 10px 24px rgb(0 0 0 / .22); animation:si-spread .55s var(--ease) backwards; }
@@ -67,7 +83,7 @@
 .si-photo [data-photo="tiffin"] { --x:16%; --y:35%; --w:67%; --shape:3 / 2; --tilt:-1.5deg; }
 @keyframes si-spread { from { left:calc(50% - var(--w) / 2); top:32%; rotate:0deg; opacity:0; } }
 .si-form { grid-row:1; display:grid; gap:24px; min-width:0; }
-.si:not(:has(.si-photo)) { grid-template-columns:minmax(0, 460px); justify-content:center; }
+.si:not(:has(.si-photo)) { grid-template-columns:minmax(0, 460px); }
 .live-shell .si h1 { margin:0 0 10px; font-size:clamp(44px, 6vw, 68px); line-height:.92; outline:0; }
 .si-form > div > p { font-size:17px; }
 .si-form form { display:grid; gap:20px; }
@@ -112,7 +128,7 @@
 }
 
 /* Your profile. Grouped by who sees it; settings stay folded until needed. */
-.pf { display:grid; grid-template-columns:260px minmax(0, 1fr); gap:40px 72px; align-items:start; max-width:980px; margin-inline:auto; }
+.pf { display:grid; grid-template-columns:260px minmax(0, 1fr); gap:40px 72px; align-items:start; }
 .pf-head { position:sticky; top:96px; display:grid; gap:20px; justify-items:start; }
 .pf-photo { display:grid; gap:14px; justify-items:start; }
 .live-shell .pf-photo .live-avatar { width:148px; height:148px; font-size:52px; font-weight:800; transition:opacity .12s; }
@@ -197,7 +213,6 @@
 .mf-grid[data-stale] { opacity:.6; }
 /* Discover on wide screens: filters in a column on the left, gatherings across the rest of the window */
 @media (min-width:1000px) {
-  .live-shell .live-app:has(.disc[data-aside]) { max-width:1920px; padding-inline:clamp(1rem, 4vw, 4rem); }
   .disc[data-aside] { display:grid; grid-template-columns:200px minmax(0, 1fr); grid-template-rows:auto 1fr; gap:0 48px; margin-top:28px; }
   .disc[data-aside] > * { grid-column:2; min-width:0; }
   .disc[data-aside] .disc-find { margin:0; }
@@ -209,7 +224,7 @@
   .disc[data-aside] .mf-grid { grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 }
 @media (min-width:1500px) { .disc[data-aside] .mf-grid { grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); } }
-.disc-more { display:flex; justify-content:center; margin-top:40px; }
+.disc-more { display:grid; margin-top:40px; }
 .disc-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .disc-empty { display:grid; gap:14px; justify-items:start; padding:24px 0 40px; }
 .empty-photo { width:100%; max-width:420px; aspect-ratio:3 / 2; object-fit:cover; border-radius:var(--radius); background:var(--surface-sunken); }
@@ -247,7 +262,7 @@
 .mf.td .mf-btn--quiet:hover { background:color-mix(in oklch, var(--on-surface-ink) 26%, transparent); }
 
 /* My gatherings */
-.mg { display:grid; gap:36px; max-width:1080px; margin-inline:auto; }
+.mg { display:grid; gap:36px; }
 .mg > * { min-width:0; }
 .mg .td { margin:0; }
 .live-shell .mg h1 { font-size:clamp(44px, 6vw, 72px); line-height:.95; }
@@ -410,7 +425,7 @@
   .live-shell:has(.rm) { position:fixed; inset:var(--view-top, 0px) 0 auto; display:flex; flex-direction:column; height:var(--view-height, 100dvh); min-height:0; overflow:hidden; }
   .live-shell:has(.rm) :is(.live-header, .sf) { display:none; }
   .live-shell:has(.rm) .live-app { flex:1; display:flex; flex-direction:column; width:100%; max-width:none; margin:0; padding:0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
-  .live-shell:has(.rm) .live-app > :is(.live-notice, .live-offline) { flex:none; margin:8px 12px; }
+  .live-shell:has(.rm) .live-app > .live-offline { flex:none; margin:8px 12px; }
   .rm { flex:1; gap:0; height:auto; min-height:0; }
   .rm-head { padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px 4px; border-bottom:1px solid var(--border-subtle); }
   .rm-title { grid-template-columns:44px minmax(0, 1fr); gap:10px; }
@@ -433,7 +448,7 @@
 .ca-box .mf-btn--quiet { background:var(--surface-base); }
 
 /* Someone's profile. Who they are on the left, what they do on the right; one column on phones. */
-.pp { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:28px 72px; align-items:start; max-width:1080px; margin-inline:auto; }
+.pp { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:28px 72px; align-items:start; }
 .pp-back { grid-column:1 / -1; justify-self:start; }
 .mf :is(.pp-back, .rv-back) { margin-left:-12px; padding-right:16px; }
 .pp-head { --name:52px; --room:280px; position:sticky; top:96px; display:grid; gap:20px; min-width:0; }
@@ -466,7 +481,7 @@
 .live-shell .pp-state h1 { font-size:44px; }
 
 @media (max-width:860px) {
-  .pp { display:block; max-width:640px; }
+  .pp { display:block; }
   .pp-head { --name:44px; --room:min(100vw - 160px, 440px); position:static; grid-template-columns:auto minmax(0, 1fr); gap:18px; align-items:center; margin:12px 0 32px; }
   .live-shell .pp-head > .live-avatar { width:108px; height:108px; font-size:38px; }
   .pp-head > :is(.pp-actions, .pp-note, .pp-more) { grid-column:1 / -1; }
@@ -474,7 +489,7 @@
 @media (max-width:360px) { .live-shell .pp-head > .live-avatar { width:84px; height:84px; font-size:30px; } .pp-head { --room:calc(100vw - 134px); gap:14px; } }
 
 /* Becoming a host: the steps beside a photo, then the first gathering */
-.hs { display:grid; grid-template-columns:minmax(0, 560px) minmax(0, 1fr); gap:40px clamp(40px, 6vw, 88px); align-items:start; max-width:1080px; margin-inline:auto; }
+.hs { display:grid; grid-template-columns:minmax(0, 560px) minmax(0, 1fr); gap:40px clamp(40px, 6vw, 88px); align-items:start; }
 .hs-photo { grid-column:2; grid-row:1; position:sticky; top:96px; }
 .hs-photo img { display:block; width:100%; aspect-ratio:4 / 5; object-fit:cover; border-radius:24px; background:var(--surface-sunken); }
 .hs-main { display:grid; gap:32px; justify-items:start; min-width:0; }
@@ -516,7 +531,7 @@
 .gw-on em { display:block; font-style:normal; color:var(--text-accent); font-weight:600; }
 
 @media (max-width:860px) {
-  .hs { display:block; max-width:560px; }
+  .hs { display:block; }
   .hs-photo { position:static; margin-bottom:24px; }
   .hs-photo img { aspect-ratio:16 / 8; }
   .hs[data-back] .hs-photo { display:none; } /* what went wrong comes first */
@@ -525,7 +540,7 @@
 @media (max-width:480px) { .hs-keep div { grid-template-columns:minmax(0, 1fr); } .hs-steps li { gap:12px; } }
 
 /* Feedback after a gathering */
-.rv { display:grid; gap:24px; max-width:640px; margin-inline:auto; }
+.rv { display:grid; gap:24px; }
 .rv > * { min-width:0; }
 .rv-back { justify-self:start; }
 .rv-head { display:grid; grid-template-columns:104px minmax(0, 1fr); gap:18px; align-items:center; }
@@ -594,7 +609,7 @@
 
 /* Creating and editing a gathering: one step at a time, with the card it becomes beside it.
    Phones: steps are five bars, and Back and Continue take the navigation's place. */
-.cr { display:grid; grid-template-columns:minmax(0, 600px) 300px; grid-template-areas:"top top" "steps steps" "form preview"; justify-content:space-between; gap:0 56px; max-width:1040px; margin-inline:auto; }
+.cr { display:grid; grid-template-columns:minmax(0, 1fr) 300px; grid-template-areas:"top top" "steps steps" "form preview"; justify-content:space-between; gap:0 56px; }
 .cr-top { grid-area:top; display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .cr-top .ev-round { margin-left:-12px; padding-right:16px; }
 .cr-steps { grid-area:steps; margin:16px 0 36px; }
@@ -673,9 +688,10 @@
 .cr .mf-card { overflow-wrap:anywhere; }
 
 @media (max-width:960px) {
-  .cr { grid-template-columns:minmax(0, 1fr); grid-template-areas:"top" "steps" "form"; max-width:600px; }
+  .cr { grid-template-columns:minmax(0, 1fr); grid-template-areas:"top" "steps" "form"; }
   .cr-preview { display:none; }
   .cr-photo-now, .cr-review-card { display:block; }
+  .cr-photo-now .mf-cover { max-height:40vh; width:100%; }
 }
 @media (max-width:760px) {
   .cr-steps { margin:8px 0 20px; }
@@ -694,7 +710,7 @@
 
 /* Gathering page. Phones: photo edge to edge, a sheet over it, and the price and action fixed at the
    bottom in place of the navigation. Larger screens: the action sits beside the details. */
-.ev { display:grid; grid-template-columns:minmax(0, 1fr) 320px; grid-template-areas:"photo photo" "main act"; gap:28px 56px; max-width:1080px; margin-inline:auto; }
+.ev { display:grid; grid-template-columns:minmax(0, 1fr) 320px; grid-template-areas:"photo photo" "main act"; gap:28px 56px; }
 .ev-photo { grid-area:photo; position:relative; }
 .ev-photo .mf-cover { aspect-ratio:21 / 9; border-radius:var(--radius); }
 .ev-photo .mf-cover-type { padding-top:72px; }
@@ -791,7 +807,7 @@
 @media (min-width:761px) { .yi-actions { grid-template-columns:1fr 1fr; } .yi-text { padding-bottom:12vh; } }
 
 /* Ticket */
-.tk-page { display:grid; grid-template-columns:minmax(0, 400px) minmax(0, 1fr); gap:16px 48px; max-width:920px; margin-inline:auto; }
+.tk-page { display:grid; grid-template-columns:minmax(0, 400px) minmax(0, 1fr); gap:16px 48px; }
 .tk-page > :not(.tk, .tk-more) { grid-column:1 / -1; }
 .mf .tk-back { display:inline-flex; align-items:center; gap:4px; justify-self:start; min-height:44px; font-weight:600; text-decoration:none; }
 /* Two pieces that meet at the tear line, so the lower one can unfold, and hang loose once it's used */
@@ -866,7 +882,7 @@
 .hd .hs-online { margin:0 0 8px; scroll-margin-top:88px; }
 
 /* One gathering, for its host */
-.hm-page { max-width:1080px; margin-inline:auto; overflow-wrap:anywhere; }
+.hm-page { overflow-wrap:anywhere; }
 .mf .hm-back { margin:0 0 12px -12px; padding-right:16px; }
 .hm-head { display:grid; grid-template-columns:132px minmax(0, 1fr); gap:24px; align-items:center; }
 .hm-head .mf-cover { aspect-ratio:1; }
@@ -909,7 +925,7 @@
 .hp svg { flex:none; margin-top:2px; }
 
 /* The door. Read at arm's length, in the dark, with one hand. */
-.dr { display:grid; grid-template-columns:minmax(0, 420px) minmax(0, 1fr); grid-template-rows:auto auto 1fr; gap:24px 72px; max-width:1080px; margin-inline:auto; overflow-wrap:anywhere; }
+.dr { display:grid; grid-template-columns:minmax(0, 420px) minmax(0, 1fr); grid-template-rows:auto auto 1fr; gap:24px 72px; overflow-wrap:anywhere; }
 .dr:has(> .disc-empty) { display:block; }
 .dr > * { grid-column:1; min-width:0; }
 .dr .dr-guests { grid-column:2; grid-row:1 / 5; display:grid; gap:12px; align-content:start; }
@@ -976,7 +992,6 @@
 @media (max-width:480px) { .hd > header .mf-btn { width:100%; } }
 
 /* Plain pages around the app: policies, credits, the report form, email links, and pages that aren't there */
-.pg { max-width:1080px; margin-inline:auto; }
 .pg .disc-empty { padding-block:40px; }
 .pg-head { display:grid; gap:14px; margin-bottom:36px; }
 .live-shell .pg h1 { font-size:clamp(40px, 5.4vw, 68px); overflow-wrap:break-word; }
@@ -994,7 +1009,6 @@
 .pg--policy nav a:hover { background:var(--surface-sunken); }
 .pg--policy nav [aria-current] { background:var(--text-primary); color:var(--surface-base); }
 
-.pg--form { max-width:640px; }
 .mf .pg-urgent { margin-bottom:28px; padding:14px 16px; border-radius:var(--radius); background:var(--danger-surface); }
 .pg-urgent a { display:inline-block; padding-block:10px; margin-block:-10px; color:var(--danger); font-weight:750; }
 .pg-form { position:relative; display:grid; gap:24px; }

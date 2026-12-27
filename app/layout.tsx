@@ -3,6 +3,7 @@ import { archivo } from "@/components/ui/fonts";
 import "./globals.css";
 import "./design.css";
 import "./app.css";
+import "./wide.css";
 import "./motion.css";
 
 export const metadata: Metadata = {

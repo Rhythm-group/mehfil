@@ -1,0 +1,140 @@
+/* Large screens. Pages use the whole window, so each one gets a second or third column instead of
+   longer lines or a box in the middle. Phones and tablets are laid out in app.css and landing.css. */
+@media (min-width:1200px) {
+  /* Landing */
+  .land .land-say { grid-template-columns:minmax(0, 1fr) auto; }
+  .land .land-say h1 { font-size:clamp(76px, 7.4vw, 148px); }
+  .land .land-strip { height:clamp(320px, 52vh, 660px); }
+  .land .land-hot ul { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 48px; align-content:start; }
+  .land .land-hot li { padding-block:22px 40px; }
+  .land .land-hot li:last-child { border-bottom:0; }
+  .land .mf-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); } /* six to start with, so no card is left alone on a row */
+  .land .land-host { grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); }
+  .land .land-host h2 { font-size:clamp(56px, 5.4vw, 104px); }
+  .land .land-host .mf-cover { aspect-ratio:16 / 10; }
+
+  /* Signing in, and the first questions */
+  .live-shell .si h1 { font-size:clamp(68px, 7vw, 128px); }
+  .si { grid-template-columns:minmax(0, 1fr) minmax(0, 1.1fr); min-height:calc(100dvh - 200px); }
+  .si-form { max-width:560px; }
+  .si-photo { justify-self:end; width:min(100%, calc((100dvh - 190px) * .95)); }
+  .si:not(:has(.si-photo)) { grid-template-columns:minmax(0, 1fr); align-items:start; padding-top:4vh; }
+  .si:not(:has(.si-photo)) .si-form { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:24px 64px; max-width:none; }
+  .si:not(:has(.si-photo)) .si-form > :not(:first-child) { grid-column:2; }
+
+  /* My gatherings and Host studio */
+  .td { grid-template-columns:260px minmax(0, 1fr) auto; grid-template-areas:"photo when actions" "photo what actions" "photo . actions"; }
+  .td-actions { align-self:center; padding-right:12px; }
+  .mg-row { grid-template-columns:176px minmax(0, 1fr); }
+  /* With a single plan on the page, it gets the room a list would have had */
+  .mg:not(:has(.td, .mg-row ~ .mg-row, .mg-group ~ .mg-group)) ul { grid-template-columns:minmax(0, 1fr); }
+  .mg:not(:has(.td, .mg-row ~ .mg-row, .mg-group ~ .mg-group)) .mg-row { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); grid-template-rows:1fr auto; gap:16px 56px; }
+  .mg:not(:has(.td, .mg-row ~ .mg-row, .mg-group ~ .mg-group)) .mg-row .mf-cover { aspect-ratio:16 / 9; max-height:52vh; width:100%; }
+  .mg:not(:has(.td, .mg-row ~ .mg-row, .mg-group ~ .mg-group)) .mg-text { align-self:end; font-size:20px; }
+  .live-shell .mg:not(:has(.td, .mg-row ~ .mg-row, .mg-group ~ .mg-group)) .mg-text h3 { font-size:clamp(36px, 3.6vw, 64px); line-height:1.05; }
+
+  /* A gathering, before there is room for three columns */
+  .ev { grid-template-columns:minmax(0, 1fr) 380px; }
+
+  /* The ticket lies on its side, and the stub is on the right */
+  .tk-page { grid-template-columns:minmax(0, 1fr) minmax(280px, 380px); gap:16px 64px; }
+  .tk { display:grid; grid-template-columns:minmax(0, 1fr) 320px; grid-template-rows:clamp(200px, 36vh, 400px) auto; }
+  .tk .mf-cover { aspect-ratio:auto; border-radius:20px 0 0; }
+  .tk-details { padding:24px 32px 32px; border-radius:0 0 0 20px; }
+  .live-shell .tk h1 { font-size:clamp(44px, 4.4vw, 80px); }
+  .tk dl { gap:12px 24px; margin-top:22px; }
+  .tk dt { font-size:15px; }
+  .tk dd { font-size:20px; }
+  .tk-lower { grid-column:2; grid-row:1 / 3; display:grid; margin:0 0 0 -1px; padding:20px 0 20px 1px; border-radius:0 20px 20px 0; }
+  .tk-stub { align-content:center; padding:0 28px; border-top:0; border-left:2px dashed var(--on-action); }
+  .tk-stub::before, .tk-stub::after { left:-13px; right:auto; top:auto; }
+  .tk-stub::before { top:-32px; } .tk-stub::after { bottom:-32px; }
+  .tk-qr { width:216px; height:216px; }
+  .tk[data-used] .tk-lower { translate:10px 0; }
+
+  /* The room */
+  .rm-body { grid-template-columns:minmax(0, 1fr) 400px; gap:48px; }
+  .rm-bubble-row { max-width:min(100%, 720px); }
+
+  /* Profiles */
+  .pf { grid-template-columns:300px minmax(0, 1fr); gap:40px 96px; }
+  .pp { grid-template-columns:320px minmax(0, 1fr); gap:28px 96px; }
+  .live-shell .pp-main .pp-facts[data-host] > p:first-child { font-size:clamp(46px, 4.6vw, 84px); }
+
+  /* Becoming a host */
+  .hs { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+  .hs-photo img { aspect-ratio:auto; height:calc(100dvh - 130px); }
+  .live-shell .hs h1 { font-size:clamp(68px, 6vw, 108px); }
+  .hs-main > :is(ol, section) { max-width:760px; }
+
+  /* Feedback: the gathering on the left, the people to rate on the right */
+  .rv:has(.rv-head) { grid-template-columns:minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows:auto auto auto auto 1fr; gap:24px 96px; }
+  .rv:has(.rv-head) > * { grid-column:1; }
+  .rv:has(.rv-head) > :is(.rv-people, .disc-empty, .mf-hint) { grid-column:2; grid-row:1 / 6; align-self:start; }
+  .rv-head { grid-template-columns:minmax(0, 1fr); }
+  .rv-head .mf-cover { aspect-ratio:16 / 9; }
+  .live-shell .rv h1 { font-size:clamp(60px, 5.4vw, 96px); }
+
+  /* Creating a gathering: steps, form, preview */
+  .cr { grid-template-columns:200px minmax(0, 1fr) clamp(300px, 24vw, 420px); grid-template-areas:"top top top" "steps form preview"; gap:28px clamp(40px, 5vw, 88px); }
+  .cr-steps { position:sticky; top:96px; align-self:start; margin:0; }
+  .cr-steps ol { grid-template-columns:minmax(0, 1fr); gap:0; }
+  .mf .cr-steps button { min-height:56px; padding:0 0 0 22px; font-size:17px; }
+  .cr-steps button::before { inset:3px auto 3px 0; width:5px; height:auto; }
+  .cr-steps button[aria-current]::before { width:9px; height:auto; margin:0 0 0 -2px; }
+
+  /* A host's gathering: what you can do sits across from its name */
+  .hm-page { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:0 48px; }
+  .hm-page > * { grid-column:1 / -1; }
+  .hm-page > .hm-head { grid-column:1; margin-bottom:44px; }
+  .hm-page > .hm-tools { grid-column:2; align-self:center; justify-content:flex-end; margin:0 0 44px; }
+  .hm-page > .hm-back { justify-self:start; }
+  .hm { grid-template-columns:minmax(0, 1fr) 340px; gap:40px 88px; }
+  .hm:not(:has(.hm-side)) { grid-template-columns:minmax(0, 1fr); }
+  .hm-people:not(.hm-asking) { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap:0 56px; }
+  .hm-people:not(.hm-asking) > li:last-child { border-bottom:1px solid var(--border-subtle); }
+  .hm-asking { grid-template-columns:repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+
+  /* The door */
+  .dr { grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:24px 96px; }
+  .live-shell .dr-head h1 { font-size:clamp(84px, 8vw, 144px); }
+
+  /* Policies */
+  .pg--policy { grid-template-columns:minmax(0, 1fr) 260px; gap:48px 88px; }
+  .live-shell .pg h1 { font-size:clamp(68px, 6.4vw, 116px); }
+
+  /* Reporting: what to know on the left, the form on the right */
+  .pg--form:has(.pg-form) { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows:auto auto 1fr; gap:0 96px; align-items:start; }
+  .pg--form:has(.pg-form) > * { grid-column:1; }
+  .pg--form > .pg-form { grid-column:2; grid-row:1 / 4; padding-top:12px; }
+  .pg-contact { margin-top:28px; }
+  .pg-photos { grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); }
+
+  /* Nothing here: the photo takes half the page */
+  .pg > .disc-empty:has(> .empty-photo) { grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); column-gap:72px; }
+  .pg > .disc-empty > .empty-photo { max-width:none; }
+  .mg .disc-empty:has(> .empty-photo) { grid-template-columns:minmax(0, 560px) minmax(0, 1fr); column-gap:56px; }
+  .mg .empty-photo { max-width:none; }
+  .live-shell .mg .disc-empty h2 { font-size:clamp(44px, 4vw, 72px); }
+
+  /* You're in: the big words on the left, what to do next on the right */
+  .yi-text { grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:18px 48px; align-items:end; width:auto; margin:0; padding:0 var(--gutter) 9vh; }
+  .yi-text > * { grid-column:2; }
+  .live-shell .yi h2 { grid-column:1; grid-row:1 / 6; font-size:clamp(124px, 11vw, 240px); }
+}
+
+@media (min-width:1760px) {
+  .land .mf-grid:has(> :nth-child(4)) { grid-template-columns:repeat(6, minmax(0, 1fr)); }
+}
+
+@media (min-width:1400px) {
+  /* A gathering: photo, details, and the price and action, side by side */
+  .ev { grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr) 300px; grid-template-areas:"photo main act"; gap:28px clamp(40px, 3.4vw, 64px); align-items:start; }
+  .ev-photo { position:sticky; top:96px; }
+  .ev-photo .mf-cover { aspect-ratio:1; max-height:calc(100dvh - 128px); width:100%; }
+  .tk dl { grid-template-columns:repeat(4, auto); justify-content:space-between; gap:16px 24px; }
+  .pg--policy section { grid-template-columns:minmax(0, 420px) minmax(0, 68ch); gap:12px 48px; padding-block:36px; }
+  .pg--policy section > :not(h2) { grid-column:2; }
+  /* What people see beside what only you see */
+  .pf-form { grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); gap:48px 72px; align-items:start; }
+}

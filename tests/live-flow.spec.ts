@@ -1015,6 +1015,51 @@ test("the profile asks to confirm the email address and saves which emails to ge
   await expectAccessible(page);
 });
 
+test("short messages float in a corner and leave by themselves", async ({ page }) => {
+  await page.clock.install();
+  await mockLiveBackend(page, true, true, { email: { verified: true } });
+  const note = page.locator(".live-notice");
+  await page.setViewportSize({ width: 1830, height: 960 });
+  await page.goto("/signin/?email=confirmed");
+  await expect(note).toContainText("Your email is confirmed.");
+  const before = (await page.locator("main h2").first().boundingBox())!.y;
+  await page.clock.runFor(1000);
+  const box = (await note.boundingBox())!;
+  expect(box.width).toBeLessThan(441); // Not a bar across the page.
+  expect(box.y).toBeGreaterThan(800);
+  await note.hover(); // It waits while someone is reading it.
+  await page.clock.runFor(30_000);
+  await expect(note).toBeVisible();
+  await page.mouse.move(900, 300);
+  await page.clock.runFor(8000);
+  await expect(note).toHaveCount(0);
+  expect((await page.locator("main h2").first().boundingBox())!.y).toBe(before);
+
+  // Problems stay longer, then leave too; closing works at once. Every size, both themes.
+  await page.goto("/signin/?email=link-expired");
+  await expect(note).toContainText("That confirmation link has expired");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => { document.querySelector(".live-shell")!.setAttribute("data-theme", t); }, theme);
+    for (const [width, height] of [[1280, 720], [768, 1024], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const b = (await note.boundingBox())!;
+      expect(b.x, `left edge at ${width}px`).toBeGreaterThanOrEqual(12);
+      expect(b.x + b.width, `right edge at ${width}px`).toBeLessThanOrEqual(width - 12);
+      if (width <= 760) expect(b.y + b.height).toBeLessThan(height / 2); // Clear of the menu at the bottom.
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/note-${theme}-${width}.png` });
+    }
+    await expectAccessible(page);
+  }
+  await page.clock.runFor(5000);
+  await expect(note).toBeVisible();
+  await page.clock.runFor(20_000);
+  await expect(note).toHaveCount(0);
+  await page.goto("/signin/?email=link-expired");
+  await page.getByRole("button", { name: "Dismiss message" }).click();
+  await page.clock.runFor(300);
+  await expect(note).toHaveCount(0);
+});
+
 test("arriving from a confirmation link says so and tidies the address bar", async ({ page }) => {
   await mockLiveBackend(page, true, true, { email: { verified: true } });
   await page.goto("/signin/?email=confirmed");
@@ -2670,6 +2715,28 @@ for (const [name, path] of [["plans", "/my-gatherings"], ["pass", "/events/#view
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ph-${name}-${theme}-${width}.png` });
     }
     await expectAccessible(page);
+  }
+});
+
+for (const [name, path, right] of [
+  ["landing", "/", ".land-strip"], ["my gatherings", "/my-gatherings", ".mg-row"], ["gathering", `/events/#view=event&event=${event.id}`, ".ev-act"],
+  ["ticket", `/events/#view=pass&event=${event.id}`, ".tk-more"], ["profile", "/signin", ".pf-form"], ["new gathering", "/create?draft=d1", ".cr-preview"],
+  ["policy", "/legal/terms", ".pg--policy nav"], ["report", "/grievance", ".pg-form"], ["not found", "/nope", ".sf"],
+] as const) test(`large screens are filled from the logo to the menu: ${name}`, async ({ page }) => {
+  const out = ["landing", "policy", "report", "not found"].includes(name);
+  await mockLiveBackend(page, !out, true, { requests: [{ ...confirmedPass, ticketCode: "MF-3FA9C2" }], drafts: [{ id: "d1", data: wholePlan, updatedAt: "2026-12-20T10:00:00Z" }] });
+  await page.goto(path);
+  await expect(page.locator(right).first()).toBeVisible();
+  for (const width of [1200, 1400, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const at = await page.evaluate((selector) => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return { logo: box("header a").left, heading: box("main").left + parseFloat(getComputedStyle(document.querySelector("main")!).paddingLeft), right: box(selector).right, sideways: document.documentElement.scrollWidth - innerWidth };
+    }, right);
+    expect(at.logo, `logo at ${width}px`).toBeLessThan(70);
+    if (name !== "landing") expect(Math.abs(at.heading - at.logo), `page starts under the logo at ${width}px`).toBeLessThan(8);
+    expect(at.right, `reaches the right side at ${width}px`).toBeGreaterThan(width - 90);
+    expect(at.sideways, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(0);
   }
 });
 

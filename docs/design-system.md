@@ -11,7 +11,8 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 3. **No text on photos.** Title, price and places left sit below. The date block has its own solid background.
 4. **No filters on photos.** Faces, skin and food should look real.
 5. **Works from 360px.** No sideways scroll, and tap targets of at least 44px.
-6. **Say when content is an example.** Never show made-up gatherings as real.
+6. **Uses the whole window.** Every page runs from the logo on the left to the menu on the right (`--gutter`), with no box in the middle.
+7. **Say when content is an example.** Never show made-up gatherings as real.
 
 ## Where things are
 
@@ -20,6 +21,8 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 | Colour, radius and spacing tokens | `app/design.css`, on `.mf-root` and `.live-shell` |
 | Buttons, chips, cards, seat dots, faces | `app/design.css`, scoped to `.mf` |
 | Header, phone bar and redesigned app screens | `app/app.css` |
+| Large screens, 1200px and up | `app/wide.css` |
+| Short floating messages | `components/live/Notice.tsx` |
 | Typeface: Archivo, with its width axis | `components/ui/fonts.ts` |
 | Footer, on every page | `components/ui/SiteFooter.tsx` (`big` on the landing page) |
 | Logo: the "h" is a chair, a seat saved for you | outlines in `lib/logo.ts`, shown by `components/ui/Wordmark.tsx` |
@@ -36,6 +39,23 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 | Share card and saved pass images | `lib/share-image.ts` |
 
 Wrap a redesigned screen's content in `className="mf"`. Components use the role tokens (`--surface-base`, `--action`), never the `--p-*` primitives.
+
+## Large screens
+
+Extra width becomes another column or a bigger photo. It never becomes longer lines (text stays under about 68 characters) or empty sides.
+
+- Two steps: 1200px and 1400px. All of it is in `app/wide.css`; phone and tablet layouts stay in `app/app.css` and `app/landing.css`.
+- What you read goes on the left, what you do goes on the right: gathering, ticket, room, guest list, feedback and report form.
+- From 1200px the ticket lies on its side, with the QR code on a stub at the right.
+- Don't add a `max-width` with automatic margins to a page. Dialogs are the only thing in the middle.
+
+## Short messages
+
+"Saved", "Welcome back" and problems use one floating message (`components/live/Notice.tsx`), sent with `setNotice` or `showError`.
+
+- It never pushes or covers a whole row: a small dark box at the bottom left, or under the logo on phones where the bottom has the menu.
+- It leaves by itself: about 5 seconds, longer for long text, 8 seconds or more for problems. It waits while pointed at, focused, or when the tab is hidden.
+- Only two stay until closed, because nothing else on the page shows them: the first load failing, and door check-ins that couldn't be recorded.
 
 ## Motion
 
