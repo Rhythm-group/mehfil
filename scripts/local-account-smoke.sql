@@ -38,6 +38,9 @@ SELECT public.mehfil_reserve('e-event', 'e-a', 'Hi'), public.mehfil_reserve('e-e
 
 -- Editing: the limits once guests have joined.
 SELECT pg_temp.refused('only the host edits', $q$SELECT public.mehfil_edit_event('e-event', 'e-a', '{"title":"Mine now"}')$q$, 'Only the host may edit');
+UPDATE public.users SET host_verified = false WHERE id = 'e-host';
+SELECT pg_temp.refused('revoked host cannot edit', $q$SELECT public.mehfil_edit_event('e-event', 'e-host', '{"description":"Blocked edit"}')$q$, 'Host verification required');
+UPDATE public.users SET host_verified = true WHERE id = 'e-host';
 SELECT pg_temp.refused('places stay above those taken', $q$SELECT public.mehfil_edit_event('e-event', 'e-host', '{"capacity":2}')$q$, 'Places can''t go below the guests already confirmed');
 SELECT pg_temp.refused('the price cannot rise', $q$SELECT public.mehfil_edit_event('e-event', 'e-host', '{"price_inr":300}')$q$, 'The price can''t go up once guests have joined');
 SELECT pg_temp.refused('who can join stays', $q$SELECT public.mehfil_edit_event('e-event', 'e-host', '{"adults_only":true,"min_age":18}')$q$, 'Who can join can''t change once guests have joined');

@@ -14,10 +14,42 @@ import { prefsOf, type EmailPrefs } from "@/lib/notification-copy";
 import { categoryMembers } from "@/lib/live-categories";
 import { parseSocial, SOCIAL_NETWORKS } from "@/lib/socials";
 import { blockedBetween } from "./people";
-import { takeAction } from "./limits";
+import { takeAction, takeKeyedAction } from "./limits";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
 import { paymentOf } from "./payments";
 import { hostCanTakePayments, paymentWorkSoon } from "./gateway";
+
+export type OpsDeps = {
+  db?: () => any;
+  currentUser?: typeof currentUser;
+  ensureProfile?: typeof ensureProfile;
+  rpc?: (name: string, args: Record<string, unknown>) => Promise<any>;
+  blockedBetween?: typeof blockedBetween;
+  takeAction?: typeof takeAction;
+  takeKeyedAction?: typeof takeKeyedAction;
+  sendQueuedSoon?: typeof sendQueuedSoon;
+  sendVerificationEmail?: typeof sendVerificationEmail;
+  emailEnabled?: typeof emailEnabled;
+  hostCanTakePayments?: typeof hostCanTakePayments;
+};
+
+async function readJsonObject(req: NextRequest, optional = false): Promise<Record<string, any>> {
+  const raw = await req.text();
+  if (!raw.trim()) {
+    if (optional) return {};
+    throw new ApiFailure("Invalid request body", 400);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ApiFailure("Invalid request body", 400);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new ApiFailure("Invalid request body", 400);
+  }
+  return parsed as Record<string, any>;
+}
 
 function ageOn(dateOfBirth: string, onDate: string) {
   return Number(onDate.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
@@ -188,9 +220,9 @@ function listingFromBody(body: any, id: string, hostId: string): Event {
 }
 
 /** Online and deposit payments need the host's Razorpay account connected. */
-async function requireOnlinePayments(hostId: string, event: Event) {
+async function requireOnlinePayments(hostId: string, event: Event, checkHost = hostCanTakePayments) {
   if (!event.priceInr || !["online", "deposit"].includes(event.paymentMode || "")) return;
-  if (!(await hostCanTakePayments(hostId))) throw new ApiFailure("Connect Razorpay in Host studio to take payments online, or choose pay at the venue", 400);
+  if (!(await checkHost(hostId))) throw new ApiFailure("Connect Razorpay in Host studio to take payments online, or choose pay at the venue", 400);
 }
 
 export async function createEvent(req: NextRequest) {
@@ -217,15 +249,19 @@ export async function createEvent(req: NextRequest) {
  * PATCH /events/:id — the host edits a published gathering. The database applies the limits once
  * guests have joined and tells guests about a new date, time or place.
  */
-export async function editEvent(req: NextRequest, id: string) {
+export async function editEvent(req: NextRequest, id: string, deps: OpsDeps = {}) {
   try {
-    const user = await currentUser(req);
-    const event = listingFromBody(await req.json(), id, user.id);
-    await requireOnlinePayments(user.id, event);
+    const user = await (deps.currentUser ?? currentUser)(req);
+    const profile = await (deps.ensureProfile ?? ensureProfile)(user);
+    if (profile.host_verified !== true) throw new ApiFailure("Host verification required", 403);
+    const event = listingFromBody(await readJsonObject(req), id, user.id);
+    await requireOnlinePayments(user.id, event, deps.hostCanTakePayments);
     const { id: _id, host_id: _host, ...patch } = domainEventToDbInsert(event);
-    const result = await rpc("mehfil_edit_event", { p_event_id: id, p_host_id: user.id, p_patch: patch });
-    sendQueuedSoon();
-    const row = dbResult(await adminDb().from("events").select("*").eq("id", id).single());
+    const callRpc = deps.rpc ?? rpc;
+    const result = await callRpc("mehfil_edit_event", { p_event_id: id, p_host_id: user.id, p_patch: patch });
+    (deps.sendQueuedSoon ?? sendQueuedSoon)();
+    const db = (deps.db ?? adminDb)();
+    const row = dbResult(await db.from("events").select("*").eq("id", id).single());
     return ok({ event: visibleEvent(row, user.id), changed: result.changed as string[], told: result.told as number });
   } catch (error) { return fail(error); }
 }
@@ -293,25 +329,21 @@ export async function decide(req: NextRequest, id: string) {
   } catch (error) { return fail(error); }
 }
 
-export async function checkIn(req: NextRequest) {
+export async function checkIn(req: NextRequest, deps: OpsDeps = {}) {
   try {
-    const user = await currentUser(req);
-    const body = await req.json();
+    const user = await (deps.currentUser ?? currentUser)(req);
+    const body = await readJsonObject(req);
     const eventId = requireText(body.eventId, "eventId", 100);
-    // A pass from the QR or entry code, or a guest picked from the door list (or queued offline).
-    // mehfil_check_in still checks that the caller hosts this gathering and that the pass is valid.
-    let pass: string;
-    if (body.requestId !== undefined) {
-      const found = dbResult(await adminDb().from("requests").select("token").eq("id", requireText(body.requestId, "requestId", 100))
-        .eq("event_id", eventId).maybeSingle());
-      if (!found) throw new ApiFailure("Invalid pass", 400);
-      pass = found.token;
-    } else {
-      pass = requireText(body.qrToken, "qrToken", 100);
-    }
-    const row = await rpc("mehfil_check_in", {
-      p_event_id: eventId, p_host_id: user.id, p_pass: pass,
-    });
+    const callRpc = deps.rpc ?? rpc;
+    // A guest picked from the door list (or queued offline), or a pass from QR/entry code.
+    // mehfil_check_in_request verifies event ownership, status and window before reading requests.
+    const row = body.requestId !== undefined
+      ? await callRpc("mehfil_check_in_request", {
+        p_event_id: eventId, p_host_id: user.id, p_request_id: requireText(body.requestId, "requestId", 100),
+      })
+      : await callRpc("mehfil_check_in", {
+        p_event_id: eventId, p_host_id: user.id, p_pass: requireText(body.qrToken, "qrToken", 100),
+      });
     return ok({ checkedIn: true, guestId: row.user_id, checkedInAt: row.checked_in_at });
   } catch (error) { return fail(error); }
 }
@@ -341,17 +373,21 @@ export async function myProfile(req: NextRequest) {
   } catch (error) { return fail(error); }
 }
 
-export async function updateProfile(req: NextRequest) {
+export async function updateProfile(req: NextRequest, deps: OpsDeps = {}) {
   try {
-    const user = await currentUser(req);
-    const current = await ensureProfile(user);
-    const body = await req.json();
+    const user = await (deps.currentUser ?? currentUser)(req);
+    const current = await (deps.ensureProfile ?? ensureProfile)(user);
+    const db = (deps.db ?? adminDb)();
+    const canEmail = (deps.emailEnabled ?? emailEnabled)();
+    const body = await readJsonObject(req);
     const updates: Record<string, unknown> = {};
+    let pendingEmail: string | null = null;
     if (body.name !== undefined) updates.name = requireText(body.name, "name", 80);
     if (body.email !== undefined) {
-      const email = requireText(body.email, "email", 160);
+      const email = requireText(body.email, "email", 160).toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiFailure("Invalid email", 400);
-      if (email.toLowerCase() !== current.email.toLowerCase()) {
+      if (email !== current.email.trim().toLowerCase()) {
+        pendingEmail = email;
         // A new address must be confirmed before it gets email, and earlier bounces no longer apply.
         Object.assign(updates, { email, email_verified_at: null, email_suppressed_at: null, email_verification_sent_at: null });
       }
@@ -393,14 +429,32 @@ export async function updateProfile(req: NextRequest) {
       updates.email_prefs = { ...prefsOf(current), ...given };
     }
     if (!Object.keys(updates).length && body.email === undefined) throw new ApiFailure("No supported profile fields", 400);
+    if (pendingEmail) {
+      await (deps.takeAction ?? takeAction)(user.id, "emailChange", db);
+      if (canEmail) {
+        await (deps.takeKeyedAction ?? takeKeyedAction)(
+          "email_recipient",
+          pendingEmail,
+          5,
+          3_600,
+          "Too many confirmation emails have been sent to this address recently. Try again later.",
+          db,
+        );
+      }
+    }
     const saved = Object.keys(updates).length
-      ? dbResult(await adminDb().from("users").update(updates).eq("id", user.id).select("*").single())
+      ? dbResult(await db.from("users").update(updates).eq("id", user.id).select("*").single())
       : current;
     // Send the confirmation link for a new address once the response has gone out.
-    if ("email" in updates && emailEnabled()) {
-      after(async () => {
-        try { await sendVerificationEmail(saved); } catch (error) { console.error("[notifications] confirmation email not sent", error); }
-      });
+    if ("email" in updates && canEmail) {
+      const sendVerify = deps.sendVerificationEmail ?? sendVerificationEmail;
+      if (deps.sendVerificationEmail) {
+        try { await sendVerify(saved); } catch (error) { console.error("[notifications] confirmation email not sent", error); }
+      } else {
+        after(async () => {
+          try { await sendVerify(saved); } catch (error) { console.error("[notifications] confirmation email not sent", error); }
+        });
+      }
     }
     return ok(publicProfile(saved));
   } catch (error) { return fail(error); }
@@ -460,15 +514,20 @@ export async function addReview(req: NextRequest, id: string) {
   } catch (error) { return fail(error); }
 }
 
-export async function submitReport(req: NextRequest, id: string) {
+export async function submitReport(req: NextRequest, id: string, deps: OpsDeps = {}) {
   try {
-    const user = await currentUser(req);
-    const body = await req.json();
+    const user = await (deps.currentUser ?? currentUser)(req);
+    if (!/^[\w-]{1,100}$/.test(id)) throw new ApiFailure("Event not found", 404);
+    const body = await readJsonObject(req);
     const reason = requireText(body.reason, "reason", 2000);
-    await takeAction(user.id, "report");
-    const { data, error } = await adminDb().from("reports")
+    const db = (deps.db ?? adminDb)();
+    await (deps.takeAction ?? takeAction)(user.id, "report", db);
+    const event = dbResult(await db.from("events").select("id,status").eq("id", id).maybeSingle());
+    if (!event || !["published", "cancelled"].includes(event.status)) throw new ApiFailure("Event not found", 404);
+    const { data, error } = await db.from("reports")
       .insert({ event_id: id, user_id: user.id, reason })
       .select("id,status,created_at").single();
+    if (error?.code === "23503") throw new ApiFailure("Event not found", 404);
     return ok(dbResult({ data, error }), 201);
   } catch (error) { return fail(error); }
 }
@@ -510,25 +569,37 @@ export async function friendInvite(token: string) {
 }
 
 /** POST /friend-invites/:token/claim — the friend accepts with their own account. */
-export async function claimFriendInvite(req: NextRequest, token: string) {
+export async function claimFriendInvite(req: NextRequest, token: string, deps: OpsDeps = {}) {
   try {
-    const user = await currentUser(req);
-    const profile = await ensureProfile(user);
+    const user = await (deps.currentUser ?? currentUser)(req);
+    const profile = await (deps.ensureProfile ?? ensureProfile)(user);
     if (profile.name === "New member" || profile.email.endsWith("@placeholder.invalid")) {
       throw new ApiFailure("Complete your profile before accepting", 403);
     }
     if (!/^[0-9a-f]{40}$/.test(token)) throw new ApiFailure("This invite link isn't valid", 404);
-    const invite = dbResult(await adminDb().from("requests").select("event:events(id,host_id,date,min_age,adults_only)").eq("friend_token", token).maybeSingle());
-    if (!invite?.event) throw new ApiFailure("This invite has already been used or is no longer valid", 404);
+    const body = await readJsonObject(req, true);
+    const db = (deps.db ?? adminDb)();
+    const invite = dbResult(await db.from("requests")
+      .select("user_id,status,seats,event:events(id,host_id,date,min_age,adults_only,students_only,women_only)")
+      .eq("friend_token", token).maybeSingle());
+    if (!invite?.event || invite.seats !== 2 || !["pending", "approved", "waitlisted"].includes(invite.status)) {
+      throw new ApiFailure("This invite has already been used or is no longer valid", 404);
+    }
     const event = invite.event;
+    if ((event.students_only || event.women_only) && body.confirmEligibility !== true) {
+      throw new ApiFailure("Confirm that you meet who this gathering is for", 400);
+    }
     const requiredAge = Math.max(event.min_age || 0, event.adults_only ? 18 : 0);
     if (requiredAge) {
       if (!profile.dob) throw new ApiFailure("Add your date of birth before accepting", 403);
       if (ageOn(profile.dob, event.date) < requiredAge) throw new ApiFailure("Age requirement is not met", 403);
     }
-    if (await blockedBetween(user.id, event.host_id)) throw new ApiFailure("This gathering isn't available to you", 403);
-    const row = await rpc("mehfil_claim_friend", { p_token: token, p_user_id: user.id });
-    sendQueuedSoon();
+    const isBlocked = deps.blockedBetween ?? blockedBetween;
+    if (await isBlocked(user.id, event.host_id) || await isBlocked(user.id, invite.user_id)) {
+      throw new ApiFailure("This gathering isn't available to you", 403);
+    }
+    const row = await (deps.rpc ?? rpc)("mehfil_claim_friend", { p_token: token, p_user_id: user.id });
+    (deps.sendQueuedSoon ?? sendQueuedSoon)();
     return ok({ request: visibleRequest(row), eventId: event.id });
   } catch (error) { return fail(error); }
 }

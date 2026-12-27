@@ -13,7 +13,7 @@ const event = {
 
 type MockOptions = { reviews?: Array<Record<string, any>>; people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string; gateway?: { available?: boolean; connected?: boolean; settling?: boolean }; hostVerified?: boolean };
 const FRIEND_TOKEN = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
-const sent: { reviews?: Array<Record<string, any>>; edited?: Record<string, any>; deleted?: Record<string, unknown>; claimed?: boolean; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean>; checkout?: string; connectRequests?: number; settled?: Record<string, unknown>; decided?: Array<Record<string, unknown>>; calledOff?: string } = {};
+const sent: { reviews?: Array<Record<string, any>>; edited?: Record<string, any>; deleted?: Record<string, unknown>; claimed?: boolean; claimBody?: Record<string, unknown>; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean>; checkout?: string; connectRequests?: number; settled?: Record<string, unknown>; decided?: Array<Record<string, unknown>>; calledOff?: string } = {};
 
 async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = false, options: MockOptions = {}) {
   let profile = {
@@ -212,6 +212,7 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       if (friendInvite[1] !== FRIEND_TOKEN) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ success: false, error: "This invite has already been used or is no longer valid" }) });
       if (!friendInvite[2]) return reply({ eventId: event.id, eventTitle: event.title, inviterName: "Aanya", status: "approved" });
       sent.claimed = true;
+      sent.claimBody = JSON.parse(route.request().postData() || "{}");
       requests = [...requests, { id: "friend-req", eventId: event.id, user: "guest-1", note: "Coming as a friend", status: "approved", token: "pass-f", ticketCode: "MF-F1", checkedIn: false, seats: 0, companionOf: "inviter-req", partnerName: "Aanya" }];
       return reply({ request: requests[requests.length - 1], eventId: event.id });
     }
@@ -1330,6 +1331,23 @@ test("the friend opens the +1 link, sees who invited them, and accepts with thei
   await expect(page.getByRole("button", { name: "Entry pass" })).toBeVisible();
   // The invite is not offered again once accepted.
   await expect(page.getByRole("heading", { name: "Aanya invited you as their +1" })).toHaveCount(0);
+});
+
+test("a restricted +1 invite requires confirming eligibility before accepting", async ({ page }) => {
+  const restricted = { ...event, conditions: { friendsWelcome: true, womenOnly: true } };
+  await mockLiveBackend(page, true, true);
+  await page.route(`**/api/v1/events/${event.id}/`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: restricted }) }));
+  sent.claimed = false;
+  sent.claimBody = undefined;
+  await page.goto(`/r/${event.id}?friend=${FRIEND_TOKEN}`);
+  const accept = page.getByRole("button", { name: "Accept invite" });
+  await expect(accept).toBeDisabled();
+  await page.getByRole("checkbox", { name: /I confirm I'm a woman/ }).check();
+  await expect(accept).toBeEnabled();
+  await accept.click();
+  await expect(page.getByText("You're Aanya's +1.").first()).toBeVisible();
+  expect(sent.claimed).toBe(true);
+  expect(sent.claimBody).toEqual({ confirmEligibility: true });
 });
 
 test("a used or wrong +1 link says so plainly", async ({ page }) => {

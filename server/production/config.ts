@@ -75,6 +75,10 @@ export function dbResult(result: { data: any; error: { message: string; code?: s
       "Only the host may confirm payments": 403,
       "Invalid payment update": 409,
       "How guests pay can't change once people have asked to join": 409,
+      "Host verification required": 403,
+      "This gathering isn't available to you": 403,
+      "Add your date of birth before accepting": 403,
+      "Age requirement is not met": 403,
     };
     if (expected[message]) throw new ApiFailure(message, expected[message]);
     if (result.error.code === "23505") throw new ApiFailure("This action was already completed", 409);

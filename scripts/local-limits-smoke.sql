@@ -22,4 +22,30 @@ BEGIN
   IF NOT public.mehfil_take_action('l-a', 'report', 10, 86400) THEN RAISE EXCEPTION 'the window did not reset'; END IF;
 END $$;
 
+-- Keyed limits (grievance IPs, recipient emails): isolated by bucket and key_hash.
+DO $$
+DECLARE allowed INTEGER := 0;
+BEGIN
+  FOR i IN 1..7 LOOP
+    IF public.mehfil_take_keyed_action('grievance_ip', 'hash-ip-1', 5, 3600) THEN allowed := allowed + 1; END IF;
+  END LOOP;
+  IF allowed <> 5 THEN RAISE EXCEPTION 'expected 5 keyed actions allowed, got %', allowed; END IF;
+  IF (SELECT count(*) FROM public.rate_limit_log WHERE bucket = 'grievance_ip' AND key_hash = 'hash-ip-1') <> 5 THEN
+    RAISE EXCEPTION 'refused keyed actions must not be recorded';
+  END IF;
+  IF NOT public.mehfil_take_keyed_action('grievance_email', 'hash-ip-1', 5, 3600) THEN
+    RAISE EXCEPTION 'another bucket was limited';
+  END IF;
+  IF NOT public.mehfil_take_keyed_action('grievance_ip', 'hash-ip-2', 5, 3600) THEN
+    RAISE EXCEPTION 'another key was limited';
+  END IF;
+  IF public.mehfil_take_keyed_action('grievance_ip', 'hash-ip-3', 0, 3600) THEN
+    RAISE EXCEPTION 'non-positive max must fail closed';
+  END IF;
+  UPDATE public.rate_limit_log SET created_at = now() - interval '2 hours' WHERE bucket = 'grievance_ip' AND key_hash = 'hash-ip-1';
+  IF NOT public.mehfil_take_keyed_action('grievance_ip', 'hash-ip-1', 5, 3600) THEN
+    RAISE EXCEPTION 'keyed window did not reset';
+  END IF;
+END $$;
+
 SELECT 'limits smoke: ok' AS result;

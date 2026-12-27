@@ -575,6 +575,8 @@
 /* Paying, refunds and the +1 on a gathering */
 .gp { display:grid; gap:14px; justify-items:start; padding:18px; border-radius:20px; background:var(--surface-sunken); }
 .live-shell .gp h2 { font-size:28px; line-height:1; }
+.gp .ev-check { display:grid; grid-template-columns:24px minmax(0, 1fr); gap:12px; align-items:start; min-height:44px; cursor:pointer; }
+.gp .ev-check input { width:24px; height:24px; margin:0; accent-color:var(--text-primary); }
 .gp > .mf-btn { min-width:min(100%, 240px); }
 .gp .mf-btn--quiet { background:var(--surface-base); }
 .gp .ca[data-asking] .ca-box { max-width:none; }
