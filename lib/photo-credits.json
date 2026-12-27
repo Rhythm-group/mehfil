@@ -1,163 +1,189 @@
 [
   {
-    "slug": "games",
+    "title": "Carrom",
+    "image": "games-small",
     "photographer": "rawpixel",
     "url": "https://www.rawpixel.com/image/6039883/carrom-board-game-free-public-domain-cc0-photo",
     "license": "CC0 1.0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
   {
-    "slug": "food",
+    "title": "Lunch in Nashik",
+    "image": "food-small",
     "photographer": "Adesh31",
     "url": "https://commons.wikimedia.org/wiki/File:Attendees_enjoying_lunch_during_Summit_in_Nashik.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "outdoors",
+    "title": "Trekkers",
+    "image": "outdoors-small",
     "photographer": "Shivendrahans",
     "url": "https://commons.wikimedia.org/wiki/File:Group_of_people_trekking_(India,_2017).jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "badminton at night",
+    "title": "Badminton at night",
+    "image": "demo/badminton-small",
     "photographer": "Eddy Milfort from Sydney, Australia",
     "url": "https://commons.wikimedia.org/wiki/File:Badminton_at_Ganesha_Ghat_(32311646413).jpg",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
   },
   {
-    "slug": "creative",
+    "title": "Potter's wheel",
+    "image": "creative-small",
     "photographer": "Muneer ahmed ok",
     "url": "https://unsplash.com/photos/tTmJMQZQP8M"
   },
   {
-    "slug": "band on stage",
+    "title": "Band on stage",
+    "image": "demo/openmic-small",
     "photographer": "TapasMusicOfficial",
     "url": "https://commons.wikimedia.org/wiki/File:Tapas_(The_Band).jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "tech",
+    "title": "Hackathon",
+    "image": "tech-small",
     "photographer": "Hridyesh Gupta",
     "url": "https://commons.wikimedia.org/wiki/File:HackByte_3.0_2025_mentoring_and_judging_2.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "book stall",
+    "title": "Book stall",
+    "image": "demo/bookstall-small",
     "photographer": "Biswarup Ganguly",
     "url": "https://commons.wikimedia.org/wiki/File:Book_Search_-_Bankim_Book_Stall_-_39th_International_Kolkata_Book_Fair_-_Milan_Mela_Complex_-_Kolkata_2015-02-06_5810.jpg",
     "license": "CC BY 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
   },
   {
-    "slug": "film",
+    "title": "Elite Cinema, Kolkata",
+    "image": "film-small",
     "photographer": "Indrajit Das",
     "url": "https://commons.wikimedia.org/wiki/File:Elite_Cinema_Hall_in_Kolkata_02.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "wellness",
+    "title": "Yoga in the park",
+    "image": "wellness-small",
     "photographer": "Ramesh lalwani",
     "url": "https://commons.wikimedia.org/wiki/File:A_group_of_people_performing_Yoga.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "friends on a step",
+    "title": "Friends on a step",
+    "image": "hero",
     "photographer": "Karthik Balakrishnan",
     "url": "https://unsplash.com/photos/Y4zNMW3pQAs"
   },
   {
-    "slug": "learning",
+    "title": "Workshop in Pune",
+    "image": "learning-small",
     "photographer": "सुबोध कुलकर्णी",
     "url": "https://commons.wikimedia.org/wiki/File:WAT_Pune_02.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "volunteering",
+    "title": "Clean-up at Mehrauli",
+    "image": "volunteering-small",
     "photographer": "Ministry of Tourism",
     "url": "https://commons.wikimedia.org/wiki/File:Officials,_staff_and_students_from_the_Ministry_of_Tourism%E2%80%99s_institutions_undertaking_symbolic_cleaning_at_Mehrauli_Archaeological_Park_(1).jpg",
     "license": "GODL-India",
     "licenseUrl": "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf"
   },
   {
-    "slug": "other",
+    "title": "Kites",
+    "image": "other-small",
     "photographer": "Shivangani Panwar",
     "url": "https://commons.wikimedia.org/wiki/File:Kite_flying_event_26_jan_at_football_ground.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "tabla",
+    "title": "Tabla",
+    "image": "music-small",
     "photographer": "Tejas Agrawal",
     "url": "https://unsplash.com/photos/a-man-playing-the-tabla-drums-on-a-stage-5THVwdWenJw"
   },
   {
-    "slug": "street cooking",
+    "title": "Street cooking",
+    "image": "demo/dosa-small",
     "photographer": "Brijender Dua",
     "url": "https://unsplash.com/photos/a-group-of-people-cooking-in-a-kitchen-JZg6JVZW0DE"
   },
   {
-    "slug": "street cricket",
+    "title": "Street cricket",
+    "image": "sports-small",
     "photographer": "Zoshua Colah",
     "url": "https://unsplash.com/photos/people-are-playing-cricket-on-a-city-street-Dp43r7nD1HE"
   },
   {
-    "slug": "yoga",
+    "title": "Yoga",
+    "image": "demo/yoga-small",
     "photographer": "Abhayaranya Yoga Ashram",
     "url": "https://unsplash.com/photos/women-practicing-yoga-outdoors-on-a-grassy-lawn-dQm-kS_l1dg"
   },
   {
-    "slug": "flower rangoli",
+    "title": "Flower rangoli",
+    "image": "demo/pookalam-small",
     "photographer": "pranav ck",
     "url": "https://unsplash.com/photos/women-arranging-marigold-flowers-for-celebration-OerOeaKU2NI"
   },
   {
-    "slug": "drummers",
+    "title": "Drummers",
+    "image": "demo/drums",
     "photographer": "Tomás Robertson",
     "url": "https://unsplash.com/photos/musicians-playing-traditional-indian-drums-W7HxTpToiA0"
   },
   {
-    "slug": "reading",
+    "title": "Reading",
+    "image": "books-small",
     "photographer": "Kavita Jangid",
     "url": "https://unsplash.com/photos/woman-reading-book-tLqScBSOsSY"
   },
   {
-    "slug": "Lodhi Garden",
+    "title": "Lodhi Garden",
+    "image": "demo/lodhi-small",
     "photographer": "Slyronit",
     "url": "https://commons.wikimedia.org/wiki/File:Bara_Gumbad,_Lodhi_Gardens,_Delhi.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "chai in a clay cup",
+    "title": "Chai in a clay cup",
+    "image": "social-small",
     "photographer": "Satyam Vishwakarma",
     "url": "https://wordpress.org/photos/photo/40165b6934/",
     "license": "CC0 1.0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
   {
-    "slug": "chess",
+    "title": "Chess",
+    "image": "chess-small",
     "photographer": "Dietmar Rabich",
     "url": "https://commons.wikimedia.org/wiki/File:Schachbrett_--_2021_--_9676.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "slug": "running",
+    "title": "Mumbai Marathon",
+    "image": "running-small",
     "photographer": "Throughmyeyesonly Joe",
     "url": "https://commons.wikimedia.org/wiki/File:Mumbai_Marathon_2011_runner.jpg",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
   },
   {
-    "slug": "cycling",
+    "title": "Bihu riders",
+    "image": "cycling-small",
     "photographer": "Donvikro",
     "url": "https://commons.wikimedia.org/wiki/File:Bihu_Riders_-_Dancing_Through_Villages_on_Wheels.jpg",
     "license": "CC BY-SA 4.0",

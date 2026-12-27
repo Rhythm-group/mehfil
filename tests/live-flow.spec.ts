@@ -412,15 +412,68 @@ test("Live routes, invite join, sign-in return, and theme choice work", async ({
   await expect(page.locator(".live-shell")).toHaveAttribute("data-theme", "dark");
 });
 
-test("a visitor can submit a grievance without signing in", async ({ page }) => {
-  await page.route("**/api/v1/grievances/", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "report-ref-123", received: true } }) }));
-  await page.goto("/grievance");
-  await page.getByLabel("Your name").fill("Aman");
-  await page.getByLabel("Email for follow-up").fill("aman@example.com");
-  await page.getByLabel("What happened?").fill("Please remove a post that includes my personal details.");
-  await page.getByRole("button", { name: "Submit report" }).click();
-  await expect(page.getByText("Reference: report-ref-123")).toBeVisible();
+test("a visitor can report a concern without signing in", async ({ page }) => {
+  let body: Record<string, string> | undefined;
+  let answer: { status: number; json: object } = { status: 429, json: { success: false, error: "Too many reports from your network. Please try again later." } };
+  await page.route("**/api/v1/grievances/", (route) => { body = route.request().postDataJSON(); return route.fulfill(answer); });
+  await page.goto("/grievance/?source=https://mehfil.example/r/1");
+  await expect(page.getByLabel("What is it about?")).toHaveValue("removal");
+  await expect(page.getByLabel("Link to the page (optional)")).toHaveValue("https://mehfil.example/r/1");
+  // Every problem is named under its field, and the first one gets the cursor.
+  await page.getByLabel("What happened?").fill("Too short.");
+  await page.getByLabel("Email for our reply").fill("aman@");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Add a little more, at least 20 more characters.")).toBeVisible();
+  await expect(page.getByText("Add your name.")).toBeVisible();
+  await expect(page.getByText(/Check the email address/)).toBeVisible();
+  await expect(page.getByLabel("Your name")).toBeFocused();
   await expectAccessible(page);
+  expect(body).toBeUndefined();
+  await page.getByLabel("Your name").fill("Aman");
+  await page.getByLabel("Email for our reply").fill("aman@example.com");
+  await page.getByLabel("What happened?").fill("Please remove a post that includes my personal details.");
+  // Refused or unreachable: nothing they wrote is lost.
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Too many reports from your network. Please try again later.")).toBeVisible();
+  answer = { status: 500, json: { success: false, error: "relation does not exist" } };
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText(/Your report didn't send\. What you wrote is still here/)).toBeVisible();
+  answer = { status: 201, json: { success: true, data: { id: "report-ref-123", received: true } } };
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("heading", { name: "We've got your report" })).toBeFocused();
+  await expect(page.getByText("report-ref-123")).toBeVisible();
+  expect(body).toMatchObject({ name: "Aman", email: "aman@example.com", kind: "removal", source: "https://mehfil.example/r/1", website: "" });
+  await expectAccessible(page);
+});
+
+test("policies name themselves and lead to each other, and a wrong address says so", async ({ page }) => {
+  await page.goto("/legal/terms/");
+  await expect(page).toHaveTitle("Terms of use | Mehfil");
+  const policies = page.getByRole("navigation", { name: "Policies" });
+  await expect(policies.getByRole("link", { name: "Terms of use" })).toHaveAttribute("aria-current", "page");
+  await policies.getByRole("link", { name: "Privacy notice" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
+  for (const path of ["/legal/nothing/", "/no-such-page/"]) {
+    expect((await page.goto(path))?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Nobody's here" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "See what's on" })).toHaveAttribute("href", "/");
+  }
+});
+
+for (const [name, path] of [["report form", "/grievance/"], ["terms", "/legal/terms/"], ["photo credits", "/credits/"], ["unsubscribed", "/email/unsubscribe/?done=reminders"], ["broken email link", "/email/unsubscribe/?token=x"], ["page not found", "/no-such-page/"]] as const) test(`${name} fits every screen, light and dark`, async ({ page }) => {
+  await page.goto(path);
+  await page.locator("h1").waitFor();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => { document.querySelector(".live-shell")!.setAttribute("data-theme", t); }, theme);
+    for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} at ${width}px`).toBe(true);
+      const small = await page.locator(".pg").evaluate((e) => [...e.querySelectorAll(".mf-btn, .mf-input, nav a, .pg-licence")].filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent));
+      expect(small, `small targets at ${width}px`).toEqual([]);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/s9-${name.replace(/ /g, "-")}-${theme}-${width}.png` });
+    }
+    await expectAccessible(page);
+  }
 });
 
 test("live guest returns from profile setup to the gathering and receives a confirmed place", async ({ page }) => {
@@ -445,8 +498,8 @@ test("live guest returns from profile setup to the gathering and receives a conf
   expect(calendar.searchParams.get("dates")).toBe("20990101T123000Z/20990101T143000Z"); // 18:00–20:00 IST
   await page.getByText("Report a safety concern").click();
   await page.getByLabel("What happened?").fill("The venue information needs review.");
-  await page.getByRole("button", { name: "Submit report" }).click();
-  await expect(page.getByText("Report submitted.")).toBeVisible();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Report sent. Our team reviews every report privately.")).toBeVisible();
   await page.getByRole("link", { name: /My gatherings/ }).click();
   await expect(page.getByText("You're going", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pass" })).toBeVisible();

@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { archivo } from "@/components/ui/fonts";
+import Wordmark from "@/components/ui/Wordmark";
 import "./globals.css";
+import "./design.css";
+import "./app.css";
 import { useLiveTheme } from "@/components/live/SiteChrome";
 import { reportClientError } from "@/lib/sentry-client";
 
@@ -17,25 +21,19 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
     if (!fromServer) reportClientError(error);
   }, [error]);
   return (
-    <html lang="en">
-      <head>
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- this page replaces the root layout */}
-        <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      </head>
+    <html lang="en" className={archivo.variable}>
       <body>
         <title>Something went wrong | Mehfil</title>
         <div className="live-shell" data-theme={theme}>
-          <header className="live-header">
-            <a className="wordmark" href="/">mehfil<span className="flower-glyph">✳</span></a>
-          </header>
-          <main className="live-app">
-            <div className="live-empty" role="alert">
-              <h2>Something went wrong on this page.</h2>
-              <p>It&apos;s not something you did, and we&apos;ve been told about it. Try again, or head back to gatherings.</p>
-              <button type="button" className="primary" onClick={() => retry()}>Try again</button>
-              <a className="secondary" href="/">Back to gatherings</a>
+          <header className="live-header"><a className="live-home" href="/" aria-label="Mehfil home"><Wordmark /></a></header>
+          <main className="live-app"><div className="mf pg pg-done" role="alert">
+            <h1>That didn&apos;t load</h1>
+            <p>It&apos;s our fault, not yours, and we&apos;ve been told about it.</p>
+            <div className="ca-buttons">
+              <button type="button" className="mf-btn" onClick={() => retry()}>Try again</button>
+              <a className="mf-btn mf-btn--quiet" href="/">Go to the start</a>
             </div>
-          </main>
+          </div></main>
         </div>
       </body>
     </html>

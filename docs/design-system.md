@@ -140,6 +140,14 @@ Headlines are Archivo at weight 850 and 80% width, with tight tracking and 0.95 
 
 Every photo we add needs a free licence and an entry in `lib/photo-credits.json`. People are shown by their own photo or their initials, never by someone else's face.
 
+## Plain pages and emails
+
+Policies, credits, the report form, email links and "page not found" share the `.pg` styles and `SiteChrome`. Reports about a person or a gathering use `components/live/ReportForm.tsx`; the public form is `GrievanceForm.tsx`. When something fails to send, what the person wrote stays.
+
+Every photo in the app has an entry in `lib/photo-credits.json`, with the file it credits.
+
+Emails use one layout (`server/production/email-templates.ts`) with system fonts, one orange button with dark text, and inline styles, because many email apps ignore stylesheets.
+
 ## Themes
 
 The landing page is always light. The app follows the person's choice through `data-theme` on `.live-shell`.

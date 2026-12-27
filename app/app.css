@@ -1,7 +1,7 @@
 /* The app's shell and redesigned screens. Tokens and shared pieces come from design.css. */
 
 /* Headings in every app screen */
-.live-shell :is(h1, .page-heading h1) { font-weight:850; font-stretch:80%; letter-spacing:-.015em; word-spacing:.07em; line-height:1; text-wrap:balance; }
+.live-shell h1 { font-weight:850; font-stretch:80%; letter-spacing:-.015em; word-spacing:.07em; line-height:1; text-wrap:balance; }
 
 /* Header: brand and tools. The navigation is a row on larger screens and a floating bar on phones. */
 .live-shell .live-header { min-height:68px; border-bottom:0; background:var(--surface-base); }
@@ -744,8 +744,12 @@
 .ev-buttons { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; }
 .ev-buttons > * { margin:0; }
 .live-shell :is(.ev, .tk-page) :is(.primary, .secondary) { min-height:48px; padding-inline:20px; border-radius:var(--radius); font-size:16px; }
-.live-shell .ev .live-report { gap:12px; }
-.live-shell .ev .live-report { margin:8px 0 0; }
+.ev-report { padding-top:8px; border-top:1px solid var(--border-subtle); }
+.ev-report summary { display:flex; align-items:center; gap:10px; min-height:44px; font-weight:650; cursor:pointer; list-style:none; }
+.ev-report summary::-webkit-details-marker { display:none; }
+.ev-report summary::before { content:""; width:9px; height:9px; margin-inline:3px; border-right:2px solid; border-bottom:2px solid; rotate:-45deg; transition:rotate .15s var(--ease); }
+.ev-report[open] summary::before { rotate:45deg; }
+.ev-report > :not(summary) { margin:8px 0 12px; }
 
 .ev-act { grid-area:act; position:sticky; top:96px; align-self:start; display:grid; gap:16px; padding:20px; border:1px solid var(--border-subtle); border-radius:20px; background:var(--surface-raised); }
 .mf .ev-price { display:grid; gap:2px; }
@@ -964,3 +968,54 @@
   .sc-preview[data-format="post"] { height:min(40dvh, 340px); }
 }
 @media (max-width:480px) { .hd > header .mf-btn { width:100%; } }
+
+/* Plain pages around the app: policies, credits, the report form, email links, and pages that aren't there */
+.pg { max-width:1080px; margin-inline:auto; }
+.pg .disc-empty { padding-block:40px; }
+.pg-head { display:grid; gap:14px; margin-bottom:36px; }
+.live-shell .pg h1 { font-size:clamp(40px, 5.4vw, 68px); overflow-wrap:break-word; }
+.live-shell .pg h2 { font-size:28px; }
+.pg-head p { max-width:60ch; font-size:18px; color:var(--text-secondary); }
+.mf.pg a:not(.mf-btn) { text-underline-offset:3px; }
+
+.pg--policy { display:grid; grid-template-columns:minmax(0, 68ch) 240px; justify-content:space-between; gap:48px 64px; }
+.pg--policy section { display:grid; gap:12px; padding-block:28px; border-top:1px solid var(--border-subtle); }
+.pg--policy section p { font-size:17px; line-height:1.6; }
+.pg-end { padding-top:24px; border-top:1px solid var(--border-subtle); font-size:17px; }
+.pg-end a { display:inline-block; padding-block:10px; margin-block:-10px; font-weight:650; }
+.pg--policy nav ul { position:sticky; top:100px; display:grid; gap:2px; }
+.mf.pg--policy nav a { display:flex; align-items:center; min-height:44px; padding-inline:14px; border-radius:var(--radius); font-weight:600; text-decoration:none; }
+.pg--policy nav a:hover { background:var(--surface-sunken); }
+.pg--policy nav [aria-current] { background:var(--text-primary); color:var(--surface-base); }
+
+.pg--form { max-width:640px; }
+.mf .pg-urgent { margin-bottom:28px; padding:14px 16px; border-radius:var(--radius); background:var(--danger-surface); }
+.pg-urgent a { display:inline-block; padding-block:10px; margin-block:-10px; color:var(--danger); font-weight:750; }
+.pg-form { position:relative; display:grid; gap:24px; }
+.pg-pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap:24px 16px; align-items:start; }
+.pg-form .mf-btn { justify-self:start; min-width:min(100%, 240px); }
+.pg-contact { display:grid; gap:6px; margin-top:56px; padding-top:28px; border-top:1px solid var(--border-subtle); }
+.pg-contact h2 { margin-bottom:6px; }
+.pg-contact p { max-width:65ch; overflow-wrap:anywhere; }
+
+.pg-done { display:grid; gap:18px; justify-items:start; max-width:640px; min-height:min(48dvh, 420px); align-content:center; }
+.pg-done h1:focus { outline:0; }
+.pg-done > p { max-width:50ch; font-size:18px; }
+.mf .pg-ref { display:grid; gap:2px; padding:14px 18px; border-radius:var(--radius); background:var(--surface-sunken); max-width:100%; }
+.pg-ref span { font-size:15px; color:var(--text-secondary); }
+.pg-ref strong { overflow-wrap:anywhere; }
+
+.pg-photos { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:32px 20px; }
+.pg-photos li { display:grid; align-content:start; justify-items:start; min-width:0; }
+.pg-photos img { width:100%; height:auto; aspect-ratio:3 / 2; object-fit:cover; margin-bottom:8px; border-radius:var(--radius); background:var(--surface-sunken); }
+.pg-photos a { display:inline-flex; align-items:center; min-height:44px; max-width:100%; }
+.mf .pg-photo-title { min-height:36px; font-size:18px; font-weight:700; }
+.pg-photos p { overflow-wrap:anywhere; }
+.mf .pg-licence { margin-top:-4px; font-size:15px; color:var(--text-secondary); }
+
+@media (max-width:860px) { .pg--policy { grid-template-columns:minmax(0, 1fr); } }
+@media (max-width:760px) {
+  .pg-form .mf-btn, .pg-done > .mf-btn, .pg-done form .mf-btn { width:100%; }
+  .pg-done form { width:100%; }
+  .pg-photos { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:24px 14px; }
+}

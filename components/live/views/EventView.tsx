@@ -5,10 +5,11 @@ import CantMakeIt from "@/components/live/CantMakeIt";
 import ShareCard from "@/components/live/ShareCard";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import HostCard from "@/components/live/HostInfo";
+import ReportForm from "@/components/live/ReportForm";
 import VenueMap from "@/components/live/VenueMap";
 import { useEffect, useState } from "react";
 import { dayBlock, timeLabel } from "@/lib/formatters";
-import { EmptyIcon, useLive } from "@/components/live/LiveContext";
+import { useLive } from "@/components/live/LiveContext";
 import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted, profileIsComplete, requestStatusText } from "@/lib/live-flow";
 import { priceText } from "@/components/live/listing";
@@ -44,10 +45,16 @@ export default function EventView() {
   // While a +1 invite is waiting, accepting it is the main action, not asking separately.
   const [inviteUsable, setInviteUsable] = useState(true);
   const [joining, setJoining] = useState(false);
+  const [reported, setReported] = useState(false);
 
   if (!event) {
-    return eventLoading ? <p>Loading gathering…</p>
-      : <div className="live-empty"><EmptyIcon /><h1>Gathering not found.</h1><p>It may have been removed, or the link may be incomplete. Ask the person who shared it, or find another gathering.</p><button className="secondary" onClick={() => go("discover", "")}>Browse gatherings</button></div>;
+    return eventLoading ? <p role="status" className="live-hint">Loading gathering…</p>
+      : <section className="mf"><div className="disc-empty">
+        <img className="empty-photo" src="/images/landing/sketch.webp" alt="" />
+        <h1>Gathering not found</h1>
+        <p>It may have been removed, or the link may be incomplete. Ask the person who shared it, or find another one.</p>
+        <a className="mf-btn" {...linkTo("discover")}>See what&apos;s on</a>
+      </div></section>;
   }
 
   const started = eventHasStarted(event.date, event.time, today, nowTime);
@@ -151,14 +158,13 @@ export default function EventView() {
         <CantMakeIt event={event} />
       </div>}
 
-      {profile && <details className="live-report"><summary>Report a safety concern</summary>
-        <p>Your report is stored privately for the team to review. For immediate danger, contact local emergency services.</p>
-        <form onSubmit={(e) => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          const reason = String(new FormData(form).get("reason"));
-          run(() => livePost(`/events/${event.id}/reports`, { reason }), "Report submitted.").then((saved) => { if (saved) form.reset(); });
-        }}><label>What happened? <textarea name="reason" maxLength={2000} required /></label><button className="secondary" disabled={busy}>Submit report</button></form>
+      {profile && <details className="ev-report"><summary>Report a safety concern</summary>
+        {reported ? <p className="ev-status" role="status">Report sent. Our team reviews every report privately.</p>
+          : <ReportForm hint="Only our team reads this." onSend={async (reason) => {
+            try { await livePost(`/events/${event.id}/reports`, { reason }); } catch { return false; }
+            setReported(true);
+            return true;
+          }} />}
       </details>}
     </div>
 

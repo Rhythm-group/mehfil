@@ -61,7 +61,3 @@ export function useLive() {
   if (!value) throw new Error("useLive must be used inside <LiveApp>");
   return value;
 }
-
-export function EmptyIcon() {
-  return <svg className="live-empty-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v15H4ZM8 3v4M16 3v4M4 10h16M9.5 14.5l5 0" /></svg>;
-}

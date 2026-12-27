@@ -18,7 +18,7 @@ export default function VenueMap({ point, title }: { point: Point; title: string
       src={`https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(MAPS_KEY)}&q=${coords(point)}&zoom=16`}
       loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
     <div className="live-venue-map-actions">
-      <a className="secondary" href={directionsTo(point)} target="_blank" rel="noopener noreferrer">Get directions<span className="live-sr-only"> in Google Maps (opens in a new tab)</span></a>
+      <a className="mf-btn mf-btn--quiet mf-btn--small" href={directionsTo(point)} target="_blank" rel="noopener noreferrer">Get directions<span className="live-sr-only"> in Google Maps (opens in a new tab)</span></a>
       <a className="live-link-button" href={mapsLink(point)} target="_blank" rel="noopener noreferrer">Open in Google Maps<span className="live-sr-only"> (opens in a new tab)</span></a>
     </div>
   </div>;

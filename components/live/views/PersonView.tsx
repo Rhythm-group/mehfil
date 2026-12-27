@@ -12,6 +12,7 @@ import { VerifiedMark } from "@/components/live/HostInfo";
 import { useLive } from "@/components/live/LiveContext";
 import { SocialLinks } from "@/components/live/SocialLinks";
 import GatheringCard from "@/components/ui/GatheringCard";
+import ReportForm from "@/components/live/ReportForm";
 
 /** Someone's profile: who they are, their track record as a host, and follow, block or report. */
 export default function PersonView() {
@@ -89,7 +90,7 @@ export default function PersonView() {
           {userId && <button type="button" className="mf-btn mf-btn--quiet" aria-expanded={more} aria-controls="person-more" onClick={() => { setMore(!more); setReporting(false); }}>More</button>}
         </div>}
       {more && !self && !person.blockedByMe && <div className="pp-more" id="person-more">
-        {reporting ? <ReportForm name={person.name} onCancel={() => setReporting(false)} onSend={async (reason) => {
+        {reporting ? <ReportForm hint={`Only our team reads this. ${withStop(`We don't tell ${person.name}`)}`} onCancel={() => setReporting(false)} onSend={async (reason) => {
           try { await livePost(`${path}/report`, { reason }); } catch { return false; }
           setReporting(false); setMore(false);
           setNotice("Report sent. Our team reviews every report privately.");
@@ -121,29 +122,4 @@ export default function PersonView() {
       </section>}
     </div>
   </article>;
-}
-
-function ReportForm({ name, onSend, onCancel }: { name: string; onSend: (reason: string) => Promise<boolean>; onCancel: () => void }) {
-  const [reason, setReason] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  return <form className="pp-report" noValidate onSubmit={async (e) => {
-    e.preventDefault();
-    if (!reason.trim()) { setError("Tell us what happened first."); document.getElementById("report-reason")?.focus(); return; }
-    setSending(true);
-    setError("");
-    if (!await onSend(reason.trim())) { setError("Your report didn't send. What you wrote is still here, so try again in a moment."); setSending(false); }
-  }}>
-    <div className="mf-group">
-      <label className="mf-field" htmlFor="report-reason">What happened?</label>
-      <p className="mf-hint" id="report-hint">Only our team reads this. {withStop(`We don't tell ${name}`)} If someone is in danger now, call 112.</p>
-      <textarea id="report-reason" className="mf-input" rows={5} maxLength={2000} autoFocus value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }}
-        aria-invalid={error ? true : undefined} aria-describedby={`report-hint${error ? " report-error" : ""}`} />
-      {error && <p className="mf-error" id="report-error" role="alert">{error}</p>}
-    </div>
-    <div className="ca-buttons">
-      <button className="mf-btn mf-btn--small mf-btn--strong" disabled={sending} aria-busy={sending || undefined}>{sending ? "Sending" : "Send report"}</button>
-      <button type="button" className="mf-btn mf-btn--quiet mf-btn--small" disabled={sending} onClick={onCancel}>Cancel</button>
-    </div>
-  </form>;
 }
