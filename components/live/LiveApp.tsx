@@ -3,13 +3,18 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/auth";
 import type { Event, FeedPage, State } from "@/types/domain";
-import { liveAuth, livePost, livePublic, liveRequest } from "@/lib/api/live";
+import { liveAuth, livePost, liveRequest } from "@/lib/api/live";
 import { clearOfflineData, dropQueued, isNetworkError, loadSnapshot, queuedCheckIns, saveSnapshot } from "@/lib/offline";
 import { profileIsComplete } from "@/lib/live-flow";
-import { SiteFooter, ThemeIcon, useLiveTheme } from "./SiteChrome";
+import { dropUnfinished } from "@/lib/hosting-setup";
+import { Icon } from "./Art";
+import Wordmark from "@/components/ui/Wordmark";
+import SiteFooter from "@/components/ui/SiteFooter";
+import { ThemeIcon, useLiveTheme } from "./SiteChrome";
 import { LiveContext, type LiveContextValue } from "./LiveContext";
 import NotificationBell from "./NotificationBell";
-import { currentRoute, pathFor, routeFromPath, type Route, type View } from "./routes";
+import { useFeed } from "./useFeed";
+import { currentRoute, pathFor, PUBLIC_BROWSE, routeFromUrl, type Route, type View } from "./routes";
 import DiscoverView from "./views/DiscoverView";
 import EventView from "./views/EventView";
 import HostView from "./views/HostView";
@@ -78,50 +83,28 @@ function sectionOf(view: View): Section | null {
   return null;
 }
 
-const DEFAULT_FEED_KEY = feedKey("All gatherings", "any", "", "");
-const CITY_KEY = "mehfil-city";
-
-function feedKey(category: string, when: string, q: string, city: string) {
-  const params = new URLSearchParams();
-  if (city) params.set("city", city);
-  if (category !== "All gatherings") params.set("category", category);
-  if (when !== "any") params.set("when", when);
-  if (q.trim()) params.set("q", q.trim().toLowerCase());
-  return params.toString();
-}
-
 type Props = { initialView?: View; initialId?: string; initialFeed?: FeedPage | null };
 
 export default function LiveApp({ initialView = "discover", initialId = "", initialFeed = null }: Props) {
   const [route, setRoute] = useState<Route>({ view: initialView, id: initialId });
   const [section, setSection] = useState<Section>(sectionOf(initialView) ?? "discover");
-  // Follow the screen's tab; an event page keeps the tab it was opened from (Discover for a shared link).
-  const routeSection = sectionOf(route.view);
-  if (routeSection && routeSection !== section) setSection(routeSection);
   const [returnTo, setReturnTo] = useState<Route | null>(null);
   const [inviteJoin, setInviteJoin] = useState(false);
   const [state, setState] = useState<State>(emptyState);
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Follow the screen's tab; an event page keeps the tab it was opened from (Discover for a shared link).
+  // A host's own room and feedback belong with their hosting.
+  const theirs = ["room", "reviews"].includes(route.view) && Boolean(profile) && state.events.some((e) => e.id === route.id && e.host === profile?.id);
+  const routeSection = theirs ? "host" : sectionOf(route.view);
+  if (routeSection && routeSection !== section) setSection(routeSection);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [eventLoading, setEventLoading] = useState(Boolean(initialId));
   const [notice, setNoticeText] = useState("");
   const [noticeTone, setNoticeTone] = useState<"info" | "error">("info");
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("All gatherings");
-  const [dateFilter, setDateFilter] = useState("any");
-  const [city, setCityState] = useState("");
-  const [cities, setCities] = useState<Array<{ city: string; gatherings: number }>>([]);
-  const setCity = useCallback((value: string) => {
-    setCityState(value);
-    try { if (value) window.localStorage.setItem(CITY_KEY, value); else window.localStorage.removeItem(CITY_KEY); } catch { /* Not remembered. */ }
-  }, []);
-  const [feed, setFeed] = useState<Event[]>(initialFeed?.items || []);
-  const [feedCursor, setFeedCursor] = useState<string | null>(initialFeed?.nextCursor ?? null);
-  const [feedStatus, setFeedStatus] = useState<LiveContextValue["feedStatus"]>("ready");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const loadedFeedKey = useRef<string | null>(initialFeed ? DEFAULT_FEED_KEY : null);
-  const feedRequest = useRef<AbortController | null>(null);
+  const feed = useFeed(initialFeed, route.view === "discover");
+  // null until the first look; signed-out people browse on the landing page instead of Discover.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [theme, toggleTheme] = useLiveTheme();
   // When showing the copy saved on this phone (no connection): when it was saved.
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -146,6 +129,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       const { data: { session } } = await liveAuth().auth.getSession();
       // Offline, an expired sign-in can't be refreshed and looks signed out: use the saved copy.
       if (!session && navigator.onLine === false) throw new TypeError("offline");
+      if (version === reloadVersion.current) setSignedIn(Boolean(session));
       // Signed-out visitors have no private data, so they make no private request at all.
       const [nextState, nextProfile] = session ? await Promise.all([
         liveRequest<State>("/state"),
@@ -210,7 +194,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     if (window.location.pathname.replace(/\/+$/, "") === "/signin" && next) {
       try {
         const url = new URL(next, window.location.origin);
-        if (url.origin === window.location.origin) setReturnTo(routeFromPath(url.pathname));
+        if (url.origin === window.location.origin) setReturnTo(routeFromUrl(url));
       } catch { /* Ignore invalid return paths. */ }
     }
     const emailResult = EMAIL_RESULTS[new URLSearchParams(window.location.search).get("email") || ""];
@@ -233,6 +217,7 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       const { data: { subscription } } = liveAuth().auth.onAuthStateChange((authEvent) => {
         if (authEvent === "SIGNED_OUT" || authEvent === "SIGNED_IN") {
           clearPrivateData();
+          if (authEvent === "SIGNED_OUT") dropUnfinished(window.sessionStorage);
           window.setTimeout(() => reload().catch(showError), 0);
         }
       });
@@ -288,46 +273,9 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     if (screens.length) Promise.all(screens).then(() => keepLoadedFiles()).catch(() => undefined);
   }, [needsPass, hostsSoon]);
 
-  // The feed is filtered on the server. Typing waits a moment before searching.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
-  const fetchFeed = useCallback((key: string, cursor: string | null) => {
-    feedRequest.current?.abort();
-    const controller = new AbortController();
-    feedRequest.current = controller;
-    setFeedStatus(cursor ? "more" : "loading");
-    const params = new URLSearchParams(key);
-    if (cursor) params.set("cursor", cursor);
-    const query = params.toString();
-    livePublic<FeedPage>(`/events${query ? `?${query}` : ""}`, controller.signal)
-      .then((page) => {
-        loadedFeedKey.current = key;
-        setFeed((current) => cursor ? [...current, ...page.items.filter((item) => !current.some((c) => c.id === item.id))] : page.items);
-        setFeedCursor(page.nextCursor);
-        setFeedStatus("ready");
-      })
-      .catch(() => { if (!controller.signal.aborted) setFeedStatus("error"); });
-  }, []);
-
-  // A city chosen on an earlier visit is remembered on this device.
-  useEffect(() => {
-    try { const saved = window.localStorage.getItem(CITY_KEY); if (saved) setCityState(saved); } catch { /* Storage blocked. */ }
-  }, []);
-  const citiesLoaded = useRef(false);
-  useEffect(() => {
-    if (route.view !== "discover" || citiesLoaded.current) return;
-    citiesLoaded.current = true;
-    livePublic<Array<{ city: string; gatherings: number }>>("/events/cities").then(setCities).catch(() => { citiesLoaded.current = false; });
-  }, [route.view]);
-
-  const currentFeedKey = feedKey(category, dateFilter, debouncedSearch, city);
-  useEffect(() => {
-    if (route.view !== "discover" || loadedFeedKey.current === currentFeedKey) return;
-    fetchFeed(currentFeedKey, null);
-  }, [route.view, currentFeedKey, fetchFeed]);
+  // Signed out, Discover is the landing page. Old /events links end up there.
+  const leaving = signedIn === false && route.view === "discover";
+  useEffect(() => { if (leaving) window.location.replace(PUBLIC_BROWSE); }, [leaving]);
 
   // Screens about one event fetch its latest details (including the address once it is revealed).
   useEffect(() => {
@@ -343,7 +291,10 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     return () => { active = false; };
   }, [ready, route.id, route.view, profile?.id]);
 
+  // Whether the visitor has moved on since this page loaded (see linkTo).
+  const moved = useRef(false);
   const go: LiveContextValue["go"] = (view, id = route.id, next = "", keepNotice = false) => {
+    moved.current = true;
     setRoute({ view, id });
     if (!keepNotice) setNotice("");
     const path = pathFor(view, id);
@@ -353,7 +304,16 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     window.requestAnimationFrame(() => document.getElementById("main-content")?.focus({ preventScroll: true }));
   };
 
-  const linkTo: LiveContextValue["linkTo"] = (view, id = "") => ({
+  const linkTo: LiveContextValue["linkTo"] = (view, id = "") => view === "discover" && signedIn === false ? {
+    href: PUBLIC_BROWSE,
+    onClick: (e) => {
+      // Straight from the landing page: go back to it, with its filters and place on the page as they were.
+      if (moved.current || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      try { const from = new URL(document.referrer); if (from.origin !== window.location.origin || from.pathname !== "/") return; } catch { return; }
+      e.preventDefault();
+      window.history.back();
+    },
+  } : ({
     href: pathFor(view, id),
     onClick: (e) => {
       // Let modified clicks (new tab, new window) behave like normal links.
@@ -389,17 +349,20 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
     }
   };
 
+  // Countdowns and "started" follow the clock while the page stays open.
+  const [, tick] = useState(0);
+  useEffect(() => { const timer = window.setInterval(() => tick((n) => n + 1), 30_000); return () => window.clearInterval(timer); }, []);
   const { today, nowTime } = indiaNow();
   const userId = profile?.id || "";
-  const event = state.events.find((e) => e.id === route.id) || feed.find((e) => e.id === route.id);
+  const event = state.events.find((e) => e.id === route.id) || feed.feed.find((e) => e.id === route.id);
   const mine = state.requests.find((r) => r.eventId === route.id && r.user === userId);
   const isHost = !!event && event.host === userId;
   const hasRoom = event?.status !== "cancelled" && (isHost || mine?.status === "approved");
 
   // The first page of the feed may arrive with the HTML, so Discover can show before private data loads.
-  if (!ready && !(route.view === "discover" && loadedFeedKey.current !== null)) return (
+  if (leaving || (!ready && !(route.view === "discover" && feed.feedLoaded))) return (
     <div className="live-shell" data-theme={theme}>
-      <header className="live-header"><span className="wordmark">mehfil<span className="flower-glyph">✳</span></span></header>
+      <header className="live-header"><Wordmark /></header>
       <main className="live-app" aria-busy="true">
         <p className="live-sr-only" role="status">Loading gatherings…</p>
         <div className="live-skeleton live-skeleton--title" aria-hidden="true" />
@@ -411,14 +374,11 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
 
   const value: LiveContextValue = {
     route, go, linkTo, goThroughProfile, returnTo, setReturnTo, inviteJoin,
-    state, setState, profile, userId, reload, clearPrivateData,
+    state, setState, profile, userId, signedIn, reload, clearPrivateData,
     busy, setBusy, run, setNotice, showError,
     today, nowTime,
     event, eventLoading, mine, isHost, hasRoom, section,
-    search, setSearch, category, setCategory, dateFilter, setDateFilter, city, setCity, cities,
-    feed, feedHasMore: Boolean(feedCursor), feedStatus,
-    loadMoreFeed: () => { if (feedCursor && feedStatus === "ready") fetchFeed(currentFeedKey, feedCursor); },
-    retryFeed: () => fetchFeed(currentFeedKey, null),
+    ...feed,
   };
   const Screen = screens[route.view];
   const accountLabel = !profile ? "Sign in" : profileIsComplete(profile) ? profile.name.split(" ")[0] : "Account";
@@ -428,14 +388,16 @@ export default function LiveApp({ initialView = "discover", initialId = "", init
       <div className="live-shell" data-theme={theme}>
         <button className="live-skip" onClick={() => document.getElementById("main-content")?.focus()}>Skip to content</button>
         <header className="live-header">
-          <a className="wordmark" {...linkTo("discover")}>mehfil<span className="flower-glyph">✳</span></a>
-          <nav aria-label="Main navigation">
-            <a aria-current={section === "discover" ? "page" : undefined} {...linkTo("discover")}>Discover</a>
-            <a aria-current={section === "plans" ? "page" : undefined} {...linkTo("plans")}>My gatherings</a>
-            <a aria-current={section === "host" ? "page" : undefined} {...linkTo("host")}>Host</a>
-            <a aria-current={section === "profile" ? "page" : undefined} {...linkTo("profile")}>{accountLabel}</a>
-          </nav>
+          <a className="live-home" {...(signedIn === false ? { href: "/" } : linkTo("discover"))}><Wordmark /></a>
+          {/* Signed out there is nothing to navigate to: just the logo and a way in. */}
+          {signedIn !== false && <nav aria-label="Main navigation">
+            <a aria-current={section === "discover" ? "page" : undefined} {...linkTo("discover")}><Icon name="search" size={22} /><span>Discover</span></a>
+            <a aria-current={section === "plans" ? "page" : undefined} {...linkTo("plans")}><Icon name="ticket" size={22} /><span>My gatherings</span></a>
+            <a aria-current={section === "host" ? "page" : undefined} {...linkTo("host")}><Icon name="plus" size={22} /><span>Host</span></a>
+            <a aria-current={section === "profile" ? "page" : undefined} {...linkTo("profile")}><Icon name="user" size={22} /><span>{accountLabel}</span></a>
+          </nav>}
           <div className="live-header-tools">
+            {signedIn === false && route.view !== "profile" && <a className="live-signin" {...linkTo("profile")}>Sign in</a>}
             {profile && <NotificationBell />}
             <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}><ThemeIcon theme={theme} /></button>
           </div>

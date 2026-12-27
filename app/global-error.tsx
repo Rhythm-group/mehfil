@@ -26,14 +26,14 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <title>Something went wrong | Mehfil</title>
         <div className="live-shell" data-theme={theme}>
           <header className="live-header">
-            <a className="wordmark" href="/events/">mehfil<span className="flower-glyph">✳</span></a>
+            <a className="wordmark" href="/">mehfil<span className="flower-glyph">✳</span></a>
           </header>
           <main className="live-app">
             <div className="live-empty" role="alert">
               <h2>Something went wrong on this page.</h2>
               <p>It&apos;s not something you did, and we&apos;ve been told about it. Try again, or head back to gatherings.</p>
               <button type="button" className="primary" onClick={() => retry()}>Try again</button>
-              <a className="secondary" href="/events/">Back to gatherings</a>
+              <a className="secondary" href="/">Back to gatherings</a>
             </div>
           </main>
         </div>

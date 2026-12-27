@@ -1,4 +1,5 @@
 import type { Event, HostInfo as Host } from "@/types/domain";
+import { Icon } from "./Art";
 import Avatar from "./Avatar";
 
 /** "3 places left", "1 place left", or "Full · join the waitlist". */
@@ -15,7 +16,7 @@ export function trackRecord(host: Host) {
   return parts.join(" · ");
 }
 
-function VerifiedMark() {
+export function VerifiedMark() {
   return <svg className="live-verified-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 5l3.5-.4.9 3.4 3 1.9-1.4 3.2 1.4 3.2-3 1.9-.9 3.4-3.5-.4L12 23.5 9.4 21l-3.5.4-.9-3.4-3-1.9 1.4-3.2L2 9.7l3-1.9.9-3.4 3.5.4Z" /><path className="live-verified-tick" d="m8 12.5 2.8 2.8L16.5 9.6" /></svg>;
 }
 
@@ -24,16 +25,15 @@ export function HostByline({ host }: { host: Host }) {
   return <span className="live-card-host">Hosted by {host.name}{host.verified && <><VerifiedMark /><span className="live-sr-only">, ID verified</span></>}</span>;
 }
 
-/** The host block on a gathering page: who they are and why a stranger might trust them. */
+/** The host block on a gathering page: who they are and why a stranger might trust them. The whole of it opens their profile. */
 export default function HostCard({ host, hostId, profile }: { host: Host; hostId: string; profile: { href: string; onClick: (e: React.MouseEvent) => void } }) {
-  return <div className="live-host-info">
+  return <div className="hc">
     <Avatar name={host.name} id={hostId} src={host.avatar} size="lg" />
     <div>
-      <p className="live-host-name">Hosted by <a {...profile}><strong>{host.name}</strong></a></p>
-      <p className="live-host-facts">
-        {host.verified && <span className="live-verified"><VerifiedMark />ID verified with DigiLocker</span>}
-        <span>{trackRecord(host)}</span>
-      </p>
+      <p className="hc-name">Hosted by <a {...profile}>{host.name}</a></p>
+      {host.verified && <p><VerifiedMark />ID verified with DigiLocker</p>}
+      <p>{trackRecord(host)}</p>
     </div>
+    <Icon name="back" />
   </div>;
 }

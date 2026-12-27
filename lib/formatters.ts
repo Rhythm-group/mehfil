@@ -31,3 +31,13 @@ export function dayBlock(date: string) {
   const part = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-IN", { ...options, timeZone: "Asia/Kolkata" });
   return { weekday: part({ weekday: "short" }), day: part({ day: "numeric" }) };
 }
+
+/** An Indian mobile number as people write it: +91 98765 43210. */
+export function phoneLabel(phone: string) {
+  return phone.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");
+}
+
+/** Rupees as people write them: ₹1,200 or ₹409.44. */
+export function rupees(amount: number) {
+  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}

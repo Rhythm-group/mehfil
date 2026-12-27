@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LiveApp from "@/components/live/LiveApp";
+import { coverPhoto } from "@/lib/cover-photos";
 import { adminDb, dbResult } from "@/server/production/config";
 
 export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promise<Metadata> {
@@ -13,11 +14,11 @@ export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promis
       const title = `${event.title} | Mehfil`;
       const description = `${event.category} meetup in ${event.area}${event.city ? `, ${event.city}` : ""}. View the details and request a place on Mehfil.`;
       // The cover photo becomes the preview image in WhatsApp, iMessage and social apps.
-      const images = event.photo_url ? [{ url: event.photo_url, alt: event.title }] : undefined;
+      const images = [{ url: event.photo_url || `${base}${coverPhoto(event).small}`, alt: event.title }];
       return {
         title, description, alternates: { canonical: url },
         openGraph: { title, description, url, type: "website", siteName: "Mehfil", images },
-        twitter: { card: images ? "summary_large_image" : "summary", title, description, images: images?.map((i) => i.url) },
+        twitter: { card: "summary_large_image", title, description, images: images.map((i) => i.url) },
       };
     }
   } catch { /* Keep a generic preview if the database is temporarily unavailable. */ }

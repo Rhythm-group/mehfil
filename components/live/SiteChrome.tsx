@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { footerLinks } from "./footer-links";
-
-export function SiteFooter() {
-  return <footer className="live-footer"><span>Mehfil</span><nav aria-label="Policies">{footerLinks.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav></footer>;
-}
+import SiteFooter from "@/components/ui/SiteFooter";
+import Wordmark from "@/components/ui/Wordmark";
+import { Icon } from "./Art";
+import { useSignedIn } from "./useSignedIn";
 
 export function ThemeIcon({ theme }: { theme: "light" | "dark" }) {
   return theme === "dark"
@@ -31,17 +30,21 @@ export function useLiveTheme() {
 /** Header, footer and theme for pages that live outside the main app (legal pages, report form). */
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const [theme, toggle] = useLiveTheme();
+  const signedIn = useSignedIn();
   return (
     <div className="live-shell" data-theme={theme}>
       <header className="live-header">
-        <a className="wordmark" href="/events/">mehfil<span className="flower-glyph">✳</span></a>
-        <nav aria-label="Main navigation">
-          <a href="/events/">Discover</a>
-          <a href="/my-gatherings/">My gatherings</a>
-          <a href="/host/">Host</a>
-          <a href="/signin/">Account</a>
-        </nav>
-        <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggle}><ThemeIcon theme={theme} /></button>
+        <a className="live-home" href="/"><Wordmark /></a>
+        {signedIn && <nav aria-label="Main navigation">
+          <a href="/events/"><Icon name="search" size={22} /><span>Discover</span></a>
+          <a href="/my-gatherings/"><Icon name="ticket" size={22} /><span>My gatherings</span></a>
+          <a href="/host/"><Icon name="plus" size={22} /><span>Host</span></a>
+          <a href="/signin/"><Icon name="user" size={22} /><span>Account</span></a>
+        </nav>}
+        <div className="live-header-tools">
+          {!signedIn && <a className="live-signin" href="/signin/">Sign in</a>}
+          <button className="live-theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggle}><ThemeIcon theme={theme} /></button>
+        </div>
       </header>
       <main className="live-app">{children}</main>
       <SiteFooter />

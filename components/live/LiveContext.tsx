@@ -4,10 +4,11 @@ import { createContext, useContext } from "react";
 import type { Profile } from "@/types/auth";
 import type { Event, Request, State } from "@/types/domain";
 import type { Route, View } from "./routes";
+import type { FeedState } from "./useFeed";
 
 type LinkProps = { href: string; onClick: (e: React.MouseEvent) => void };
 
-export type LiveContextValue = {
+export type LiveContextValue = FeedState & {
   // Navigation
   route: Route;
   /** Pass keepNotice when the message describes what just happened (e.g. "Profile saved.") and should follow the user. */
@@ -24,6 +25,8 @@ export type LiveContextValue = {
   setState: React.Dispatch<React.SetStateAction<State>>;
   profile: Profile | null;
   userId: string;
+  /** Whether this browser holds a sign-in, even if the user's data couldn't be loaded. null until checked. */
+  signedIn: boolean | null;
   reload: () => Promise<void>;
   clearPrivateData: () => void;
 
@@ -48,24 +51,7 @@ export type LiveContextValue = {
   /** The header tab the current screen was opened from. */
   section: "discover" | "plans" | "host" | "profile";
 
-  // Discover filters live here so they survive a visit to an event and back
-  search: string;
-  setSearch: (value: string) => void;
-  category: string;
-  setCategory: (value: string) => void;
-  dateFilter: string;
-  setDateFilter: (value: string) => void;
-  /** "" means every city. Remembered on this device. */
-  city: string;
-  setCity: (value: string) => void;
-  cities: Array<{ city: string; gatherings: number }>;
-
-  // The public feed for the current filters, one page at a time
-  feed: Event[];
-  feedHasMore: boolean;
-  feedStatus: "ready" | "loading" | "more" | "error";
-  loadMoreFeed: () => void;
-  retryFeed: () => void;
+  // The public feed and its filters (useFeed) live here so they survive a visit to an event and back.
 };
 
 export const LiveContext = createContext<LiveContextValue | null>(null);

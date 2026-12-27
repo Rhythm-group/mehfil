@@ -1,24 +1,24 @@
 import Landing from "@/components/landing/Landing";
 import { landingExamples } from "@/lib/landing-examples";
 import { indiaDate, publicFeed } from "@/server/production/feed";
-import type { Event } from "@/types/domain";
-import "./design.css";
+import type { FeedPage } from "@/types/domain";
 import "./landing.css";
 
 export const metadata = { title: "Mehfil: small gatherings near you" };
 
-// Rendered ahead and refreshed at most every five minutes, so visitors never wait for the database.
-export const revalidate = 300;
+// The first page of gatherings is rendered into the HTML and refreshed at most every 30 seconds,
+// so visitors see listings without waiting and the database sees one read per 30 seconds.
+export const revalidate = 30;
 
-async function upcoming(): Promise<Event[]> {
+async function firstPage(): Promise<FeedPage | null> {
   try {
-    return (await publicFeed({ limit: 6 })).items;
+    return await publicFeed();
   } catch {
-    // No database at build time, or it is briefly unavailable: the page shows examples.
-    return [];
+    // No database at build time, or it is briefly unavailable: the browser loads the feed instead.
+    return null;
   }
 }
 
 export default async function Home() {
-  return <Landing gatherings={await upcoming()} examples={landingExamples(indiaDate())} />;
+  return <Landing initialFeed={await firstPage()} examples={landingExamples(indiaDate())} />;
 }

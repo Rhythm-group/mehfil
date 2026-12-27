@@ -141,5 +141,26 @@
     "url": "https://wordpress.org/photos/photo/40165b6934/",
     "license": "CC0 1.0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "slug": "chess",
+    "photographer": "Dietmar Rabich",
+    "url": "https://commons.wikimedia.org/wiki/File:Schachbrett_--_2021_--_9676.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "slug": "running",
+    "photographer": "Throughmyeyesonly Joe",
+    "url": "https://commons.wikimedia.org/wiki/File:Mumbai_Marathon_2011_runner.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "slug": "cycling",
+    "photographer": "Donvikro",
+    "url": "https://commons.wikimedia.org/wiki/File:Bihu_Riders_-_Dancing_Through_Villages_on_Wheels.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   }
 ]

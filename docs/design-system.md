@@ -2,7 +2,7 @@
 
 Photos bring the colour, Mehfil brings the punch. Hosts upload whatever is on their phone, so the interface stays neutral and gets its character from type, one orange and the date block.
 
-Live on the landing page. The app screens still use the older `.live-shell` styles in `app/globals.css` and move over one flow at a time.
+The colours and type cover the whole app. The landing page, Discover, the gathering page, joining, the ticket, signing in, first-time setup, your own profile, people's profiles, My gatherings, the bell, the room, feedback, becoming a host, connecting Razorpay, creating and editing a gathering, Host studio, guest lists, the door and sharing use the new layouts. The report forms, unsubscribing and the legal pages still use the older `.live-*` layouts in `app/globals.css`.
 
 ## Rules
 
@@ -17,13 +17,111 @@ Live on the landing page. The app screens still use the older `.live-shell` styl
 
 | Piece | File |
 |---|---|
-| Colour, radius and spacing tokens; buttons; cards | `app/design.css`, scoped to `.mf` |
+| Colour, radius and spacing tokens | `app/design.css`, on `.mf-root` and `.live-shell` |
+| Buttons, chips, cards, seat dots, faces | `app/design.css`, scoped to `.mf` |
+| Header, phone bar and redesigned app screens | `app/app.css` |
 | Typeface: Archivo, with its width axis | `components/ui/fonts.ts` |
+| Footer, on every page | `components/ui/SiteFooter.tsx` (`big` on the landing page) |
 | Wordmark | `components/ui/Wordmark.tsx` |
 | Cover and date block | `components/ui/Cover.tsx` |
 | Gathering card | `components/ui/GatheringCard.tsx` |
+| Join sheet, "You're in", faces | `components/live/JoinSheet.tsx`, `YoureIn.tsx`, `Faces.tsx` |
+| Signing in, first-time setup | `components/live/SignIn.tsx`, `ProfileSetup.tsx`, rules in `lib/sign-in.ts` |
+| Today card | `components/live/TodayCard.tsx` |
+| My gatherings: groups, statuses, what a guest gets back | `lib/plans.ts` |
+| The room: links in messages, why a room is closed | `lib/room.ts` |
+| Asking before something that can't be undone | `components/live/ConfirmAction.tsx` |
+| Which screen uses each endpoint | `tests/endpoints.test.ts` |
+| Share card and saved pass images | `lib/share-image.ts` |
 
-Wrap a screen in `<div className={`mf ${archivo.variable}`} data-theme="light">`. Components use the role tokens (`--surface-base`, `--action`), never the `--p-*` primitives.
+Wrap a redesigned screen's content in `className="mf"`. Components use the role tokens (`--surface-base`, `--action`), never the `--p-*` primitives.
+
+## Signed out and signed in
+
+- Signed out, the landing page is the only place to browse. Its "Coming up" section has the search, city and category filters. `/events` sends people there.
+- Signed in, people go straight to Discover, which uses the same `FeedBrowser` and `useFeed`. From 1000px its filters sit in a column on the left (`aside`) and the gatherings use the full window; below that they are a row to swipe.
+- Without an account, the app's header shows only the logo and "Sign in".
+- With nothing on anywhere, the page asks for a first host and shows labelled examples.
+
+## Forms
+
+- Use `.mf-group`, `.mf-field`, `.mf-input`, `.mf-hint` and `.mf-error`. Labels are always visible, and an error sits under its own field in plain words.
+- Say next to a personal field who will see it, and check that it is true.
+- Never show a service's own error text.
+- Group a person's details by who can see them: "What people see" and "Only you see".
+- A long form offers to save only once something changed (`ProfileForm`). The save bar takes the navigation's place on phones.
+- `.mf-picks` is for picking several, `.mf-switch` for settings that save straight away.
+- Signing in and setup hide the navigation and the bell, so there is one thing to do. Its spread of photos (`.si-photo`) is the only place photos tilt and overlap.
+
+## My gatherings
+
+- Order: today, payments due (nearest deadline first), coming up, waiting for an answer, past and closed. Each gathering appears once.
+- A gathering the host cancelled stays under "Coming up" until its day, because someone may be counting on it.
+- The orange button is today's entry pass, or else the payment due soonest. The rest are quiet.
+- Past gatherings without a photo get a grey cover. Orange is for what's ahead.
+- The Today card is dark in both themes.
+
+## The room
+
+- On phones it fills the screen, and the message box takes the navigation's place. `--view-top` and `--view-height` follow the space above the keyboard.
+- Details take the chat's place below 960px and sit beside it above that.
+- When little height is left, the pinned message shrinks to one line and quick messages hide (`@container` on `.rm-chat`).
+- Your own messages are dark. Orange is only for the send button.
+- Never show an empty room when messages failed to load.
+- Links in messages show their full address.
+
+## Someone's profile
+
+- Two columns on larger screens: who they are and what you can do on the left, what they do on the right.
+- Their track record is a sentence (`hostingFacts`), not a row of numbers. It says only what is known: no rating until there are 3.
+- Follow is the orange button. Report and block sit under "More"; blocking says what happens first.
+- Only the server can say someone doesn't exist. Any other failure offers "Try again".
+
+## Feedback
+
+- Stars are dark, not orange. Only the person being rated shows a "Send rating" button, so there is one orange action.
+- `feedbackClosed` says why there is nothing to rate, and mirrors the checks in `addReview` on the server.
+- Say who sees a rating before it is sent. A guest's rating is seen only by that guest, after they rate the host. A host's counts in the average on their profile, once both have rated or a week has passed.
+
+## Becoming a host
+
+- `HostStart` shows three steps with the current one open: your details, your ID, your first gathering. It covers signed out, incomplete and unverified, on `/host` and `/create`.
+- Before DigiLocker, say what we keep, what we never keep and what guests see. Keep it true to `server/production/identity.ts`.
+- What went wrong at DigiLocker shows next to the button (`lib/hosting-setup.ts` has the words for every result).
+- "Not open yet" is only for when the server says so. A failed check offers "Try again".
+- Going to Razorpay from the create form saves the draft first and brings the host back to the same step.
+- Any button that leaves for another site uses `useReturned`, so it works again after pressing Back.
+
+## Creating and editing a gathering
+
+- `CreateView` is one form in five steps (`SECTIONS` in `listing.ts`). Larger screens show the card it becomes beside it; phones show the cover on step 1 and the card on the last step.
+- Fields on the place step are grouped by who sees them: everyone, or only confirmed guests on the day.
+- Nothing typed is lost. Continue saves a draft, a draft then saves itself, and leaving keeps the form in this tab for an hour (`keepUnfinished`). If a save fails, say so by the buttons.
+- `validateSection` catches problems on the form. `publishProblem` puts the server's remaining refusals in our words, next to the field. A new refusal in `mehfil_edit_event` needs a line there; a test checks.
+- Once people have asked to join, say what can't change before the host tries, and who will be told before they save.
+
+## Before something that can't be undone
+
+Use `ConfirmAction`, not `window.confirm`. It says in place what happens to the person's spot, their +1 and their money. `leavingRefund` mirrors the refund rule in the database, so change both together.
+
+## Phones
+
+- The navigation is a floating bar at the bottom. It hides while someone types.
+- On a gathering, the price and action take the bar's place, so there is only ever one bar.
+- Joining opens as a sheet from the bottom. Errors show inside the sheet.
+- On short phones the ticket hides the bar, so the QR and code are in view at the door.
+
+## Orange moments
+
+Pages are plain. There are no colour gradients anywhere.
+
+Two screens are allowed to be orange from edge to edge: "You're in" and the ticket. "You're in" appears once per place, and only when the host has said yes and nothing is left to pay.
+
+## What we promise
+
+- Say "Ask to join" when the host approves guests, "Count me in" only when places are confirmed straight away.
+- The exact address appears on the day, for confirmed guests.
+- Names and faces of guests are shown only to people who are in.
 
 ## Type
 
@@ -37,8 +135,20 @@ Headlines are Archivo at weight 850 and 80% width, with tight tracking and 0.95 
 |---|---|
 | Wide photo | Cropped to 4:3 |
 | Tall photo or poster | Shown whole, on a blurred copy of itself |
-| Missing or broken | An orange cover with the category name |
+| Missing or broken | A real photo of that kind of gathering (`lib/cover-photos.ts`), picked by category and by words in the title. The gathering page says it's an example |
+| Nothing loads | An orange cover with the category name |
+
+Every photo we add needs a free licence and an entry in `lib/photo-credits.json`. People are shown by their own photo or their initials, never by someone else's face.
 
 ## Themes
 
-The landing page is always light. App screens will follow the person's choice, or their device, through `data-theme`.
+The landing page is always light. The app follows the person's choice through `data-theme` on `.live-shell`.
+
+## Host studio
+
+- **The overview starts with what's waiting.** Requests and refunds link straight to the gathering they belong to. A section with nothing in it isn't shown. Rows are the ones from My gatherings (`.mg-row`).
+- **One gathering, one page** (`HostGathering`, `/host?event=`). Refunds, then people asking, then who's going, then the waitlist. Inviting and cancelling sit to the side.
+- **Say what it does first.** Removing, declining, cancelling and marking money paid all go through `ConfirmAction`, with the consequences worked out from the real guests (`cancelMeans`, `removeMeans` in `lib/hosting.ts`). `calm` is for steps that are fine to take and only need a second look.
+- **`mf-btn--strong` for repeated answers** ("Say yes", "Check in"), so the page keeps one orange button.
+- **The door** (`CheckinView`) is read at arm's length: a huge count, one orange "Scan a pass" at the thumb, and an answer that stays in view. The guest list stays in alphabetical order, so nobody moves while the host is looking for them. Without signal it keeps working and says what isn't synced yet.
+- **Refusals from the server** go through `hostProblem`, never as they came.

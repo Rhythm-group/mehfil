@@ -25,3 +25,4 @@ context.md
 design-refs/
 # Temporary working copies made by coding tools
 .claude/worktrees/
+.claude

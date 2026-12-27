@@ -26,7 +26,8 @@ export function paymentOf(row: any): Payment | undefined {
     feePaise: row.payment_fee_paise ?? (row.payment_status === "due" && online ? chargeFor(online, gatewayConfig()?.feePercent ?? 2.36).feePaise : undefined),
     chargePaise: row.payment_charge_paise ?? undefined,
     dueAt: row.payment_due_at || undefined,
-    method: row.gateway_payment_id ? "online" : row.payment_status === "received" ? "cash" : undefined,
+    // Money that never went through Razorpay was paid to the host in person, also once it's owed back.
+    method: row.gateway_payment_id ? "online" : ["received", "refund_due", "refunded"].includes(row.payment_status) ? "cash" : undefined,
     refundPaise: row.refund_amount_paise ?? undefined,
   };
 }

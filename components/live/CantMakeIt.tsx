@@ -1,36 +1,40 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import type { Event } from "@/types/domain";
 import { livePost } from "@/lib/api/live";
+import { rupees } from "@/lib/formatters";
 import { eventHasStarted } from "@/lib/live-flow";
+import { leavingRefund } from "@/lib/plans";
+import ConfirmAction from "./ConfirmAction";
 import { useLive } from "./LiveContext";
 
 /**
- * For a confirmed guest: give the place up in two taps. The next person on the waitlist moves up
- * and the host is told. Once the gathering has started the place can't be passed on, so it
- * points to the room instead.
+ * Give up a place, or take back a request, after reading what happens to the place, the +1 and the
+ * money. Once the gathering has started a place can't be passed on, so it points to the room instead.
  */
 export default function CantMakeIt({ event }: { event: Event }) {
-  const { busy, run, go, today, nowTime } = useLive();
-  const [confirming, setConfirming] = useState(false);
-  const confirmButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (confirming) confirmButton.current?.focus(); }, [confirming]);
+  const { state, userId, run, linkTo, today, nowTime } = useLive();
+  const request = state.requests.find((r) => r.eventId === event.id && r.user === userId);
+  if (!request) return null;
+  const cancel = (message: string) => () => run(() => livePost(`/events/${event.id}/cancel`, {}), message);
+  const friend = request.seats === 2 ? request.friendToken ? "Your +1 link stops working." : `${request.partnerName || "Your +1"} loses their place too.` : "";
 
+  if (request.status !== "approved") {
+    return <ConfirmAction label="Cancel request" question="Cancel your request?" yes="Yes, cancel it" no="Keep it" onConfirm={cancel("Request cancelled.")}>
+      {friend} You can ask again later if there&apos;s room.
+    </ConfirmAction>;
+  }
   if (eventHasStarted(event.date, event.time, today, nowTime)) {
-    return <p className="live-hint">Can&apos;t make it after all? <button type="button" className="live-link-button" onClick={() => go("room", event.id)}>Let the host know in the room</button>.</p>;
+    return <p>Can&apos;t make it after all? <a {...linkTo("room", event.id)}>Let the host know in the room</a>.</p>;
   }
-  if (!confirming) {
-    return <button type="button" className="secondary live-danger" onClick={() => setConfirming(true)}>I can&apos;t make it</button>;
-  }
-  return <div className="live-confirm" role="group" aria-labelledby={`cant-${event.id}`}>
-    <p id={`cant-${event.id}`}><strong>Give up your place?</strong> It goes to the next person on the waitlist and the host is told. You can ask again later if there&apos;s room.</p>
-    <div className="live-confirm-actions">
-      <button ref={confirmButton} type="button" className="primary live-danger-fill" disabled={busy}
-        onClick={() => run(() => livePost(`/events/${event.id}/cancel`, {}), "Your place has been given up. Thanks for letting the host know.").then((done) => { if (done) setConfirming(false); })}>
-        Yes, give up my place
-      </button>
-      <button type="button" className="secondary" onClick={() => setConfirming(false)}>Keep my place</button>
-    </div>
-  </div>;
+  const refund = leavingRefund({ request, event });
+  const host = event.hostInfo?.name.split(" ")[0] || "The host";
+  return <ConfirmAction label="I can't make it" question="Give up your place?" yes="Yes, give up my place" no="Keep my place"
+    onConfirm={cancel("Your place has been given up. Thanks for letting the host know.")}>
+    It goes to the next person on the waitlist and the host is told. {friend}{" "}
+    {refund?.kind === "online" && <>Your {rupees(refund.amount)} goes back to the account you paid from. The payment fee isn&apos;t returned. </>}
+    {refund?.kind === "cash" && <>{host} will be asked to give back your {rupees(refund.amount)}. </>}
+    {refund?.kind === "none" && <><strong>It&apos;s less than 24 hours away, so your {rupees(refund.amount)} won&apos;t be refunded.</strong> </>}
+    You can ask again later if there&apos;s room.
+  </ConfirmAction>;
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Event } from "@/types/domain";
+import { Icon } from "./Art";
 import type { CardFormat, CardKind } from "@/lib/share-image";
 
 /** Saves a file through the browser's download (on iPhone this opens it, ready to save). */
@@ -69,32 +70,33 @@ export default function ShareCard({ event, kind, firstName }: { event: Event; ki
 
   const title = kind === "hosting" ? "Share your gathering" : "Share that you're going";
   return <>
-    <button ref={opener} type="button" className="secondary" onClick={() => setOpen(true)}>{kind === "hosting" ? "Share to story or status" : "Share that you're going"}</button>
-    {open && <dialog ref={dialog} className="live-share-dialog" aria-labelledby="share-card-title" onClose={() => { setOpen(false); opener.current?.focus(); }}>
-      <div className="live-share-head">
+    <button ref={opener} type="button" className="mf-btn mf-btn--quiet" onClick={() => setOpen(true)}>{kind === "hosting" ? "Share to story or status" : "Share that you're going"}</button>
+    {open && <dialog ref={dialog} className="mf ev-sheet sc" aria-labelledby="share-card-title" onClose={() => { setOpen(false); opener.current?.focus(); }}>
+      <div className="ev-sheet-head">
         <h2 id="share-card-title">{title}</h2>
-        <button type="button" className="live-share-close" aria-label="Close" onClick={close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        <button type="button" className="ev-round" aria-label="Close" onClick={close}><Icon name="close" /></button>
       </div>
-      <div className="live-share-body">
-        <div className="live-share-preview" data-format={format} aria-busy={!file || undefined}>
-          {file && preview ? <img src={preview} alt={`Preview: ${kind === "hosting" ? "I'm hosting" : "I'm going to"} ${event.title}`} /> : <p role="status">Making your card…</p>}
+      <div className="sc-body">
+        <div className="sc-preview" data-format={format} aria-busy={!file || undefined}>
+          {file && preview ? <img src={preview} alt={`Preview: ${kind === "hosting" ? "I'm hosting" : "I'm going to"} ${event.title}`} /> : <p role="status">Making your card</p>}
         </div>
-        <div className="live-share-options">
-          <fieldset className="live-segmented">
-            <legend>Size</legend>
+        <div className="sc-options">
+          <fieldset className="mf-group">
+            <legend className="mf-field">Size</legend>
+            <div className="mf-picks">
             <label><input type="radio" name="share-format" checked={format === "story"} onChange={() => setFormat("story")} /><span>Story or status</span></label>
-            <label><input type="radio" name="share-format" checked={format === "post"} onChange={() => setFormat("post")} /><span>Post</span></label>
+            <label><input type="radio" name="share-format" checked={format === "post"} onChange={() => setFormat("post")} /><span>Post</span></label></div>
           </fieldset>
-          {kind === "going" && firstName && <label className="live-choice"><input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} /><span>Show my first name</span></label>}
-          <p className="live-hint">The card shows the gathering, the date and the neighbourhood, and a code friends can scan to join. It never shows your entry pass or the exact address.</p>
-          <div className="live-share-actions">
+          {kind === "going" && firstName && <label className="sc-name"><input type="checkbox" className="mf-switch" checked={showName} onChange={(e) => setShowName(e.target.checked)} /><span>Show my first name</span></label>}
+          <p className="mf-hint">The card shows the gathering, the date and the neighbourhood, and a code friends can scan to join. It never shows your entry pass or the exact address.</p>
+          <div className="ev-buttons">
             {canShareFiles
-              ? <button type="button" className="primary" disabled={!file} onClick={() => void share()}>Share</button>
-              : <button type="button" className="primary" disabled={!file} onClick={() => file && downloadFile(file)}>Download image</button>}
-            <button type="button" className="secondary" onClick={() => void copy()}>Copy invite link</button>
+              ? <button type="button" className="mf-btn" disabled={!file} onClick={() => void share()}>Share</button>
+              : <button type="button" className="mf-btn" disabled={!file} onClick={() => file && downloadFile(file)}>Download image</button>}
+            <button type="button" className="mf-btn mf-btn--quiet" onClick={() => void copy()}>Copy invite link</button>
           </div>
-          <p className="live-hint">{canShareFiles ? "Choose Instagram for a story or post, or WhatsApp for your status." : "Post the image from your phone's gallery to your Instagram story or WhatsApp status."}</p>
-          <p className="live-share-status" role="status">{status}</p>
+          <p className="mf-hint">{canShareFiles ? "Choose Instagram for a story or post, or WhatsApp for your status." : "Post the image from your phone's gallery to your Instagram story or WhatsApp status."}</p>
+          <p className="mf-hint" role="status">{status}</p>
         </div>
       </div>
     </dialog>}

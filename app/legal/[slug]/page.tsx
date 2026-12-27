@@ -42,7 +42,7 @@ const policies = {
   cookies: {
     title: "Cookies and local storage",
     sections: [
-      ["Essential storage", "Mehfil does not use advertising or tracking cookies. To work, it keeps a few things on your device: your sign-in (stored by our sign-in provider), and while you verify your identity as a host, a short-lived secure cookie that links the DigiLocker step to your browser."],
+      ["Essential storage", "Mehfil does not use advertising or tracking cookies. To work, it keeps a few things on your device: your sign-in (stored by our sign-in provider), and while you verify your identity as a host, a short-lived secure cookie that links the DigiLocker step to your browser. While you sign in, the number you typed is kept for that browser tab only, so you can go and read the text message; it is removed once you are in."],
       ["Making the app work offline", "So that your entry pass and the day's details open without signal, the app keeps a copy of your upcoming confirmed gatherings and passes on your device, and the app's own files (not your data) in your browser's cache. Hosts' door check-ins made without signal wait on the device until they can be sent. The copy is removed after the gathering and when you sign out."],
       ["Your preferences", "Your light or dark theme and the city you chose on Discover are remembered on your device. If you open a friend's +1 link, its code is kept for that browser tab until you accept."],
       ["Your control", "You can sign out, and clear site data in your browser settings. Clearing site data removes everything above, including the offline copy, and signs you out."],

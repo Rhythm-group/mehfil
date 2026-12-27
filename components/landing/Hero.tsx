@@ -16,7 +16,7 @@ export default function Hero({ examples }: { examples: Example[] }) {
       <div>
         <p>Small gatherings hosted by people in your city. Pick one, get a place, turn up.</p>
         <div className="land-actions">
-          <a className="mf-btn" href="/events/">See what&apos;s on</a>
+          <a className="mf-btn" href="#gatherings">See what&apos;s on</a>
           <a className="mf-btn mf-btn--quiet" href="/host/">Host one</a>
         </div>
       </div>

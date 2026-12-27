@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Point } from "@/types/location";
+import { Icon } from "./Art";
 import { mapsLink } from "./VenueMap";
 
 const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || "";
@@ -120,9 +121,11 @@ export default function LocationPicker({ value, onChange, address, city }: Props
     } finally { setFinding(false); }
   };
 
+  // Only offer the map as the other way when there is one.
+  const orMap = mapState === "ready" ? ", or move the map to the venue" : "";
   const useMyLocation = () => {
     if (!("geolocation" in navigator) || !window.isSecureContext) {
-      setMessage("Your browser can't share your location here. Move the map to the venue instead.");
+      setMessage(`Your browser can't share your location here${orMap && ". Move the map to the venue instead"}.`);
       return;
     }
     setLocating(true);
@@ -136,32 +139,32 @@ export default function LocationPicker({ value, onChange, address, city }: Props
       (error) => {
         setLocating(false);
         setMessage(error.code === error.PERMISSION_DENIED
-          ? "Location access is blocked. Allow it in your browser settings, or move the map to the venue."
-          : "Your location couldn't be found. Try again, or move the map to the venue.");
+          ? `Location access is blocked. Allow it in your browser settings${orMap}.`
+          : `Your location couldn't be found. Try again${orMap}.`);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );
   };
 
-  return <div className="live-location" role="group" aria-labelledby="listing-pin-label" aria-describedby="listing-pin-hint">
-    <span className="live-field-label" id="listing-pin-label">Map pin <span className="live-optional">(optional)</span></span>
-    <p className="live-field-hint" id="listing-pin-hint">Private, like the address. Confirmed guests get directions to this spot on the day.</p>
-    {MAPS_KEY && mapState !== "failed" && <div className="live-location-map">
-      <div ref={mapEl} className="live-location-canvas" role="application" aria-label="Map. Drag or tap to move the venue pin." />
-      {mapState === "ready" && <svg className="live-location-pin" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-11.3 10-19A10 10 0 0 0 2 12c0 7.7 10 19 10 19Z" /><circle cx="12" cy="12" r="3.6" /></svg>}
-      {mapState === "loading" && <p className="live-location-loading" role="status">Loading map…</p>}
+  return <div className="lp" role="group" aria-labelledby="listing-pin-label" aria-describedby="listing-pin-hint">
+    <span className="mf-field" id="listing-pin-label">Map pin (optional)</span>
+    <p className="mf-hint" id="listing-pin-hint">Gives confirmed guests directions to the exact spot on the day.</p>
+    {MAPS_KEY && mapState !== "failed" && <div className="lp-map">
+      <div ref={mapEl} className="lp-canvas" role="application" aria-label="Map. Drag or tap to move the venue pin." />
+      {mapState === "ready" && <svg className="lp-pin" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-11.3 10-19A10 10 0 0 0 2 12c0 7.7 10 19 10 19Z" /><circle cx="12" cy="12" r="3.6" /></svg>}
+      {mapState === "loading" && <p className="lp-loading" role="status">Loading the map</p>}
     </div>}
-    {mapState === "failed" && <p className="live-hint" role="status">The map couldn&apos;t load. You can still pin your current location.</p>}
-    <div className="live-location-actions">
-      {mapState === "ready" && <button type="button" className="secondary" onClick={() => void findAddress()} disabled={finding} aria-busy={finding || undefined}>{finding ? "Finding…" : "Find the address on the map"}</button>}
-      <button type="button" className="secondary" onClick={useMyLocation} disabled={locating} aria-busy={locating || undefined}>{locating ? "Locating…" : "Use my current location"}</button>
+    {mapState === "failed" && <p className="mf-hint" role="status">The map didn&apos;t load. You can still pin your current location.</p>}
+    <div className="lp-actions">
+      {mapState === "ready" && <button type="button" className="mf-btn mf-btn--quiet mf-btn--small" onClick={() => void findAddress()} disabled={finding} aria-busy={finding || undefined}>{finding ? "Finding it" : "Find the address"}</button>}
+      <button type="button" className="mf-btn mf-btn--quiet mf-btn--small" onClick={useMyLocation} disabled={locating} aria-busy={locating || undefined}><Icon name="pin" />{locating ? "Finding you" : "Use my current location"}</button>
       {value && <button type="button" className="live-link-button" onClick={() => { onChange(null); setMessage("Pin removed."); }}>Remove pin</button>}
     </div>
-    <p className="live-location-status" role="status">
+    <p className="mf-hint" role="status">
       {message && <>{message} </>}
       {value
-        ? <>Pin set · <a href={mapsLink(value)} target="_blank" rel="noopener noreferrer">check it in Google Maps<span className="live-sr-only"> (opens in a new tab)</span></a></>
-        : mapState === "ready" ? "No pin yet. Drag the map so the pin sits on the venue." : !message ? "No pin yet." : ""}
+        ? <><strong>Pin set.</strong> <a href={mapsLink(value)} target="_blank" rel="noopener noreferrer">Check it in Google Maps<span className="live-sr-only"> (opens in a new tab)</span></a></>
+        : mapState === "ready" && !message ? "Drag the map until the pin sits on the venue." : ""}
     </p>
   </div>;
 }

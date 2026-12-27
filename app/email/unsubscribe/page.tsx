@@ -18,7 +18,7 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/emai
     {done ? <>
       <h1>You&apos;re unsubscribed</h1>
       <p>You won&apos;t get {CATEGORY_LABELS[done]} any more. You can switch them back on any time in your profile.</p>
-      <a className="secondary" href="/signin/">Email settings</a>
+      <a className="secondary" href="/signin/#notifications">Email settings</a>
     </> : valid ? <>
       <h1>Stop these emails?</h1>
       <p>You&apos;ll no longer get {CATEGORY_LABELS[valid.category]}. Other emails, and everything in the app, stay as they are.</p>
@@ -30,7 +30,7 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/emai
     </> : <>
       <h1>This link doesn&apos;t work</h1>
       <p>It may be incomplete. You can change which emails you get in your profile.</p>
-      <a className="secondary" href="/signin/">Email settings</a>
+      <a className="secondary" href="/signin/#notifications">Email settings</a>
     </>}
   </section></SiteChrome>;
 }

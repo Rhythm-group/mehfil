@@ -224,7 +224,7 @@ export async function sendVerificationEmail(user: { id: string; name: string; em
     body: `${first ? `Hi ${first}, confirm` : "Confirm"} that this is your address so we can tell you when hosts reply and remind you before your gatherings. The link works for 3 days.`,
     cta: { label: "Confirm email", url: link },
     reason: "You're getting this because this address was added to a Mehfil account. If that wasn't you, you can ignore this email.",
-    settingsUrl: `${config.site}/signin/`,
+    settingsUrl: `${config.site}/signin/#notifications`,
   });
   const result = await sendEmail({ to: user.email, ...email });
   if (!result.ok) {

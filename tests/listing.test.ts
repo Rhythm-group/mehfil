@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyListing, listingFromDraft, listingFromEvent, toEventPayload, validateSection, type ListingForm } from "../components/live/listing";
+import { emptyListing, lengthText, listingFromDraft, listingFromEvent, publishProblem, toEventPayload, validateSection, type ListingForm } from "../components/live/listing";
 import { validateEvent } from "../lib/event-validation";
 import type { Event } from "../types/domain";
+import { readFileSync } from "node:fs";
 
 const filled: ListingForm = {
   ...emptyListing, title: "Sketch walk", category: "Creative", description: "Bring a sketchbook.",
@@ -11,7 +12,7 @@ const filled: ListingForm = {
 };
 
 test("each section reports only its own missing fields", () => {
-  assert.deepEqual(Object.keys(validateSection(emptyListing, "basics", "2099-01-01")).sort(), ["description", "title"]);
+  assert.deepEqual(Object.keys(validateSection(emptyListing, "basics", "2099-01-01")).sort(), ["category", "description", "title"]);
   assert.deepEqual(Object.keys(validateSection(emptyListing, "schedule", "2099-01-01")).sort(), ["address", "area", "city", "date", "end", "time"]);
   for (const key of ["basics", "schedule", "eligibility", "guests"] as const) {
     assert.deepEqual(validateSection(filled, key, "2099-01-01"), {}, key);
@@ -77,4 +78,35 @@ test("the venue pin is kept only when its coordinates are real, and is sent with
   const form = { ...emptyListing, pin: { latitude: 18.5, longitude: 73.8 } };
   assert.deepEqual(toEventPayload(form, "u1").venuePoint, { latitude: 18.5, longitude: 73.8 });
   assert.equal(toEventPayload(emptyListing, "u1").venuePoint, undefined);
+});
+
+test("a start time already past today is caught before the server refuses it", () => {
+  const today = { ...filled, date: "2099-01-01" };
+  assert.ok(validateSection({ ...today, time: "09:00" }, "schedule", "2099-01-01", "09:00").time);
+  assert.equal(validateSection({ ...today, time: "09:01" }, "schedule", "2099-01-01", "09:00").time, undefined);
+  assert.equal(validateSection({ ...filled, time: "09:00" }, "schedule", "2099-01-01", "23:00").time, undefined);
+});
+
+test("how long a gathering lasts reads as people say it", () => {
+  assert.equal(lengthText("18:00", "20:00"), "2 hours");
+  assert.equal(lengthText("18:00", "19:30"), "1 hour 30 min");
+  assert.equal(lengthText("18:00", "18:45"), "45 min");
+  assert.equal(lengthText("18:00", "17:00"), "");
+  assert.equal(lengthText("", "17:00"), "");
+});
+
+test("every reason the database gives for refusing an edit has our own words", () => {
+  const sql = readFileSync("supabase/migrations/20270110_razorpay_gateway.sql", "utf8");
+  const edit = sql.slice(sql.indexOf("FUNCTION public.mehfil_edit_event"));
+  const reasons = [...edit.slice(0, edit.indexOf("$$;")).matchAll(/RAISE EXCEPTION '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'"));
+  assert.ok(reasons.length >= 8, `found ${reasons.length}`);
+  for (const reason of [...reasons, "Choose a supported city", "Choose a valid cover photo.", "Host verification required", "Connect Razorpay in Host studio to take payments online, or choose pay at the venue"]) {
+    const { text } = publishProblem(reason);
+    assert.ok(text && text !== reason, reason);
+  }
+  assert.equal(publishProblem("Database unavailable").text, "");
+});
+
+test("an old category is shown as the one that replaced it", () => {
+  assert.equal(listingFromEvent({ ...toEventPayload(filled, "h"), id: "e", category: "Board games" } as unknown as Event).category, "Games");
 });

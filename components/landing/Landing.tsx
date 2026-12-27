@@ -1,10 +1,10 @@
 import Cover from "@/components/ui/Cover";
-import GatheringCard from "@/components/ui/GatheringCard";
+import SiteFooter from "@/components/ui/SiteFooter";
 import Wordmark from "@/components/ui/Wordmark";
-import { archivo } from "@/components/ui/fonts";
-import { footerLinks } from "@/components/live/footer-links";
 import type { Example } from "@/lib/landing-examples";
-import type { Event } from "@/types/domain";
+import type { FeedPage } from "@/types/domain";
+import Browse from "./Browse";
+import Goodbye from "./Goodbye";
 import Hero from "./Hero";
 import SkipWhenSignedIn from "./SkipWhenSignedIn";
 
@@ -29,31 +29,24 @@ const QUESTIONS = [
   ["Who can host?", "Anyone who has completed their profile and verified their ID with DigiLocker. You choose the day, the group size and who gets in."],
 ];
 
-/** Fewer real gatherings than this looks empty, so the page shows labelled examples instead. */
-const ENOUGH = 3;
-
-export default function Landing({ gatherings, examples }: { gatherings: Event[]; examples: Example[] }) {
-  const real = gatherings.length >= ENOUGH;
-  return <div className={`mf land ${archivo.variable}`} data-theme="light">
+/** The front page, and where people without an account browse. Signed-in people go to Discover. */
+export default function Landing({ initialFeed, examples }: { initialFeed: FeedPage | null; examples: Example[] }) {
+  return <div className="mf mf-root land">
     <SkipWhenSignedIn />
     <header className="land-header mf-wrap">
       <a className="land-home" href="/"><Wordmark /></a>
-      <nav aria-label="Main navigation"><a href="/events/">Discover</a><a href="/host/">Host</a></nav>
+      <nav aria-label="Main navigation"><a href="#gatherings">What&apos;s on</a><a href="/host/">Host</a></nav>
       <a className="mf-btn mf-btn--small mf-btn--quiet" href="/signin/">Join or sign in</a>
     </header>
+
+    <Goodbye />
 
     <main>
       <Hero examples={examples.filter((e) => e.headline)} />
 
-      <section className="land-section mf-wrap" aria-labelledby="land-soon">
-        <div className="land-head">
-          <div><h2 id="land-soon">{real ? "Coming up" : "What people host"}</h2>{!real && <p>These are examples. Real gatherings are in Discover.</p>}</div>
-          <a className="mf-btn mf-btn--quiet" href="/events/">See what&apos;s on</a>
-        </div>
-        <div className="mf-grid land-cards">
-          {real ? gatherings.slice(0, gatherings.length < 6 ? 3 : 6).map((e) => <GatheringCard key={e.id} event={e} href={`/r/${encodeURIComponent(e.id)}/`} />)
-            : [...examples].reverse().slice(0, 6).map((e) => <GatheringCard key={e.id} event={e} />)}
-        </div>
+      <section className="land-section mf-wrap" id="gatherings" aria-labelledby="land-soon">
+        <h2 id="land-soon">Coming up</h2>
+        <Browse initialFeed={initialFeed} examples={[...examples].reverse().slice(0, 6)} />
       </section>
 
       <section className="land-section land-sunk mf-wrap" aria-labelledby="land-week">
@@ -75,7 +68,7 @@ export default function Landing({ gatherings, examples }: { gatherings: Event[];
           <p>Choose the day, the group size and who gets in. Keep it free, or set a price that guests pay straight to you.</p>
           <a className="mf-btn" href="/host/">Host a gathering</a>
         </div>
-        <Cover category="Social" photo="/images/landing/chai.webp" alt="Chai in a clay cup" />
+        <Cover event={{ category: "Social", photo: "/images/landing/chai.webp" }} alt="Chai in a clay cup" />
       </section>
 
       <section className="land-section land-sunk land-faq mf-wrap" aria-labelledby="land-questions">
@@ -84,9 +77,6 @@ export default function Landing({ gatherings, examples }: { gatherings: Event[];
       </section>
     </main>
 
-    <footer className="land-footer mf-wrap">
-      <Wordmark />
-      <nav aria-label="Policies">{footerLinks.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
-    </footer>
+    <SiteFooter big />
   </div>;
 }
