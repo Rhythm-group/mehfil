@@ -29,6 +29,6 @@ export default function SiteFooter({ big = false }: { big?: boolean }) {
       <Group title="Small print" links={SMALL_PRINT} />
       <p className="sf-note">In immediate danger? Call <a href="tel:112">112</a>, India&apos;s emergency number.</p>
     </div>
-    {big && <div className="sf-name" aria-hidden="true"><Wordmark /></div>}
+    {big && <div className="sf-name" data-arrive aria-hidden="true"><Wordmark /></div>}
   </footer>;
 }

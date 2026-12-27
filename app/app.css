@@ -794,8 +794,14 @@
 .tk-page { display:grid; grid-template-columns:minmax(0, 400px) minmax(0, 1fr); gap:16px 48px; max-width:920px; margin-inline:auto; }
 .tk-page > :not(.tk, .tk-more) { grid-column:1 / -1; }
 .mf .tk-back { display:inline-flex; align-items:center; gap:4px; justify-self:start; min-height:44px; font-weight:600; text-decoration:none; }
-.tk { align-self:start; border-radius:20px; background:var(--action); color:var(--on-action); overflow:hidden; }
-.tk .mf-cover { aspect-ratio:4 / 1; border-radius:0; }
+/* Two pieces that meet at the tear line, so the lower one can unfold, and hang loose once it's used */
+.tk { align-self:start; color:var(--on-action); }
+.tk-details, .tk-lower { background:var(--action); }
+.tk-lower { margin-top:-1px; padding:1px 20px 0; border-radius:0 0 20px 20px; transform-origin:0 0; }
+.live-app:has(.tk) { overflow-x:clip; } /* a tilted ticket never makes the page slide sideways */
+.tk[data-used] { margin-bottom:18px; }
+.tk[data-used] .tk-lower { translate:0 9px; rotate:1.6deg; }
+.tk .mf-cover { aspect-ratio:4 / 1; border-radius:20px 20px 0 0; }
 .tk .mf-cover-type { background:var(--p-ink); color:var(--p-orange); }
 .tk .mf-cover-type span { font-size:24cqw; }
 .tk-details { padding:14px 20px 16px; }
@@ -804,7 +810,7 @@
 .tk-wide { grid-column:1 / -1; }
 .tk dt { font-size:14px; line-height:1.3; }
 .tk dd { margin:0; font-size:17px; font-weight:750; line-height:1.3; overflow-wrap:anywhere; }
-.tk-stub { position:relative; display:grid; justify-items:center; gap:10px; margin-inline:20px; padding:18px 0 20px; border-top:2px dashed var(--on-action); text-align:center; }
+.tk-stub { position:relative; display:grid; justify-items:center; gap:10px; padding:18px 0 20px; border-top:2px dashed var(--on-action); text-align:center; }
 .tk-stub::before, .tk-stub::after { content:""; position:absolute; top:-13px; width:24px; height:24px; border-radius:50%; background:var(--surface-base); }
 .tk-stub::before { left:-32px; } .tk-stub::after { right:-32px; }
 .tk-qr { box-sizing:content-box; width:184px; height:184px; padding:12px; border-radius:var(--radius); background:var(--p-white); }

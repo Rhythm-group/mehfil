@@ -3,6 +3,7 @@ import SiteFooter from "@/components/ui/SiteFooter";
 import Wordmark from "@/components/ui/Wordmark";
 import type { Example } from "@/lib/landing-examples";
 import type { FeedPage } from "@/types/domain";
+import Arrivals from "./Arrivals";
 import Browse from "./Browse";
 import Goodbye from "./Goodbye";
 import Hero from "./Hero";
@@ -22,17 +23,23 @@ const RULES = [
   ["Report or block anyone", "Reports go to our team, not to the person you're reporting."],
 ];
 
+// Answers must match the terms (app/legal) and what the app does.
 const QUESTIONS = [
-  ["Can I come alone?", "Yes. Gatherings are small, and the guest chat opens once you have a place, so you can say hello first."],
-  ["Where does my money go?", "To the host. Mehfil doesn't hold it. Gatherings are free unless the host shows a price."],
-  ["What if I can't make it?", "Give up your place in the app so someone else can take it. If you paid and it's more than 24 hours before the start, the host must refund you in full."],
-  ["Who can host?", "Anyone who has completed their profile and verified their ID with DigiLocker. You choose the day, the group size and who gets in."],
+  ["Can I come alone?", "Yes. There are 20 people at most, and the guest chat opens once you have a place, so you can say hello before you go."],
+  ["How do I know who's hosting?", "Every host proves their ID through DigiLocker first. Their profile shows how many gatherings they've hosted, and their rating once enough guests have left one."],
+  ["What does it cost?", "It's free unless the host shows a price. You pay the host, either at the venue or online through Razorpay. Paying online adds a small fee, and you see it before you pay."],
+  ["Can I bring a friend?", "If the host allows it, you can add one friend when you ask to join. They accept your invite from their own Mehfil account."],
+  ["What if I can't make it?", "Give up your place in the app so someone else can take it. Do it more than 24 hours before the start and you get back what you paid for your place, but not the online payment fee. After that, there's no refund."],
+  ["What if the host cancels?", "We tell you straight away. If you paid online, you get everything back automatically, usually within 5 to 7 working days. If you paid in person, the host gives it back to you."],
+  ["What if something feels wrong?", "You can leave at any time. Report the person or the gathering in the app: it goes to our team, not to them. If you're in danger, call 112 first."],
+  ["Can I host one?", "Yes, once you've filled in your profile and verified your ID with DigiLocker. You choose the day, the group size and who gets in."],
 ];
 
 /** The front page, and where people without an account browse. Signed-in people go to Discover. */
 export default function Landing({ initialFeed, examples }: { initialFeed: FeedPage | null; examples: Example[] }) {
   return <div className="mf mf-root land">
     <SkipWhenSignedIn />
+    <Arrivals />
     <header className="land-header mf-wrap">
       <a className="land-home" href="/"><Wordmark /></a>
       <nav aria-label="Main navigation"><a href="#gatherings">What&apos;s on</a><a href="/host/">Host</a></nav>
@@ -51,7 +58,7 @@ export default function Landing({ initialFeed, examples }: { initialFeed: FeedPa
 
       <section className="land-section land-sunk mf-wrap" aria-labelledby="land-week">
         <h2 id="land-week">Spot it Wednesday, be there Sunday</h2>
-        <ol className="land-week">{WEEK.map(({ day, title, text, message }) => <li key={day}>
+        <ol className="land-week">{WEEK.map(({ day, title, text, message }, i) => <li key={day} data-arrive style={{ "--i": i } as React.CSSProperties}>
           <div className="land-day">{day}</div>
           <div><h3>{title}</h3><p>{text}</p>{message && <p className="land-message">{message}</p>}</div>
         </li>)}</ol>
@@ -59,7 +66,7 @@ export default function Landing({ initialFeed, examples }: { initialFeed: FeedPa
 
       <section className="land-section land-hot mf-wrap" aria-labelledby="land-rules">
         <h2 id="land-rules">Meeting strangers should come with some ground rules</h2>
-        <ul>{RULES.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ul>
+        <ul>{RULES.map(([title, text], i) => <li key={title} data-arrive style={{ "--i": i } as React.CSSProperties}><h3>{title}</h3><p>{text}</p></li>)}</ul>
       </section>
 
       <section className="land-section land-host mf-wrap" aria-labelledby="land-hosting">
@@ -73,7 +80,7 @@ export default function Landing({ initialFeed, examples }: { initialFeed: FeedPa
 
       <section className="land-section land-sunk land-faq mf-wrap" aria-labelledby="land-questions">
         <h2 id="land-questions">Before you go</h2>
-        <div>{QUESTIONS.map(([question, answer], i) => <details key={question} open={i === 0}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+        <div>{QUESTIONS.map(([question, answer], i) => <details key={question} open={i === 0}><summary><h3>{question}</h3></summary><p>{answer}</p></details>)}</div>
       </section>
     </main>
 
