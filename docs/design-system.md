@@ -6,7 +6,7 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 
 ## Rules
 
-1. **One orange action per view.** Other buttons are quiet. Orange also marks "1 or 2 places left" and covers without a photo.
+1. **One orange action per view.** Other buttons are quiet. Orange also marks the places left on a gathering card (a full one stays plain) and covers without a photo.
 2. **Text on orange is dark.** White on `#ff5c22` is about 3:1 and fails. For orange text on a page, use `--text-accent`.
 3. **No text on photos.** Title, price and places left sit below. The date block has its own solid background.
 4. **No filters on photos.** Faces, skin and food should look real.

@@ -120,7 +120,7 @@ a.mf-card:hover .mf-cover-photo { transform:scale(1.03); }
 .mf .mf-card p { margin-top:4px; color:var(--text-secondary); }
 .mf-card-facts { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-top:8px; font-weight:700; }
 .mf .mf-card-host { display:flex; align-items:center; gap:5px; font-size:15px; }
-.mf-few { padding:0 8px; border-radius:6px; background:var(--action); color:var(--on-action); }
+.mf-spots { padding:0 8px; border-radius:6px; background:var(--action); color:var(--on-action); }
 
 /* A row of faces and names, for people who are in */
 .mf-faces { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-weight:600; }
