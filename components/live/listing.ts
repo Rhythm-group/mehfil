@@ -189,6 +189,7 @@ export function publishProblem(message: string): { step?: SectionKey; field?: ke
   if (/who can join can't|questions can't/i.test(message)) return { step: "eligibility", text: "Someone asked to join while you were editing, so who can join and the questions have to stay as they were." };
   if (/cover photo/i.test(message)) return { step: "basics", field: "photo", text: "That photo can't be used. Add it again." };
   if (/event is closed|event not found|only the host/i.test(message)) return { text: "This gathering has started or been cancelled, so it can't be changed any more." };
-  if (/verification required/i.test(message)) return { text: "Your ID check needs to be finished before you can publish." };
+  if (/before hosting/i.test(message)) return { text: "Finish your profile first: we need your name, email and date of birth. What you've written here is kept." };
+  if (/published a lot/i.test(message)) return { text: "You've published a lot of gatherings today. Try this one again tomorrow." };
   return { text: "" };
 }

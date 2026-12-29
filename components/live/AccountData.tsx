@@ -60,7 +60,6 @@ export default function AccountData() {
           {hosting.length > 0 && <li>Your {hosting.length === 1 ? "upcoming gathering" : `${hosting.length} upcoming gatherings`} ({hosting.map((e) => e.title).join(", ")}) will be cancelled, and guests will be told.</li>}
           {places.length > 0 && <li>{places.length === 1 ? "Your place or request" : `Your ${places.length} places and requests`} will be given up, so the next person on each waitlist moves up.</li>}
           <li>Safety reports are kept without your name, as our privacy notice explains.</li>
-          {profile.hostVerified && <li>We keep only a one-way code from your DigiLocker check, for 180 days, so the same Aadhaar can&apos;t verify a new host account straight away. Never your Aadhaar number.</li>}
         </ul>
         <div className="mf-group pf-confirm">
           <label className="mf-field" htmlFor="delete-confirm">Type DELETE to confirm</label>

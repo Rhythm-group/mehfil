@@ -15,6 +15,7 @@ import LocationPicker from "@/components/live/LocationPicker";
 import { openPicker } from "@/components/live/openPicker";
 import { GatewaySettings } from "@/components/live/Payments";
 import { useReturned } from "@/components/live/useReturned";
+import { profileIsComplete } from "@/lib/live-flow";
 import Cover from "@/components/ui/Cover";
 import GatheringCard from "@/components/ui/GatheringCard";
 import {
@@ -76,6 +77,7 @@ const GROUP = SECTIONS.findIndex((s) => s.key === "guests");
 
 export default function CreateView() {
   const { profile, userId, busy, setBusy, reload, go, linkTo, setNotice, today, nowTime, route, state } = useLive();
+  const ready = profileIsComplete(profile);
   const [form, setForm] = useState<ListingForm>(emptyListing);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -153,10 +155,10 @@ export default function CreateView() {
   };
   useEffect(() => {
     // Once only: signing in again in another tab reloads the profile, and must not undo what's typed here.
-    if (!profile?.hostVerified || loaded.current) return;
+    if (!ready || loaded.current) return;
     loaded.current = true;
     void open();
-  }, [profile?.hostVerified]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Moving between steps hides the button that had focus: go to the field that needs fixing, or the new step's heading.
   useEffect(() => {
@@ -344,7 +346,7 @@ export default function CreateView() {
     }
   };
 
-  if (!profile?.hostVerified) return <HostStart />;
+  if (!profile || !ready) return <HostStart />;
   if (loading === "yes") return <section className="mf cr-state"><p role="status">Opening your draft</p></section>;
   if (loading === "failed") return <section className="mf disc-empty"><h1>Your draft didn&apos;t load</h1><p>It&apos;s still saved. Check your connection and try again.</p><button className="mf-btn" onClick={() => void open()}>Try again</button></section>;
   if (loading === "missing" || (editId && !editing && !finished.current)) return <section className="mf disc-empty">
@@ -358,7 +360,7 @@ export default function CreateView() {
     title: form.title.trim() || "Your title", category: form.category || "Mehfil", photo: photo || undefined,
     date: form.date, time: form.time, area: form.area.trim() || "Neighbourhood", city: form.city.trim() || undefined,
     priceInr: form.pricing === "venue" ? Number(form.price) || 0 : 0, spotsLeft: Math.max(0, (Number(form.capacity) || 0) - 1) || undefined,
-    hostInfo: { name: firstAndInitial(profile.name), verified: true, hosted: 0, ratingCount: 0 },
+    hostInfo: { name: firstAndInitial(profile.name), hosted: 0, ratingCount: 0 },
   }} />;
   const when = form.date && form.time && form.end > form.time ? `${longDate(form.date)}, ${timeLabel(form.time)} to ${timeLabel(form.end)}` : "";
   const toldAbout = editing && original ? majorChanges(original, form) : [];

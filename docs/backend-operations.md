@@ -1,6 +1,6 @@
 # Live backend operations
 
-The backend is an initial free-event release path. The browser-local demo was removed on 25 December 2026; the app now has a single production path. Online payment, automated government identity checks, image upload, automated moderation alerts, and full production load testing are still release gates.
+The backend is an initial free-event release path. The browser-local demo was removed on 25 December 2026; the app now has a single production path. Online payment, image upload, automated moderation alerts, and full production load testing are still release gates.
 
 ## Setup
 
@@ -14,23 +14,17 @@ The production frontend signs users in through Supabase phone OTP. Every private
 
 ## Host approval
 
-Hosts verify their identity with Aadhaar through DigiLocker (see "Host identity verification" below); a successful check sets `public.users.host_verified`. The older manual flow (`public.host_applications`, approved by an operator in the database) is no longer used by the app.
+Anyone with a finished profile (name, email, date of birth) can host. There is no identity check and no approval step; the DigiLocker check was removed on 30 December 2026. Publishing is limited to 20 gatherings a day per account (`publish` in `server/production/limits.ts`).
+
+`public.users.host_verified` keeps its old name but now means "has published a gathering": the server sets it on the first publish. It shows "Host" on their profile, lets people follow them, and `mehfil_edit_event` requires it. `public.host_applications`, `public.host_verifications` and `public.retired_identities` are left from the earlier flows, and nothing new is written to the first two. `public.verification_sessions` is still in use: connecting Razorpay needs it.
+
+To stop someone hosting, ban their account in Supabase (Authentication, Users, Ban user) and cancel their gatherings. A session they already have keeps working until its access token expires, one hour by default. Setting `host_verified = false` no longer stops them.
 
 Free and priced gatherings are both supported. Priced ones are paid at the venue or online through Razorpay into the host's own account. See "Payments (Razorpay)" below.
 
 ## Safety reports
 
 Authenticated users can submit event reports through `/api/v1/events/:id/reports`. Reports are private database rows. An operator must monitor `public.reports` and record resolution. There is no automated alert or moderation dashboard yet; do not claim active monitoring until an operational responder and alert path are in place.
-
-## Host identity verification
-
-A person becomes a host by verifying their Aadhaar through DigiLocker; there is no separate manual review. The flow is OAuth 2.0 with PKCE: `/host` starts a short-lived, single-use session (`public.verification_sessions`), the browser goes to DigiLocker, and DigiLocker returns to `/api/v1/host/verification/callback/`. The session is bound to the starting browser with an HttpOnly cookie, expires after 10 minutes and is limited to five attempts an hour per account.
-
-On success the server stores, in `public.host_verifications`: the name as on Aadhaar, the last four digits of the Aadhaar number (when the e-Aadhaar endpoint is configured), and an HMAC of the DigiLocker account id keyed by `MEHFIL_IDENTITY_HASH_SECRET`. A unique index on that hash stops one Aadhaar backing two host accounts. The full Aadhaar number, the e-Aadhaar document and access tokens are never stored or logged.
-
-To switch it on, obtain DigiLocker requester credentials (directly through API Setu or through a KYC provider that exposes DigiLocker's OAuth flow), register `https://<your-domain>/api/v1/host/verification/callback/` (with the final slash) as the redirect URI, and set the `DIGILOCKER_*` variables and `MEHFIL_IDENTITY_HASH_SECRET` listed in `.env.example`. The connector in `server/production/identity.ts` reads `digilockerid`, `name` and `eaadhaar` from the token response; confirm these against your provider's sandbox before launch, because it has not yet run against a live DigiLocker endpoint. For local development, `MEHFIL_IDENTITY_PROVIDER=mock` simulates approval; it is disabled when `NODE_ENV=production`.
-
-To revoke a host, set `users.host_verified = false` and delete their `host_verifications` row.
 
 ## Listings, prices and photos
 
@@ -124,7 +118,7 @@ Only the guest who pays and the host see a payment. **Local checks:** `scripts/l
 
 **Unused cover photos and avatars.** A daily job (`mehfil-maintenance`, 03:30 IST) wakes `POST /api/v1/maintenance/` with the cron secret; it keyset-paginates all database references (`events.photo_url`, `event_drafts.data->>'photo'`, `users.avatar_url`) and paginates storage listings (safe past 1,000 rows or lowered `db-max-rows`), fails closed if any reference query or bucket URL fails to load/decode, and deletes orphaned `event-covers` (with their `-thumb.jpg` copies) and orphaned `avatars` older than two days. Pass `{ "dryRun": true }` in the request body to preview `wouldRemoveCovers` / `wouldRemoveAvatars` without deleting files.
 
-**Error tracking.** Sentry project `gather-f1/mehfil`. Set `NEXT_PUBLIC_SENTRY_DSN` to send errors to Sentry: errors Next catches, unexpected API and database errors, and failures sending notifications or verifying identity. The server also sends traces (every request in development, 1 in 10 in production) and its own `console.warn`/`console.error` lines as Sentry logs, with values quoted by database errors removed. The browser stays errors-only and downloads Sentry only after an error happens. Collection of user details, cookies, headers, request and response bodies and query strings is switched off (`lib/sentry-privacy.ts`), since requests carry sign-in tokens, personal details and link codes. Without a DSN nothing is loaded. Set `SENTRY_AUTH_TOKEN` on Vercel so builds upload source maps (`withSentryConfig` in `next.config.ts`) and stack traces show the real source; browser maps are deleted from the output after upload. Releases are the Vercel commit SHA.
+**Error tracking.** Sentry project `gather-f1/mehfil`. Set `NEXT_PUBLIC_SENTRY_DSN` to send errors to Sentry: errors Next catches, unexpected API and database errors, and failures sending notifications. The server also sends traces (every request in development, 1 in 10 in production) and its own `console.warn`/`console.error` lines as Sentry logs, with values quoted by database errors removed. The browser stays errors-only and downloads Sentry only after an error happens. Collection of user details, cookies, headers, request and response bodies and query strings is switched off (`lib/sentry-privacy.ts`), since requests carry sign-in tokens, personal details and link codes. Without a DSN nothing is loaded. Set `SENTRY_AUTH_TOKEN` on Vercel so builds upload source maps (`withSentryConfig` in `next.config.ts`) and stack traces show the real source; browser maps are deleted from the output after upload. Releases are the Vercel commit SHA.
 
 ## Room message retention
 
@@ -138,11 +132,11 @@ A cleared room is marked (`events.messages_deleted_at`), shows when its messages
 
 **Download.** `GET /api/v1/users/me/export` returns a JSON file of everything held about the signed-in person. Other people appear by first name only.
 
-**Deletion.** `POST /api/v1/users/me/delete` with `{ "confirm": "DELETE" }` runs `mehfil_delete_account` in one transaction: upcoming gatherings the person hosts are cancelled (refused while a guest is already checked in), their own places and requests are given up (waitlists move up and hosts are told), safety reports they made or that mention them are kept without the account and with a short note, a host's DigiLocker identity code moves to `retired_identities` for 180 days (verification refuses it meanwhile), and then the account and everything that belongs to it are deleted. Notices already queued for other people survive their gathering's deletion and lead to Discover. Afterwards the server removes the person's photos and cover images and their Supabase sign-in.
+**Deletion.** `POST /api/v1/users/me/delete` with `{ "confirm": "DELETE" }` runs `mehfil_delete_account` in one transaction: upcoming gatherings the person hosts are cancelled (refused while a guest is already checked in), their own places and requests are given up (waitlists move up and hosts are told), safety reports they made or that mention them are kept without the account and with a short note, an identity code from the old DigiLocker check, if there is one, moves to `retired_identities` for 180 days, and then the account and everything that belongs to it are deleted. Notices already queued for other people survive their gathering's deletion and lead to Discover. Afterwards the server removes the person's photos and cover images and their Supabase sign-in.
 
 ## Host trust on listings
 
-Listings and gathering pages show the host as first name and last initial, whether they verified with DigiLocker, how many past gatherings they hosted, places left, and their average rating. A rating counts towards the public average only once both people have reviewed each other or a week has passed since the gathering, and the average appears only from three ratings, so a host cannot trace a rating to one guest. Without migration 9 the listings still load, without these facts, and the server logs `listing facts unavailable` once.
+Listings and gathering pages show the host as first name and last initial, how many past gatherings they hosted, places left, and their average rating. A rating counts towards the public average only once both people have reviewed each other or a week has passed since the gathering, and the average appears only from three ratings, so a host cannot trace a rating to one guest. Without migration 9 the listings still load, without these facts, and the server logs `listing facts unavailable` once.
 
 ## Venue pins (Google Maps)
 

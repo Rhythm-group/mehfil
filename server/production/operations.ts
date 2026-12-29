@@ -5,7 +5,7 @@ import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
 import type { Event, Request, State } from "@/types/domain";
 import { adminDb, allRows, ApiFailure, DB_ROWS, dbResult, requireText } from "./config";
-import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
+import { currentUser, ensureProfile, optionalUser, publicProfile, requireHostProfile } from "./auth";
 import { fail, ok, okPublic } from "./http";
 import { coverPhotoPrefix } from "./hosting";
 import { sendQueuedSoon, sendVerificationEmail, userNotifications } from "./notifications";
@@ -230,22 +230,27 @@ async function requireOnlinePayments(hostId: string, event: Event, checkHost = h
   if (!(await checkHost(hostId))) throw new ApiFailure("Connect Razorpay in Host studio to take payments online, or choose pay at the venue", 400);
 }
 
-export async function createEvent(req: NextRequest) {
+export async function createEvent(req: NextRequest, deps: OpsDeps = {}) {
   try {
-    const user = await currentUser(req);
-    const profile = await ensureProfile(user);
-    if (!profile.host_verified) throw new ApiFailure("Host verification required", 403);
-    const body = await req.json();
+    const user = await (deps.currentUser ?? currentUser)(req);
+    const profile = await (deps.ensureProfile ?? ensureProfile)(user);
+    requireHostProfile(profile);
+    const body = await readJsonObject(req);
     const draftId = typeof body.draftId === "string" ? body.draftId : "";
     delete body.draftId;
     const event = listingFromBody(body, crypto.randomUUID(), user.id);
-    await requireOnlinePayments(user.id, event);
-    const { data, error } = await adminDb().from("events")
+    await requireOnlinePayments(user.id, event, deps.hostCanTakePayments);
+    const db = (deps.db ?? adminDb)();
+    await (deps.takeAction ?? takeAction)(user.id, "publish", db);
+    // The column predates the end of ID checks: it now means "has published a gathering". It puts Host on their
+    // profile and lets people follow them, and mehfil_edit_event needs it, so it is set before the gathering exists.
+    if (!profile.host_verified) dbResult(await db.from("users").update({ host_verified: true, updated_at: new Date().toISOString() }).eq("id", user.id));
+    const { data, error } = await db.from("events")
       .insert(domainEventToDbInsert(event)).select("*").single();
     const created = dbResult({ data, error });
-    sendQueuedSoon();
+    (deps.sendQueuedSoon ?? sendQueuedSoon)();
     // Publishing from a draft removes the draft; a failure here should not undo the published event.
-    if (draftId) await adminDb().from("event_drafts").delete().eq("id", draftId).eq("host_id", user.id);
+    if (draftId) await db.from("event_drafts").delete().eq("id", draftId).eq("host_id", user.id);
     return ok(visibleEvent(created, user.id), 201);
   } catch (error) { return fail(error); }
 }
@@ -257,8 +262,6 @@ export async function createEvent(req: NextRequest) {
 export async function editEvent(req: NextRequest, id: string, deps: OpsDeps = {}) {
   try {
     const user = await (deps.currentUser ?? currentUser)(req);
-    const profile = await (deps.ensureProfile ?? ensureProfile)(user);
-    if (profile.host_verified !== true) throw new ApiFailure("Host verification required", 403);
     const event = listingFromBody(await readJsonObject(req), id, user.id);
     await requireOnlinePayments(user.id, event, deps.hostCanTakePayments);
     const { id: _id, host_id: _host, ...patch } = domainEventToDbInsert(event);
@@ -372,7 +375,7 @@ export async function myProfile(req: NextRequest) {
   try {
     const user = await currentUser(req);
     const profile = publicProfile(await ensureProfile(user));
-    if (!profile.hostVerified) return ok(profile);
+    if (!profile.isHost) return ok(profile);
     const followers = await adminDb().from("follows").select("follower_id", { count: "exact", head: true }).eq("host_id", user.id);
     return ok({ ...profile, followerCount: followers.count || 0 });
   } catch (error) { return fail(error); }

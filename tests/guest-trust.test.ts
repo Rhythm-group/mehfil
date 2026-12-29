@@ -40,7 +40,7 @@ test("places left and the host's track record read naturally", () => {
   assert.equal(spotsText({ spotsLeft: 1 }), "1 place left");
   assert.equal(spotsText({ spotsLeft: 0 }), "Full · join the waitlist");
   assert.equal(spotsText({}), "");
-  assert.equal(trackRecord({ name: "A", verified: true, hosted: 0, ratingCount: 0 }), "New host");
-  assert.equal(trackRecord({ name: "A", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }), "Hosted 4 gatherings · ★ 4.8 (12)");
-  assert.equal(trackRecord({ name: "A", verified: false, hosted: 1, ratingCount: 2 }), "Hosted 1 gathering");
+  assert.equal(trackRecord({ name: "A", hosted: 0, ratingCount: 0 }), "New host");
+  assert.equal(trackRecord({ name: "A", hosted: 4, rating: 4.8, ratingCount: 12 }), "Hosted 4 gatherings · ★ 4.8 (12)");
+  assert.equal(trackRecord({ name: "A", hosted: 1, ratingCount: 2 }), "Hosted 1 gathering");
 });

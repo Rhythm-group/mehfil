@@ -8,10 +8,10 @@ const event = {
   capacity: 6, host: "host-1", description: "Meet neighbours over a few games.",
   rules: "Be kind.", address: "Exact address is shared on the gathering day",
   color: "orange", symbol: "dice", joinMode: "approval", status: "published",
-  hostInfo: { name: "Mira K.", verified: true, hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
+  hostInfo: { name: "Mira K.", hosted: 4, rating: 4.8, ratingCount: 12 }, spotsLeft: 2,
 };
 
-type MockOptions = { reviews?: Array<Record<string, any>>; people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; verificationAvailable?: boolean; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string; gateway?: { available?: boolean; connected?: boolean; settling?: boolean }; hostVerified?: boolean };
+type MockOptions = { reviews?: Array<Record<string, any>>; people?: Record<string, Record<string, any>>; blocked?: Array<{ id: string; name: string }>; requests?: Array<Record<string, unknown>>; email?: { verified: boolean }; notifications?: Array<Record<string, unknown>>; feedPageSize?: number; extraEvents?: Array<Record<string, unknown>>; drafts?: Array<Record<string, unknown>>; messages?: Array<Record<string, unknown>>; members?: Array<Record<string, unknown>>; failFirstSend?: boolean; profileName?: string; gateway?: { available?: boolean; connected?: boolean; settling?: boolean } };
 const FRIEND_TOKEN = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const sent: { reviews?: Array<Record<string, any>>; edited?: Record<string, any>; deleted?: Record<string, unknown>; claimed?: boolean; claimBody?: Record<string, unknown>; droppedFriend?: boolean; personReport?: Record<string, unknown>; avatarUploads?: number; cancelled?: string; checkIns?: Array<Record<string, unknown>>; rsvp?: Record<string, unknown>; created?: Record<string, unknown>; markedRead?: boolean; verificationRequests?: number; emailPrefs?: Record<string, boolean>; checkout?: string; connectRequests?: number; settled?: Record<string, unknown>; decided?: Array<Record<string, unknown>>; calledOff?: string } = {};
 
@@ -19,7 +19,7 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
   let profile = {
     id: "guest-1", phone: "+919000000001", name: options.profileName || (approvedHost ? "Mira" : "New member"),
     email: approvedHost ? "mira@example.com" : "", dob: approvedHost ? "1990-01-01" : undefined as string | undefined,
-    verified: true, hostVerified: options.hostVerified ?? approvedHost,
+    verified: true, isHost: approvedHost,
     emailDelivery: Boolean(options.email), emailVerified: Boolean(options.email?.verified),
     emailPrefs: { updates: true, reminders: true, hostAlerts: true } as Record<string, boolean>,
   };
@@ -108,13 +108,6 @@ async function mockLiveBackend(page: Page, signedIn: boolean, approvedHost = fal
       if (emailPrefs) sent.emailPrefs = emailPrefs;
       profile = { ...profile, ...fields, emailPrefs: { ...profile.emailPrefs, ...(emailPrefs || {}) } };
       return reply(profile);
-    }
-    if (pathname === "/api/v1/host/verification" && method === "GET") {
-      return reply({ verified: profile.hostVerified, maskedId: profile.hostVerified ? "XXXX XXXX 1234" : null, verifiedName: null, available: options.verificationAvailable ?? true });
-    }
-    if (pathname === "/api/v1/host/verification" && method === "POST") {
-      profile = { ...profile, hostVerified: true }; // Stands in for the DigiLocker round trip.
-      return reply({ url: "/host/?verification=verified" });
     }
     if (pathname === "/api/v1/host/drafts" && method === "GET") return reply(drafts);
     if (pathname === "/api/v1/host/payments" && method === "GET") {
@@ -518,39 +511,29 @@ test("live guest returns from profile setup to the gathering and receives a conf
   await expect(page.getByText("You can leave feedback after the gathering day.")).toBeVisible();
 });
 
-test("a new host completes their profile, verifies with DigiLocker and lands on Host studio", async ({ page }) => {
+test("a new host only completes their profile, then can host, with no ID check", async ({ page }) => {
   await mockLiveBackend(page, true);
   await page.goto("/host/");
   await expect(page.getByRole("heading", { name: "Host something small" })).toBeVisible();
   await expect(page.locator(".hs-steps [aria-current=step]")).toContainText("Your details");
+  await expect(page.locator(".hs-steps li")).toHaveCount(2);
+  await expectAccessible(page);
   await page.getByRole("button", { name: "Complete profile" }).click();
   await setUpProfile(page);
-  await expect(page.getByRole("heading", { name: "One check, then you can host" })).toBeVisible();
-  await expect(page.locator(".hs-steps [aria-current=step]")).toContainText("Your ID");
-  await expect(page.getByText("Your full Aadhaar number or the document itself.")).toBeVisible();
-  await expectAccessible(page);
-  const verify = page.getByRole("button", { name: "Verify with DigiLocker" });
-  await verify.click(); // Consent comes first.
-  await expect(page.getByText("Tick the box to agree first.")).toBeVisible();
-  await expect(page.getByLabel(/I agree to share my Aadhaar details/)).toBeFocused();
-  await page.getByLabel(/I agree to share my Aadhaar details/).check();
-  await verify.click();
-  await expect(page.getByText("Your ID is verified. You can host now.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "You can host now, Aanya" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Host your first gathering" })).toHaveAttribute("href", /\/create/);
-  await expect(page.getByText("Verified with Aadhaar XXXX XXXX 1234")).toBeVisible();
-  expect(new URL(page.url()).search).toBe(""); // The result flag is removed from the address bar.
+  await expect(page.locator("body")).not.toContainText(/DigiLocker|Aadhaar|verified/i);
+  await page.getByRole("link", { name: "Host your first gathering" }).click();
+  await expect(page.getByRole("heading", { name: "What's the plan?" })).toBeVisible();
 });
 
-test("verification shows a clear message while DigiLocker isn't connected", async ({ page }) => {
-  await mockLiveBackend(page, true, false, { verificationAvailable: false });
-  await page.route("**/api/v1/users/me/", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "guest-1", phone: "+919000000001", name: "Aanya", email: "a@example.com", dob: "2000-01-01", verified: true, hostVerified: false } }) }));
-  await page.goto("/host/");
-  await expect(page.getByText("ID checks aren't open yet.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Verify with DigiLocker" })).toHaveCount(0);
+test("the create form asks for a finished profile first", async ({ page }) => {
+  await mockLiveBackend(page, true);
+  await page.goto("/create");
+  await expect(page.getByRole("button", { name: "Complete profile" })).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveCount(0);
 });
 
-test("a verified host publishes through the sectioned form, with inline checks and review", async ({ page }) => {
+test("a host publishes through the sectioned form, with inline checks and review", async ({ page }) => {
   await mockLiveBackend(page, true, true);
   await page.goto("/host/");
   await page.getByRole("link", { name: "Host your first gathering" }).click();
@@ -807,13 +790,13 @@ test("the feed is searched on the server and loads more on request", async ({ pa
 
 test("guests see who is hosting and how many places are left, and can choose a city", async ({ page }) => {
   const delhi = { ...event, id: "delhi-1", title: "Delhi poetry circle", city: "Delhi", category: "Creative", spotsLeft: 0,
-    hostInfo: { name: "Kabir S.", verified: false, hosted: 0, ratingCount: 0 } };
+    hostInfo: { name: "Kabir S.", hosted: 0, ratingCount: 0 } };
   await mockLiveBackend(page, false, false, { extraEvents: [delhi] });
   await page.goto("/events");
   const card = page.getByRole("link", { name: /A small board game evening/ });
   await expect(card).toContainText("Hosted by Mira K.");
   await expect(card).toContainText("2 places left");
-  expect((await card.locator(".live-verified-mark").boundingBox())!.width).toBeLessThan(24);
+  await expect(card).not.toContainText(/verified/i); // Nobody checks IDs, so nothing may say so.
   await expect(page.getByRole("link", { name: /Delhi poetry circle/ })).toContainText("Full · join the waitlist");
 
   await page.getByLabel("City").selectOption("Delhi");
@@ -827,7 +810,6 @@ test("guests see who is hosting and how many places are left, and can choose a c
 
   await page.getByRole("link", { name: /A small board game evening/ }).click();
   await expect(page.getByText("Hosted by Mira K.")).toBeVisible();
-  await expect(page.getByText("ID verified with DigiLocker")).toBeVisible();
   await expect(page.getByText("Hosted 4 gatherings · ★ 4.8 (12)")).toBeVisible();
   await expect(page).toHaveTitle(/Mehfil/, { timeout: 15_000 }); // Streams in after the test server gives up on its missing database.
   await expectAccessible(page);
@@ -1011,7 +993,7 @@ test("the profile asks to confirm the email address and saves which emails to ge
   await reminders.uncheck();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent.emailPrefs).toEqual({ reminders: false });
-  await expect(page.getByRole("checkbox", { name: /Host alerts/ })).toBeVisible(); // Verified hosts only.
+  await expect(page.getByRole("checkbox", { name: /Host alerts/ })).toBeVisible(); // Hosts only.
   await expectAccessible(page);
 });
 
@@ -1259,7 +1241,7 @@ test("a guest opens the host's profile from a gathering, follows them, and can r
   await page.getByRole("link", { name: "Mira K." }).click();
   await expect(page).toHaveURL(/\/u\/host-1\/?$/);
   await expect(page.getByRole("heading", { name: "Mira K." })).toBeVisible();
-  await expect(page.getByText("Host · ID verified with DigiLocker")).toBeVisible();
+  await expect(page.locator(".pp-who").getByText("Host", { exact: true })).toBeVisible();
   await expect(page.getByText("I run small sketching and board game evenings.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Interests" })).toContainText("Creative");
   await expect(page.getByText("30 followers")).toBeVisible();
@@ -1548,7 +1530,6 @@ test("anyone can download their data and delete their account after reading what
   await page.getByRole("heading", { name: "Delete account" }).click();
   await expect(page.getByText(/Your upcoming gathering \(Sunday sketching\) will be cancelled, and guests will be told/)).toBeVisible();
   await expect(page.getByText(/Your place or request will be given up/)).toBeVisible();
-  await expect(page.getByText(/one-way code from your DigiLocker check, for 180 days/)).toBeVisible();
   const remove = page.getByRole("button", { name: "Delete my account" });
   await expect(remove).toBeDisabled();
   await page.getByLabel("Type DELETE to confirm").fill("delete");
@@ -2233,43 +2214,11 @@ for (const [name, path, ready, open] of [
   }
 });
 
-test("coming back from DigiLocker without being verified says why, next to the button", async ({ page }) => {
-  await mockLiveBackend(page, true, true, { hostVerified: false });
-  for (const [result, text] of [["cancelled", "The check wasn't finished."], ["expired", "longer than 10 minutes"], ["not_linked", "isn't linked to an Aadhaar number"], ["duplicate", "already linked to another Mehfil account"], ["something-new", "The check didn't go through."]]) {
-    await page.goto("about:blank");
-    await page.goto(`/host/?verification=${result}`);
-    await expect(page.locator(".hs-id [role=alert]")).toContainText(text);
-    await expect(page.getByRole("button", { name: "Verify with DigiLocker" })).toBeVisible();
-    expect(new URL(page.url()).search).toBe("");
-  }
-  await expectAccessible(page);
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.reload();
-  await page.goto("/host/?verification=expired");
-  await expect(page.locator(".hs-id [role=alert]")).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 1280, height: 720 });
-  // Opening it can fail too, and says so in the same place.
-  await page.route("**/api/v1/host/verification/", (route) => route.request().method() === "POST" ? route.abort() : route.fallback());
-  await page.getByLabel(/I agree to share/).check();
-  await page.getByRole("button", { name: "Verify with DigiLocker" }).click();
-  await expect(page.locator(".hs-id [role=alert]")).toContainText("DigiLocker didn't open.");
-  await expect(page.getByRole("button", { name: "Verify with DigiLocker" })).toBeEnabled();
-});
-
-test("a failed check of DigiLocker or Razorpay is never shown as not available", async ({ page }) => {
-  await mockLiveBackend(page, true, true, { hostVerified: false });
+test("a failed check of Razorpay is never shown as not available", async ({ page }) => {
+  await mockLiveBackend(page, true, true);
   let down = true;
-  await page.route(/\/api\/v1\/host\/(verification|payments)\/$/, (route) => down ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) }) : route.fallback());
-  await page.goto("/create");
-  await expect(page.getByText("We couldn't check whether DigiLocker is available.")).toBeVisible();
-  await expect(page.getByText("aren't open yet")).toHaveCount(0);
-  down = false;
-  await page.getByRole("button", { name: "Try again" }).click();
-  await page.getByLabel(/I agree to share/).check();
-  down = true;
-  await page.route("**/api/v1/host/verification/", (route) => route.request().method() === "POST" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { url: "/host/" } }) }) : route.fallback());
-  await page.route("**/api/v1/users/me/", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { id: "guest-1", phone: "+919000000001", name: "Mira", email: "m@example.com", dob: "1990-01-01", verified: true, hostVerified: true } }) }));
-  await page.getByRole("button", { name: "Verify with DigiLocker" }).click();
+  await page.route(/\/api\/v1\/host\/payments\/$/, (route) => down ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: "Database unavailable" }) }) : route.fallback());
+  await page.goto("/host/");
   await expect(page.getByText("We couldn't check your online payments.")).toBeVisible();
   down = false;
   await page.getByRole("button", { name: "Try again" }).click();
@@ -2338,19 +2287,19 @@ test("disconnecting Razorpay asks first, says when it can't, and warns about gat
 });
 
 for (const [name, signedIn, options, ready] of [
-  ["hosting, signed out", false, {}, "Host something small"], ["the ID check", true, { hostVerified: false }, "One check, then you can host"], ["a new host's first visit", true, { profileName: VERY_LONG, gateway: { connected: true } }, `You can host now, ${VERY_LONG.split(" ")[0]}`],
+  ["hosting, signed out", false, {}, "Host something small"], ["a new host's first visit", true, { profileName: VERY_LONG, gateway: { connected: true } }, `You can host now, ${VERY_LONG.split(" ")[0]}`],
 ] as Array<[string, boolean, MockOptions, string]>) test(`${name} fits every screen, light and dark`, async ({ page }) => {
   test.setTimeout(60_000);
   await mockLiveBackend(page, signedIn, true, options);
-  await page.goto(name === "the ID check" ? "/host/?verification=expired" : "/host/");
+  await page.goto("/host/");
   await expect(page.getByRole("heading", { name: ready })).toBeVisible();
-  if (signedIn) await expect(page.getByText(name === "the ID check" ? "I agree to share" : "Razorpay connected")).toBeVisible();
+  if (signedIn) await expect(page.getByText("Razorpay connected")).toBeVisible();
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.querySelector(".live-shell")!.setAttribute("data-theme", t); }, theme);
     for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} at ${width}px`).toBe(true);
-      const small = await page.locator(".hs").evaluateAll((all) => all.flatMap((e) => [...e.querySelectorAll("button, .mf-btn, .hs-agree")]).filter((b) => b.getBoundingClientRect().height < 44).length);
+      const small = await page.locator(".hs").evaluateAll((all) => all.flatMap((e) => [...e.querySelectorAll("button, .mf-btn")]).filter((b) => b.getBoundingClientRect().height < 44).length);
       expect(small, `small targets at ${width}px`).toBe(0);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, "-")}-${theme}-${width}.png`, fullPage: true });
     }

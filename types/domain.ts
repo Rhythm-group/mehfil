@@ -45,8 +45,6 @@ export type HostInfo = {
   name: string;
   /** Profile photo, if they added one. */
   avatar?: string;
-  /** Verified their identity with DigiLocker. */
-  verified: boolean;
   /** Gatherings they have hosted that are now in the past. */
   hosted: number;
   /** Average rating, only once there are enough ratings to keep reviewers anonymous. */

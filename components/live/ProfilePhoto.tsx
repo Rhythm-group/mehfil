@@ -62,7 +62,7 @@ export default function ProfilePhoto({ profile }: { profile: Profile }) {
     <Avatar name={profile.name} id={profile.id} src={profile.avatar} size="xl" />
     <div className="pf-who">
       <h1>{profile.name}</h1>
-      {profile.hostVerified && <p><Icon name="shield" /> Verified host</p>}
+      {profile.isHost && <p>Host</p>}
     </div>
     <div className="pf-photo-actions">
       <label className="mf-btn mf-btn--quiet mf-btn--small">{working ? "Saving" : profile.avatar ? "Change photo" : "Add a photo"}

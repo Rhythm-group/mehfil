@@ -1,17 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aadhaarLabel, dropUnfinished, keepUnfinished, PAYMENT_RESULTS, readUnfinished, VERIFICATION_PROBLEMS } from "../lib/hosting-setup";
+import { dropUnfinished, keepUnfinished, PAYMENT_RESULTS, readUnfinished } from "../lib/hosting-setup";
 import { readFileSync } from "node:fs";
 
-test("every way back from DigiLocker and Razorpay has its own words", () => {
-  const results = (file: string, name: string) => [...new RegExp(`back = \\(result: ([^)]+)\\)`).exec(readFileSync(file, "utf8"))![1].matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((r) => r !== name);
-  assert.deepEqual(results("server/production/hosting.ts", "verified").sort(), Object.keys(VERIFICATION_PROBLEMS).sort());
-  assert.deepEqual(results("server/production/gateway.ts", "").sort(), Object.keys(PAYMENT_RESULTS).sort());
-});
-
-test("the Aadhaar label shows digits only when there are some", () => {
-  assert.equal(aadhaarLabel("XXXX XXXX 1234"), "Aadhaar XXXX XXXX 1234");
-  assert.equal(aadhaarLabel("Aadhaar via DigiLocker"), "Aadhaar");
+test("every way back from Razorpay has its own words", () => {
+  const results = [...new RegExp(`back = \\(result: ([^)]+)\\)`).exec(readFileSync("server/production/gateway.ts", "utf8"))![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(results.sort(), Object.keys(PAYMENT_RESULTS).sort());
 });
 
 test("an unfinished gathering comes back only to the same person, within the hour", () => {

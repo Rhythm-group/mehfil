@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Runs when someone presses Back from a site we sent them to (DigiLocker, Razorpay). The browser may bring
+ * Runs when someone presses Back from a site we sent them to (Razorpay). The browser may bring
  * the page back exactly as it was, with its button still saying "Opening…".
  */
 export function useReturned(reset: () => void) {

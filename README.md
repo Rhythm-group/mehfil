@@ -2,7 +2,7 @@
 
 A Next.js platform for discovering and hosting small, free gatherings in Indian cities. Users sign in with a texted code through Supabase, and every reservation and host action goes through the server API to the database. Mehfil is a working name, not a cleared trademark.
 
-Deployment steps and environment variables are in [backend operations](docs/backend-operations.md). Remaining launch gates are in [backend production readiness](docs/backend-production-readiness.md). The app needs a Next.js server runtime: static hosting cannot serve its API routes. Online payments and automated host identity checks are not built.
+Deployment steps and environment variables are in [backend operations](docs/backend-operations.md). Remaining launch gates are in [backend production readiness](docs/backend-production-readiness.md). The app needs a Next.js server runtime: static hosting cannot serve its API routes. Hosts' identities are not checked.
 
 ## How the site works
 

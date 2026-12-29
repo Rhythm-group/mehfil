@@ -913,9 +913,6 @@ nextjs-portal {
 
 /* Host trust and places left on listings */
 .live-card-host { display:inline-flex; align-items:center; gap:.3rem; font-size:14px; color:var(--text-secondary, var(--live-muted)); }
-.live-verified-mark { width:15px; height:15px; flex:none; }
-.live-verified-mark path:first-child { fill:var(--action-primary); }
-.live-verified-tick { fill:none; stroke:var(--on-action); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
 .live-shell .live-calendar { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem 1rem; margin:.75rem 0; font-size:14px; }
 .live-shell .live-calendar-label { color:var(--text-secondary, var(--live-muted)); }
 

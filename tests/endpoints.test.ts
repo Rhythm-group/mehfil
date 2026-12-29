@@ -47,8 +47,6 @@ const SCREENS: Record<string, string> = {
   "DELETE people/[id]/block": "live/views/ProfileView.tsx",
   "POST people/[id]/report": "live/views/PersonView.tsx",
   // Hosting
-  "GET host/verification": "live/views/HostView.tsx",
-  "POST host/verification": "live/HostStart.tsx",
   "GET host/payments": "live/Payments.tsx",
   "POST host/payments/connect": "live/Payments.tsx",
   "POST host/payments/disconnect": "live/Payments.tsx",
@@ -71,7 +69,6 @@ const SCREENS: Record<string, string> = {
 const NO_SCREEN: Record<string, string> = {
   "GET email/verify": "link in the confirmation email; ends on /signin?email=…",
   "GET pay/[token]": "payment link in an email; ends on Razorpay",
-  "GET host/verification/callback": "return from DigiLocker; ends on Host studio",
   "GET host/payments/callback": "return from Razorpay; ends on Host studio",
   "GET health": "uptime check",
   "POST maintenance": "scheduled clean-up",

@@ -1,60 +1,41 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import { NextRequest } from "next/server";
-
-test("identity verification stays off until a provider is configured", async () => {
-  delete process.env.MEHFIL_IDENTITY_PROVIDER;
-  const { identityProvider } = await import("../server/production/identity");
-  assert.equal(identityProvider(), null);
-});
-
-test("the mock provider is never available in production", async () => {
-  const { identityProvider } = await import("../server/production/identity");
-  const env = process.env as Record<string, string | undefined>;
-  const previous = env.NODE_ENV;
-  process.env.MEHFIL_IDENTITY_PROVIDER = "mock";
-  try {
-    env.NODE_ENV = "production";
-    assert.equal(identityProvider(), null);
-    env.NODE_ENV = "test";
-    assert.equal(identityProvider()?.id, "mock");
-  } finally {
-    env.NODE_ENV = previous;
-    delete process.env.MEHFIL_IDENTITY_PROVIDER;
-  }
-});
-
-test("PKCE challenge matches its verifier and identity hashes are keyed and stable", async () => {
-  const { newPkcePair, identityHash } = await import("../server/production/identity");
-  const { verifier, challenge } = newPkcePair();
-  assert.equal(crypto.createHash("sha256").update(verifier).digest("base64url"), challenge);
-  assert.equal(identityHash("digilocker", "abc"), identityHash("digilocker", "abc"));
-  assert.notEqual(identityHash("digilocker", "abc"), identityHash("digilocker", "abd"));
-  assert.notEqual(identityHash("digilocker", "abc"), crypto.createHash("sha256").update("digilocker:abc").digest("hex"));
-});
-
-test("starting verification requires sign-in", async () => {
-  const { POST } = await import("../app/api/v1/host/verification/route");
-  const res = await POST(new NextRequest("http://localhost/api/v1/host/verification", { method: "POST" }));
-  assert.equal(res.status, 401);
-});
-
-test("the DigiLocker callback refuses cancelled or unbound sessions before touching the database", async () => {
-  const { GET } = await import("../app/api/v1/host/verification/callback/route");
-  const cancelled = await GET(new NextRequest("http://localhost/api/v1/host/verification/callback?error=access_denied&state=s"));
-  assert.equal(cancelled.status, 303);
-  assert.match(cancelled.headers.get("location") || "", /\/host\/\?verification=cancelled$/);
-  // A state without the matching browser cookie (e.g. a link started by someone else) is rejected.
-  const unbound = await GET(new NextRequest("http://localhost/api/v1/host/verification/callback?state=abc&code=xyz"));
-  assert.match(unbound.headers.get("location") || "", /verification=mismatch$/);
-});
 
 test("drafts and cover uploads require sign-in", async () => {
   const drafts = await import("../app/api/v1/host/drafts/route");
   const upload = await import("../app/api/v1/uploads/cover/route");
   assert.equal((await drafts.GET(new NextRequest("http://localhost/api/v1/host/drafts"))).status, 401);
   assert.equal((await upload.POST(new NextRequest("http://localhost/api/v1/uploads/cover", { method: "POST" }))).status, 401);
+});
+
+test("anyone with a finished profile can publish, which makes them a host, with no ID check", async () => {
+  const { createEvent } = await import("../server/production/operations");
+  const body = JSON.stringify({
+    title: "Board games", category: "Games", area: "Kothrud", city: "Pune", date: "2099-01-01", time: "18:00", end: "20:00", capacity: 6,
+    description: "Play games together.", rules: "Be kind.", address: "12 MG Road", color: "orange", symbol: "dice", joinMode: "open",
+  });
+  const publish = async (profile: Record<string, unknown>, allowed = true) => {
+    const steps: string[] = [];
+    const db = { from: (table: string) => ({
+      update: (values: Record<string, unknown>) => ({ eq: async () => { steps.push(`${table} host_verified ${values.host_verified}`); return { data: null, error: null }; } }),
+      insert: (row: Record<string, unknown>) => ({ select: () => ({ single: async () => { steps.push(`${table} insert`); return { data: row, error: null }; } }) }),
+    }) };
+    const res = await createEvent(new NextRequest("http://localhost/api/v1/events", { method: "POST", body }), {
+      db: () => db, currentUser: async () => ({ id: "h1", phone: "+919000000001" }),
+      ensureProfile: async () => ({ id: "h1", name: "Mira K", email: "mira@example.com", dob: "1990-01-01", host_verified: false, ...profile }) as any,
+      takeAction: async (_user, action) => { steps.push(action); if (!allowed) throw new ApiFailure("Too many", 429); },
+      sendQueuedSoon: () => undefined,
+    });
+    return { status: res.status, steps };
+  };
+  const { ApiFailure } = await import("../server/production/config");
+  assert.deepEqual(await publish({}), { status: 201, steps: ["publish", "users host_verified true", "events insert"] });
+  assert.deepEqual(await publish({ host_verified: true }), { status: 201, steps: ["publish", "events insert"] });
+  assert.deepEqual(await publish({}, false), { status: 429, steps: ["publish"] });
+  for (const missing of [{ name: "New member" }, { email: "h1@placeholder.invalid" }, { dob: null }]) {
+    assert.deepEqual(await publish(missing), { status: 403, steps: [] });
+  }
 });
 
 test("room chat routes require sign-in", async () => {

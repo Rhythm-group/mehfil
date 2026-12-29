@@ -14,6 +14,7 @@ const LIMITS = {
   block: { max: 30, seconds: 3_600, message: "You've blocked a lot of people in the last hour. Try again a little later, or report a concern if someone is bothering you." },
   avatar: { max: 10, seconds: 3_600, message: "You've changed your photo several times in the last hour. Try again a little later." },
   cover: { max: 30, seconds: 86_400, message: "You've uploaded a lot of cover photos today. Try again tomorrow, or reuse one you've already added." },
+  publish: { max: 20, seconds: 86_400, message: "You've published a lot of gatherings today. Try again tomorrow." },
   export: { max: 5, seconds: 3_600, message: "You've downloaded your data several times in the last hour. Try again a little later." },
   emailChange: { max: 5, seconds: 3_600, message: "You've changed your email several times in the last hour. Try again a little later." },
   emailVerify: { max: 5, seconds: 3_600, message: "We've sent several confirmation links in the last hour. Check your inbox or try again a little later." },

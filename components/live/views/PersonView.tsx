@@ -8,7 +8,6 @@ import { hostingFacts } from "@/lib/people";
 import { Icon } from "@/components/live/Art";
 import Avatar from "@/components/live/Avatar";
 import ConfirmAction from "@/components/live/ConfirmAction";
-import { VerifiedMark } from "@/components/live/HostInfo";
 import { useLive } from "@/components/live/LiveContext";
 import { SocialLinks } from "@/components/live/SocialLinks";
 import GatheringCard from "@/components/ui/GatheringCard";
@@ -81,7 +80,7 @@ export default function PersonView() {
       <Avatar name={person.name} id={person.id} src={person.avatar} size="xl" />
       <div className="pp-who">
         <h1>{person.name}</h1>
-        {person.host && <p><VerifiedMark />Host · ID verified with DigiLocker</p>}
+        {person.host && <p>Host</p>}
       </div>
       {self ? <div className="pp-note"><p>This is how others see your profile.</p><a className="mf-btn mf-btn--quiet mf-btn--small" {...linkTo("profile")}>Edit profile</a></div>
         : person.blockedByMe ? <div className="pp-note"><p>{withStop(`You blocked ${person.name}`)} They can&apos;t ask to join your gatherings, and their messages are hidden from you.</p><button type="button" className="mf-btn mf-btn--quiet mf-btn--small" disabled={busy} onClick={() => void block(false)}>Unblock</button></div>

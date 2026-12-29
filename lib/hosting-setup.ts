@@ -1,15 +1,4 @@
-/** What to say after DigiLocker sends someone back to /host?verification=… */
-export const VERIFICATION_PROBLEMS: Record<string, string> = {
-  cancelled: "The check wasn't finished. You can start again whenever you're ready.",
-  expired: "That took longer than 10 minutes, so the check ran out. Start again.",
-  mismatch: "The check came back to a different browser from the one it started in. Start again and stay in one browser.",
-  duplicate: "This ID is already linked to another Mehfil account. Each person can have one host account.",
-  retired: "This ID was used by a Mehfil account that was deleted in the last 180 days, so it can't verify a new one yet. If that's a mistake, tell us through Report a concern.",
-  not_linked: "Your DigiLocker account isn't linked to an Aadhaar number. Link it in DigiLocker, then start again.",
-  failed: "The check didn't go through. Nothing was saved. Try again in a few minutes.",
-};
-
-/** And after Razorpay sends a host back to /host?payments=… */
+/** What to say after Razorpay sends a host back to /host?payments=… */
 export const PAYMENT_RESULTS: Record<string, { text: string; error?: boolean }> = {
   connected: { text: "Razorpay connected. You can now take payments online for priced gatherings." },
   cancelled: { text: "Razorpay wasn't connected. You can try again whenever you're ready.", error: true },
@@ -18,9 +7,6 @@ export const PAYMENT_RESULTS: Record<string, { text: string; error?: boolean }> 
   in_use: { text: "That Razorpay account is already connected to another Mehfil host.", error: true },
   failed: { text: "Razorpay didn't connect. Try again in a few minutes.", error: true },
 };
-
-/** "Aadhaar XXXX XXXX 1234", or just "Aadhaar" when DigiLocker didn't give the last digits. */
-export const aadhaarLabel = (maskedId: string) => /\d{4}$/.test(maskedId) ? `Aadhaar ${maskedId}` : "Aadhaar";
 
 // ---------------------------------------------------------------------------
 // A half-written gathering, kept in this tab when its host leaves the page or goes to connect Razorpay

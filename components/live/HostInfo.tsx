@@ -16,13 +16,9 @@ export function trackRecord(host: Host) {
   return parts.join(" · ");
 }
 
-export function VerifiedMark() {
-  return <svg className="live-verified-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 5l3.5-.4.9 3.4 3 1.9-1.4 3.2 1.4 3.2-3 1.9-.9 3.4-3.5-.4L12 23.5 9.4 21l-3.5.4-.9-3.4-3-1.9 1.4-3.2L2 9.7l3-1.9.9-3.4 3.5.4Z" /><path className="live-verified-tick" d="m8 12.5 2.8 2.8L16.5 9.6" /></svg>;
-}
-
-/** One line for listing cards: "Hosted by Aman V. ✓". */
+/** One line for listing cards: "Hosted by Aman V.". */
 export function HostByline({ host }: { host: Host }) {
-  return <span className="live-card-host">Hosted by {host.name}{host.verified && <><VerifiedMark /><span className="live-sr-only">, ID verified</span></>}</span>;
+  return <span className="live-card-host">Hosted by {host.name}</span>;
 }
 
 /** The host block on a gathering page: who they are and why a stranger might trust them. The whole of it opens their profile. */
@@ -31,7 +27,6 @@ export default function HostCard({ host, hostId, profile }: { host: Host; hostId
     <Avatar name={host.name} id={hostId} src={host.avatar} size="lg" />
     <div>
       <p className="hc-name">Hosted by <a {...profile}>{host.name}</a></p>
-      {host.verified && <p><VerifiedMark />ID verified with DigiLocker</p>}
       <p>{trackRecord(host)}</p>
     </div>
     <Icon name="back" />

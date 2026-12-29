@@ -61,6 +61,13 @@ export async function ensureProfile(user: AuthUser) {
   return dbResult({ data: data!, error });
 }
 
+/** What hosting needs: a real name, an email and a date of birth. There is no identity check. */
+export function requireHostProfile(profile: Awaited<ReturnType<typeof ensureProfile>>) {
+  if (!profile.name.trim() || profile.name === "New member" || profile.email.endsWith("@placeholder.invalid") || !profile.dob) {
+    throw new ApiFailure("Add your name, email and date of birth before hosting", 403);
+  }
+}
+
 export function publicProfile(row: Awaited<ReturnType<typeof ensureProfile>>) {
   return {
     id: row.id,
@@ -69,7 +76,7 @@ export function publicProfile(row: Awaited<ReturnType<typeof ensureProfile>>) {
     email: row.email.endsWith("@placeholder.invalid") ? "" : row.email,
     dob: row.dob || undefined,
     verified: row.verified,
-    hostVerified: row.host_verified,
+    isHost: row.host_verified,
     avatar: row.avatar_url || undefined,
     bio: row.bio || undefined,
     interests: row.interests || [],

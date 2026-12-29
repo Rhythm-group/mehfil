@@ -18,7 +18,7 @@ const WEEK = [
 ];
 
 const RULES = [
-  ["Hosts prove who they are", "ID is checked through DigiLocker before anyone can host."],
+  ["See who's hosting", "Their past gatherings and guest ratings are on their profile."],
   ["You see the group size", "Every gathering shows how many people it's for before you ask."],
   ["Addresses stay private", "Only confirmed guests see the exact place, on the day."],
   ["Report or block anyone", "Reports go to our team, not to the person you're reporting."],
@@ -27,13 +27,13 @@ const RULES = [
 // Answers must match the terms (app/legal) and what the app does.
 const QUESTIONS = [
   ["Can I come alone?", "Yes. Every gathering shows how many people it's for, and the guest chat opens once you have a place, so you can say hello before you go."],
-  ["How do I know who's hosting?", "Every host proves their ID through DigiLocker first. Their profile shows how many gatherings they've hosted, and their rating once enough guests have left one."],
+  ["How do I know who's hosting?", "Open their profile before you ask. It shows how many gatherings they've hosted, and their rating once enough guests have left one. Mehfil doesn't check hosts' ID, so look at those first, and tell someone where you're going."],
   ["What does it cost?", "It's free unless the host shows a price. You pay the host, either at the venue or online through Razorpay. Paying online adds a small fee, and you see it before you pay."],
   ["Can I bring a friend?", "If the host allows it, you can add one friend when you ask to join. They accept your invite from their own Mehfil account."],
   ["What if I can't make it?", "Give up your place in the app so someone else can take it. Do it more than 24 hours before the start and you get back what you paid for your place, but not the online payment fee. After that, there's no refund."],
   ["What if the host cancels?", "We tell you straight away. If you paid online, you get everything back automatically, usually within 5 to 7 working days. If you paid in person, the host gives it back to you."],
   ["What if something feels wrong?", "You can leave at any time. Report the person or the gathering in the app: it goes to our team, not to them. If you're in danger, call 112 first."],
-  ["Can I host one?", "Yes, once you've filled in your profile and verified your ID with DigiLocker. You choose the day, the group size and who gets in."],
+  ["Can I host one?", "Yes, as soon as you've filled in your profile. You choose the day, the group size and who gets in."],
 ];
 
 /** The front page, and where people without an account browse. Signed-in people go to Discover. */

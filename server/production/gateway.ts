@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { adminDb, ApiFailure, dbResult } from "./config";
-import { currentUser, ensureProfile } from "./auth";
+import { currentUser, ensureProfile, requireHostProfile } from "./auth";
 import { fail, ok } from "./http";
 import { requireCronSecret, sendQueuedSoon } from "./notifications";
 import { reportError } from "./report-error";
@@ -52,8 +52,7 @@ export async function startGatewayConnect(req: NextRequest) {
   try {
     const config = requireConfig();
     const user = await currentUser(req);
-    const profile = await ensureProfile(user);
-    if (!profile.host_verified) throw new ApiFailure("Verify your identity before taking payments", 403);
+    requireHostProfile(await ensureProfile(user));
     const db = adminDb();
     const since = new Date(Date.now() - 3600_000).toISOString();
     const recent = rows(await db.from("verification_sessions").select("state").eq("user_id", user.id).eq("provider", "razorpay").gte("created_at", since).limit(5));

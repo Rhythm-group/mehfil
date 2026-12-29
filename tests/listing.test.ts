@@ -100,7 +100,7 @@ test("every reason the database gives for refusing an edit has our own words", (
   const edit = sql.slice(sql.indexOf("FUNCTION public.mehfil_edit_event"));
   const reasons = [...edit.slice(0, edit.indexOf("$$;")).matchAll(/RAISE EXCEPTION '((?:[^']|'')+)'/g)].map((m) => m[1].replaceAll("''", "'"));
   assert.ok(reasons.length >= 8, `found ${reasons.length}`);
-  for (const reason of [...reasons, "Choose a supported city", "Choose a valid cover photo.", "Host verification required", "Connect Razorpay in Host studio to take payments online, or choose pay at the venue"]) {
+  for (const reason of [...reasons, "Choose a supported city", "Choose a valid cover photo.", "Add your name, email and date of birth before hosting", "You've published a lot of gatherings today. Try again tomorrow.", "Connect Razorpay in Host studio to take payments online, or choose pay at the venue"]) {
     const { text } = publishProblem(reason);
     assert.ok(text && text !== reason, reason);
   }

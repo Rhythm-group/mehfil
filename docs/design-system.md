@@ -119,9 +119,8 @@ One idea: things arrive and take their seat. It lives in `app/motion.css`, with 
 
 ## Becoming a host
 
-- `HostStart` shows three steps with the current one open: your details, your ID, your first gathering. It covers signed out, incomplete and unverified, on `/host` and `/create`.
-- Before DigiLocker, say what we keep, what we never keep and what guests see. Keep it true to `server/production/identity.ts`.
-- What went wrong at DigiLocker shows next to the button (`lib/hosting-setup.ts` has the words for every result).
+- `HostStart` shows two steps with the current one open: your details, then your first gathering. It covers signed out and an unfinished profile, on `/host` and `/create`.
+- Hosts' IDs are not checked. Never show a tick, a "verified" label or wording that suggests they are; point to past gatherings and ratings instead.
 - "Not open yet" is only for when the server says so. A failed check offers "Try again".
 - Going to Razorpay from the create form saves the draft first and brings the host back to the same step.
 - Any button that leaves for another site uses `useReturned`, so it works again after pressing Back.

@@ -114,7 +114,7 @@ export default function NotificationSettings() {
       </ul>
       <fieldset className="pf-switches">
         <legend className="mf-field">Tell me about</legend>
-        {OPTIONS.filter((option) => !option.hostOnly || profile.hostVerified).map((option) =>
+        {OPTIONS.filter((option) => !option.hostOnly || profile.isHost).map((option) =>
           <label key={option.key}>
             <span><strong>{option.label}</strong><span className="mf-hint">{option.hint}</span></span>
             <input type="checkbox" className="mf-switch" checked={prefs[option.key]} aria-busy={saving === option.key || undefined} onChange={(e) => void toggle(option.key, e.target.checked)} />

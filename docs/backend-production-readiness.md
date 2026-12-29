@@ -4,7 +4,7 @@ Last reviewed: 26 December 2026
 
 ## Current state (26 December 2026)
 
-Since the first review the product has gained: Aadhaar host verification through DigiLocker (pluggable, not yet connected to live credentials), a sectioned listing form with drafts, cover photos and venue pins, gathering rooms with live updates over Supabase Realtime, a paged and CDN-cached public feed (the 100-event cap is gone), host trust facts on listings, email and phone notifications with an outbox, an installable app that opens offline with the guest's pass, door check-in that works without signal, profiles with photos, following, blocking, bringing a friend (+1), editing published gatherings, data download and account deletion. `docs/backend-operations.md` describes each.
+Since the first review the product has gained: a sectioned listing form with drafts, cover photos and venue pins, gathering rooms with live updates over Supabase Realtime, a paged and CDN-cached public feed (the 100-event cap is gone), host trust facts on listings, email and phone notifications with an outbox, an installable app that opens offline with the guest's pass, door check-in that works without signal, profiles with photos, following, blocking, bringing a friend (+1), editing published gatherings, data download and account deletion. `docs/backend-operations.md` describes each.
 
 All twenty-one migrations apply in order on a fresh local PostgreSQL with the Supabase stand-ins in `scripts/local-supabase-bootstrap.sql`, and the local checks pass: reservation lifecycle, 100 concurrent attempts for one seat (exactly one confirmed), notifications, people, +1, account deletion, room message retention and UPI payments (`scripts/local-*-smoke.sql`). **None of this has run against a staging Supabase project yet**, which remains the first release gate.
 
@@ -21,7 +21,7 @@ The original website was a browser-local demo with a partial API and Supabase ad
 - Reservation, waitlist promotion, host approval/removal, one-use check-in, and event cancellation run in database functions. Seat-changing operations lock the event row.
 - A production migration removes fictional seed accounts, revokes direct browser table access, adds relevant indexes, and limits function execution to the service role.
 - Public event responses mask addresses and coordinates. Guest passes are visible only to their owners. Room access follows current approval, and feedback requires checked-in attendance.
-- The live UI includes phone sign-in, profiles, event creation, requests, room messages, QR passes and scanning, and safety reports. (Host applications were later replaced by DigiLocker verification.)
+- The live UI includes phone sign-in, profiles, event creation, requests, room messages, QR passes and scanning, and safety reports. (Host applications were later removed: anyone with a finished profile can host.)
 - CI now runs tests, TypeScript checks, and a production build on pushes and pull requests.
 - Local PostgreSQL tests covered reservation lifecycle, cancellation, privilege grants, and 100 concurrent attempts for one seat. Staging tests remain required.
 
@@ -72,14 +72,14 @@ The existing gender quota code is not suitable for launch. The browser sends onl
 - Database outage and rejected writes return errors without changing the UI to a confirmed state.
 - Duplicate request, cancellation, promotion, and check-in retries are safe and persistent.
 - No public response or browser storage contains private addresses before release, pass tokens belonging to others, phone numbers, or reports. (By design, a signed-in person's own phone keeps a copy of their own upcoming passes and, once revealed, their own gathering's address, so they open offline; it is removed after the gathering and on sign-out.)
-- Outside services are configured and tested in staging: the SMS provider for sign-in codes, DigiLocker credentials, Resend with a verified sending domain and bounce webhook, Web Push keys, pg_cron and pg_net with the Vault secrets, and the Google Maps key restricted to the site.
-- Counsel has reviewed data retention (room messages deleted 3 days after a gathering unless a pending report needs them; after account deletion, safety reports kept without the account and the host identity code kept 180 days) and the privacy notice.
+- Outside services are configured and tested in staging: the SMS provider for sign-in codes, Resend with a verified sending domain and bounce webhook, Web Push keys, pg_cron and pg_net with the Vault secrets, and the Google Maps key restricted to the site.
+- Counsel has reviewed data retention (room messages deleted 3 days after a gathering unless a pending report needs them; after account deletion, safety reports kept without the account) and the privacy notice.
 - Someone owns the report queue: a pending report keeps its room's messages until it is resolved or dismissed.
 - Counsel has worked through `docs/legal-review-pack.md`, in particular the minimum age (the product has none today) and the grievance officer.
 - Error tracking is switched on (`NEXT_PUBLIC_SENTRY_DSN`) and someone is alerted on new errors.
-- Online payment stays disabled until a provider and operational review are complete. Host identity is verified only through DigiLocker; its mock provider is refused in production builds.
+- Online payment stays disabled until a provider and operational review are complete. Host identity is not checked, and nothing in the app may say that it is.
 - Production health checks exercise the database, and operators have logs, alerts, backups, and a report-response process.
 
 ## Rollout recommendation
 
-Release authenticated, free and pay-at-venue gatherings first, with DigiLocker host verification once its credentials are live. Enable online payment and gender quotas only after their separate integrations and tests pass. The demo, with its fixed OTP, seeded identities and simulated receipts, has been removed from the codebase.
+Release authenticated, free and pay-at-venue gatherings first. Enable online payment and gender quotas only after their separate integrations and tests pass. The demo, with its fixed OTP, seeded identities and simulated receipts, has been removed from the codebase.

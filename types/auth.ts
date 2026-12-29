@@ -5,7 +5,8 @@ export type Profile = {
   dob?: string;
   email: string;
   verified: boolean;
-  hostVerified: boolean;
+  /** Has published a gathering. */
+  isHost: boolean;
   avatar?: string;
   bio?: string;
   interests?: string[];

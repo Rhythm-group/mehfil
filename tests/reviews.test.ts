@@ -4,7 +4,7 @@ import type { Event, Request, Review } from "../types/domain";
 import { hostingFacts } from "../lib/people";
 import { feedbackClosed, peopleToRate, ratingTags } from "../lib/reviews";
 
-const event = { id: "e", host: "h", date: "2026-12-20", status: "published", hostInfo: { name: "Mira K.", verified: true, hosted: 1, ratingCount: 0 } } as unknown as Event;
+const event = { id: "e", host: "h", date: "2026-12-20", status: "published", hostInfo: { name: "Mira K.", hosted: 1, ratingCount: 0 } } as unknown as Event;
 const ask = (user: string, more: Partial<Request> = {}) => ({ id: `r-${user}`, eventId: "e", user, status: "approved", checkedIn: true, guestName: user.toUpperCase(), ...more }) as Request;
 const TODAY = "2026-12-21";
 

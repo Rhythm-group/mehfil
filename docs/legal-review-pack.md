@@ -8,7 +8,7 @@ Mehfil is a web app (installable on phones) for small in-person gatherings in In
 
 - Anyone with an Indian mobile number can sign up. Sign-in uses a one-time code sent by SMS; there are no passwords.
 - Guests browse gatherings, ask to join (the host approves, or places are confirmed automatically), get a QR entry pass, and talk to the group in a private chat room.
-- To host, a person verifies their identity with Aadhaar through DigiLocker. Verification makes them a host; there is no manual review.
+- To host, a person completes their profile (name, email, date of birth). **Hosts' identities are not checked**, and there is no manual review. (An Aadhaar check through DigiLocker was planned and removed on 30 December 2026, before it was ever connected.)
 - Gatherings are free or "pay at the venue": Mehfil shows the host's price but takes no payment and charges no fee. Online payment is planned (section 7).
 - Guests can bring one friend (+1) where the host allows; the friend joins with their own account.
 
@@ -20,7 +20,6 @@ Mehfil is a web app (installable on phones) for small in-person gatherings in In
 | Name, email, date of birth | Everyone (profile, required to join or host) | Hosts see who is asking to join; email updates; age limits on gatherings | Name: everyone (first name and last initial on public pages; full name to hosts of gatherings they ask to join). Email and date of birth: only the person | Until account deletion |
 | Social profile usernames (Instagram, Snapchat, LinkedIn, X) | Optional | Help people who met at a gathering stay in touch | Everyone, including signed-out visitors (product decision); hidden from someone the person has blocked when signed in | Until removed or account deletion |
 | Photo, "about me" (160 characters), interests | Optional | A profile others can recognise | Everyone, including signed-out visitors (product decision; may later be limited to followers) | Until removed or account deletion |
-| Aadhaar-derived identity data | Hosts only, with consent | Verify hosts; stop one Aadhaar backing several host accounts | Name on Aadhaar and masked number (last four digits): the person. A one-way keyed code of the DigiLocker account id: no one | Until account deletion; the one-way code is kept 180 days after deletion (section 5) |
 | Requests to join: introduction, answers to the host's questions, status | Guests | Hosts decide who joins | The guest and that gathering's host | Until account deletion (the guest's or the host's) |
 | Gathering details, including exact address and optional map pin | Hosts | Run the gathering | Address and pin: the host, and confirmed guests on the gathering day only; everything else is public | Until the host's account is deleted |
 | Chat messages | Members of a gathering's room | Coordination before and on the day | The host and confirmed guests of that gathering | Deleted 3 days after the gathering, unless a pending safety report concerns the room |
@@ -43,7 +42,6 @@ On the person's own device, the app keeps a copy of their upcoming confirmed gat
 | Supabase | Database, sign-in, file storage, live chat updates | All data above | Region chosen when the project is created (to confirm; we recommend India, ap-south-1) |
 | Vercel | Hosts the website and API | Data passing through requests; logs | Region to confirm (we recommend matching the database) |
 | Twilio (via Supabase) | Sends sign-in codes by SMS | Phone numbers, codes | Twilio's network |
-| DigiLocker / API Setu (or an authorised KYC intermediary) | Aadhaar-based identity verification | The host's DigiLocker account, name and Aadhaar details during verification | Government of India infrastructure |
 | Razorpay | Online payments into hosts' own accounts; refunds | Guest name, email, phone, amount; host's Razorpay account ID | India |
 | Google (Gmail SMTP) or Resend, whichever is configured; Gmail at launch | Sends emails | Email address, email content (never exact addresses) | Google: global data centres; Resend: United States by default (to confirm) |
 | Google, Apple, Mozilla, Microsoft push services | Deliver phone notifications | Notification title and text | Their networks |
@@ -60,13 +58,11 @@ On the person's own device, the app keeps a copy of their upcoming confirmed gat
 
 ## 5. Account deletion: what happens
 
-In one transaction: upcoming gatherings the person hosts are cancelled and their guests are told; their places and requests are given up (the next person on each waitlist moves up); safety reports they made or that mention them are kept without their account, with a note of what they concerned; then their profile, photo, requests, messages, reviews, notifications, follows, blocks and identity verification are deleted, followed by their photos, cover images and sign-in. Deletion is refused only while a gathering they host is under way with guests checked in.
+In one transaction: upcoming gatherings the person hosts are cancelled and their guests are told; their places and requests are given up (the next person on each waitlist moves up); safety reports they made or that mention them are kept without their account, with a note of what they concerned; then their profile, photo, requests, messages, reviews, notifications, follows and blocks are deleted, followed by their photos, cover images and sign-in. Deletion is refused only while a gathering they host is under way with guests checked in.
 
-For hosts, the one-way code derived from their DigiLocker account id is kept for 180 days so the same Aadhaar cannot immediately verify a new host account (for example after being removed for safety reasons). The Aadhaar number itself is never stored.
+## 6. Identity of hosts and guests
 
-## 6. Aadhaar handling
-
-Hosts give consent on screen before being sent to DigiLocker (OAuth 2.0 with PKCE; the session is bound to the browser and expires after 10 minutes). We store only the name as it appears on Aadhaar, the last four digits, and a keyed one-way code of the DigiLocker account id. We never store the full Aadhaar number, the e-Aadhaar document, or a photograph. Verification has not yet run against live DigiLocker; the requester agreement or intermediary is still to be arranged.
+Mehfil does not verify anyone's identity. Each account needs a phone number confirmed by SMS code; names and dates of birth are as the person typed them. The terms and the landing page say so. No Aadhaar or other government ID data is collected.
 
 ## 7. Money
 
@@ -81,15 +77,15 @@ Mehfil does not collect, hold or pass on money. For a priced gathering, the host
 
 ## 8. Safety features relevant to liability
 
-Exact addresses are hidden until the day and only shown to confirmed guests; identity verification for hosts; private reports with a review queue; blocking; host removal of messages and guests; "women only" and "students only" gatherings rely on the guest's own declaration, which the host rules say Mehfil cannot verify. Reports and grievances are currently reviewed manually; there is no on-call process or alerting yet.
+Exact addresses are hidden until the day and only shown to confirmed guests; hosts' past gatherings and ratings shown on their profile (their identity is not checked); private reports with a review queue; blocking; host removal of messages and guests; "women only" and "students only" gatherings rely on the guest's own declaration, which the host rules say Mehfil cannot verify. Reports and grievances are currently reviewed manually; there is no on-call process or alerting yet.
 
 ## 9. Questions for counsel
 
 1. **Minimum age.** Mehfil does not set a minimum age to sign up; date of birth is collected and gatherings can be limited to 18+ or 21+. Under the DPDP Act, processing the data of anyone under 18 needs verifiable parental consent. Should Mehfil be 18+ only (refusing sign-up below 18 by date of birth), or support minors with parental consent? Which is defensible given in-person meetings with strangers?
 2. **DPDP Act and Rules.** Which obligations apply to us now, and on what timeline? Is our notice, consent and withdrawal design adequate, and do we need a separate consent notice at sign-up (today there is a link to the policies, but no explicit consent step)?
 3. **Grievance officer.** The grievance page names a contact person. Do the IT Rules require a formally appointed grievance officer for us, with published name, email and postal address, and what response times must we commit to?
-4. **Aadhaar.** Is DigiLocker-based verification with the data we keep (masked number, name, keyed one-way code) compliant with the Aadhaar Act and regulations for a private platform? Do we need to be a registered requester, or should we use a licensed KYC intermediary?
-5. **Retaining the identity code for 180 days after deletion.** Is this justifiable (fraud and safety prevention) and adequately disclosed?
+4. **No identity check.** Anyone with a confirmed phone number and a completed profile can host strangers, including at private addresses. Is our wording (terms, host rules, landing page) enough, and is there a duty to check hosts for any kind of gathering?
+5. **Someone removed for safety reasons.** We can block their account, but nothing stops them opening a new one with another phone number. Is that acceptable, and may we keep a blocked phone number to prevent it?
 6. **Retaining safety reports after account deletion,** without the account but with a note of what they concerned. Is this lawful, and for how long may we keep them?
 7. **Public profiles, photos and social handles.** Profiles, including photos and any Instagram, Snapchat, LinkedIn or X usernames people add, are visible to anyone, including signed-out visitors. Is that acceptable with the current notice, or should it require an explicit choice?
 8. **Women-only and students-only gatherings.** Are self-declared eligibility filters lawful, and is our disclaimer sufficient?
