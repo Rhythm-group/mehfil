@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Cover from "@/components/ui/Cover";
 import { livePost } from "@/lib/api/live";
 import { dateLabel, timeLabel } from "@/lib/formatters";
@@ -23,6 +23,7 @@ const first = (r?: Request) => nameOf(r).split(" ")[0];
 export default function HostGathering({ id }: { id: string }) {
   const { state, userId, today, nowTime, run, go, linkTo } = useLive();
   const people = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
   const event = state.events.find((e) => e.id === id && e.host === userId);
   const back = <a className="ev-round hm-back" {...linkTo("host")}><Icon name="back" />Host studio</a>;
   if (!event) return <section className="mf hm-page">{back}<div className="disc-empty"><h1>Gathering not found</h1><p>It isn&apos;t one you host, or it has been removed.</p></div></section>;
@@ -34,8 +35,10 @@ export default function HostGathering({ id }: { id: string }) {
   const open = !cancelled && !started;
   const asking = open ? all.filter((r) => r.status === "pending" && !r.companionOf) : [];
   // A +1 is listed right under the guest who invited them.
-  const party = (r: Request) => `${r.companionOf ? nameOf(all.find((x) => x.id === r.companionOf)) : nameOf(r)} ${r.companionOf || r.id} ${r.companionOf ? 1 : 0}`;
+  const byId = new Map(all.map((r) => [r.id, r]));
+  const party = (r: Request) => `${r.companionOf ? nameOf(byId.get(r.companionOf)) : nameOf(r)} ${r.companionOf || r.id} ${r.companionOf ? 1 : 0}`;
   const going = all.filter((r) => r.status === "approved").sort((a, b) => party(a).localeCompare(party(b)));
+  const shown = going.filter((r) => nameOf(r).toLowerCase().includes(query.trim().toLowerCase()));
   const waitlisted = open ? all.filter((r) => r.status === "waitlisted" && !r.companionOf) : [];
   const refunds = all.filter(refundOpen);
   const places = event.capacity - 1;
@@ -88,7 +91,9 @@ export default function HostGathering({ id }: { id: string }) {
         {!cancelled && <section aria-labelledby="hm-going">
           <h2 id="hm-going">{over || arrived ? `${arrived} of ${going.length} came` : "Going"}</h2>
           <div className="hm-places"><SeatDots taken={taken} total={places} /><p>{taken >= places ? "Full" : `${taken} of ${places} places taken`}</p></div>
-          {going.length > 0 ? <ul className="hm-people">{going.map((r) => {
+          {going.length > 12 && <div className="dr-find"><label className="mf-field" htmlFor="find-going">Find a guest</label><input id="find-going" type="search" className="mf-input" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
+          {going.length > 0 && !shown.length && <p>Nobody called &ldquo;{query.trim()}&rdquo; has a place.</p>}
+          {going.length > 0 ? <ul className="hm-people">{shown.map((r) => {
             const inviter = all.find((x) => x.id === r.companionOf);
             const friend = all.find((x) => x.companionOf === r.id && x.status === "approved");
             return <li key={r.id}>

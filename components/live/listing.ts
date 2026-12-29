@@ -1,5 +1,6 @@
 import type { Event } from "@/types/domain";
 import type { Point } from "@/types/location";
+import { MOST_PEOPLE } from "@/lib/event-validation";
 import { browseCategory } from "@/lib/live-categories";
 
 /** Everything the host fills in on the create form. Also the shape saved as a draft. */
@@ -128,7 +129,7 @@ export function validateSection(form: ListingForm, section: SectionKey, today: s
   }
   if (section === "guests") {
     const capacity = Number(form.capacity);
-    if (!Number.isInteger(capacity) || capacity < 2 || capacity > 20) errors.capacity = "Group size must be a whole number from 2 to 20.";
+    if (!Number.isInteger(capacity) || capacity < 2 || capacity > MOST_PEOPLE) errors.capacity = capacity > MOST_PEOPLE ? "That's a very big number. Check the zeros." : "Enter a whole number, 2 or more.";
     if (form.pricing === "venue") {
       const price = Number(form.price);
       if (!Number.isInteger(price) || price < 1 || price > 100000) errors.price = "Enter a whole-rupee price from ₹1 to ₹1,00,000.";

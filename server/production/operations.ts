@@ -4,7 +4,7 @@ import { dbEventToDomain, dbRequestToDomain, dbReviewToDomain, domainEventToDbIn
 import { validateEvent } from "@/lib/event-validation";
 import { findCity } from "@/lib/cities";
 import type { Event, Request, State } from "@/types/domain";
-import { adminDb, ApiFailure, dbResult, requireText } from "./config";
+import { adminDb, allRows, ApiFailure, DB_ROWS, dbResult, requireText } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
 import { fail, ok, okPublic } from "./http";
 import { coverPhotoPrefix } from "./hosting";
@@ -134,11 +134,16 @@ export async function state(req: NextRequest) {
     ]);
     const own: any[] = dbResult({ data: ownResult.data || [], error: ownResult.error });
     const hosted: any[] = dbResult({ data: hostedResult.data || [], error: hostedResult.error });
+    // A very big gathering has more requests than come with it at once: load the whole list.
+    for (const e of hosted) if ((e.requests || []).length >= DB_ROWS) {
+      e.requests = await allRows((from, to) => db.from("requests").select("*, guest:users!user_id(name,avatar_url,bio)").eq("event_id", e.id).order("id").range(from, to));
+    }
     // How many gatherings each guest asking to join has attended, for the host deciding.
     const guestIds = [...new Set(hosted.flatMap((e) => (e.requests || []).map((r: any) => r.user_id)))];
-    const attended = new Map<string, number>(guestIds.length
-      ? (dbResult(await db.rpc("mehfil_attended", { p_user_ids: guestIds })) as any[] || []).map((a) => [a.user_id, a.attended])
-      : []);
+    const attended = new Map<string, number>();
+    for (let i = 0; i < guestIds.length; i += DB_ROWS) {
+      for (const a of dbResult(await db.rpc("mehfil_attended", { p_user_ids: guestIds.slice(i, i + DB_ROWS) })) as any[] || []) attended.set(a.user_id, a.attended);
+    }
     const approvedIds = new Set(own.filter((r) => r.status === "approved").map((r) => r.event_id));
     // The other person in each of the user's parties: who invited them, or the friend coming along.
     const partners = await partnerNames(own);
@@ -475,8 +480,7 @@ export async function roomMember(req: NextRequest, eventId: string) {
 export async function listReviews(req: NextRequest, id: string) {
   try {
     const { user } = await roomMember(req, id);
-    const { data, error } = await adminDb().from("reviews").select("*").eq("event_id", id).limit(200);
-    const rows: any[] = dbResult({ data: data || [], error });
+    const rows = await allRows((from, to) => adminDb().from("reviews").select("*").eq("event_id", id).order("id").range(from, to));
     const visible = rows.filter((row) => row.from_user_id === user.id ||
       (row.to_user_id === user.id && rows.some((other) =>
         other.from_user_id === row.to_user_id && other.to_user_id === row.from_user_id)));

@@ -8,7 +8,7 @@
     "dev:lan": "next dev --hostname 0.0.0.0",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
-    "test": "node --import tsx --test tests/event-validation.test.ts tests/listing.test.ts tests/hosting.test.ts tests/host-studio.test.ts tests/cover-photos.test.ts tests/api.test.ts tests/supabase.test.ts tests/production.test.ts tests/guest-trust.test.ts tests/notifications.test.ts tests/push.test.ts tests/people.test.ts tests/payments.test.ts tests/socials.test.ts tests/security-headers.test.ts tests/landing.test.ts tests/sign-in.test.ts tests/endpoints.test.ts tests/plans.test.ts tests/room.test.ts tests/reviews.test.ts tests/hosting-setup.test.ts tests/q4-security.test.ts",
+    "test": "node --import tsx --test tests/event-validation.test.ts tests/listing.test.ts tests/hosting.test.ts tests/host-studio.test.ts tests/cover-photos.test.ts tests/api.test.ts tests/supabase.test.ts tests/production.test.ts tests/guest-trust.test.ts tests/notifications.test.ts tests/push.test.ts tests/people.test.ts tests/payments.test.ts tests/socials.test.ts tests/security-headers.test.ts tests/landing.test.ts tests/sign-in.test.ts tests/endpoints.test.ts tests/plans.test.ts tests/room.test.ts tests/reviews.test.ts tests/hosting-setup.test.ts tests/q4-security.test.ts tests/all-rows.test.ts",
     "test:e2e": "playwright test"
   },
   "keywords": [],

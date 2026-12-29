@@ -29,6 +29,18 @@ export function requireText(value: unknown, field: string, max: number, allowEmp
   return value.trim();
 }
 
+/** Every row of a query, a page at a time: the database hands out at most 1,000 at once. Give `page` a fixed order. */
+export async function allRows(page: (from: number, to: number) => PromiseLike<{ data: any; error: any }>): Promise<any[]> {
+  const all: any[] = [];
+  for (;;) {
+    const result = await page(all.length, all.length + DB_ROWS - 1);
+    const rows: any[] = dbResult({ data: result.data || [], error: result.error });
+    all.push(...rows);
+    if (rows.length < DB_ROWS) return all;
+  }
+}
+export const DB_ROWS = 1000;
+
 export function dbResult(result: { data: any; error: { message: string; code?: string } | null }): any {
   if (result.error) {
     const message = result.error.message;

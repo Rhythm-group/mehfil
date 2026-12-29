@@ -19,14 +19,14 @@ const WEEK = [
 
 const RULES = [
   ["Hosts prove who they are", "ID is checked through DigiLocker before anyone can host."],
-  ["20 people at most", "Small enough that the host knows your name."],
+  ["You see the group size", "Every gathering shows how many people it's for before you ask."],
   ["Addresses stay private", "Only confirmed guests see the exact place, on the day."],
   ["Report or block anyone", "Reports go to our team, not to the person you're reporting."],
 ];
 
 // Answers must match the terms (app/legal) and what the app does.
 const QUESTIONS = [
-  ["Can I come alone?", "Yes. There are 20 people at most, and the guest chat opens once you have a place, so you can say hello before you go."],
+  ["Can I come alone?", "Yes. Every gathering shows how many people it's for, and the guest chat opens once you have a place, so you can say hello before you go."],
   ["How do I know who's hosting?", "Every host proves their ID through DigiLocker first. Their profile shows how many gatherings they've hosted, and their rating once enough guests have left one."],
   ["What does it cost?", "It's free unless the host shows a price. You pay the host, either at the venue or online through Razorpay. Paying online adds a small fee, and you see it before you pay."],
   ["Can I bring a friend?", "If the host allows it, you can add one friend when you ask to join. They accept your invite from their own Mehfil account."],

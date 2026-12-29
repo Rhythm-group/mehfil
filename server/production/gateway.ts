@@ -390,8 +390,9 @@ async function runPaymentWork(config: GatewayConfig) {
 
   // 1. Links nobody should pay any more (place released, given up, or paid by cash).
   const stale = rows(await db.from("requests").select("id,payment_link_id,status,payment_status,event:events(host_id)")
-    .not("payment_link_id", "is", null).is("payment_link_cancelled_at", null).is("gateway_payment_id", null).limit(50));
-  for (const place of stale.filter((p) => p.status !== "approved" || p.payment_status !== "due")) {
+    .not("payment_link_id", "is", null).is("payment_link_cancelled_at", null).is("gateway_payment_id", null)
+    .or("status.neq.approved,payment_status.is.null,payment_status.neq.due").limit(50));
+  for (const place of stale) {
     try {
       const { token } = await hostToken(config, place.event.host_id);
       await cancelPaymentLink(token, place.payment_link_id).catch((error) => {

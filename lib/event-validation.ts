@@ -1,6 +1,9 @@
 import type { Event } from "@/types/domain";
 import { LEGACY_CATEGORIES, LIVE_CATEGORIES } from "./live-categories";
 
+/** Hosts choose the group size and there is no limit on it. This only catches slips like an extra few zeros. */
+export const MOST_PEOPLE = 100_000;
+
 export type ValidationOptions = {
   /** Public URL prefix of the cover-photo bucket. Photos from anywhere else are rejected. */
   photoPrefix?: string;
@@ -99,8 +102,8 @@ export function validateEvent(e: Event, options: ValidationOptions = {}) {
     ![...LIVE_CATEGORIES, ...LEGACY_CATEGORIES].includes(e.category as never)
   )
     throw Error("Choose a supported category.");
-  if (!Number.isInteger(e.capacity) || e.capacity < 2 || e.capacity > 20)
-    throw Error("Capacity must be between 2 and 20.");
+  if (!Number.isInteger(e.capacity) || e.capacity < 2 || e.capacity > MOST_PEOPLE)
+    throw Error("Capacity must be a whole number, 2 or more.");
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(e.date) ||
     !Number.isFinite(Date.parse(e.date + "T00:00:00Z")) ||

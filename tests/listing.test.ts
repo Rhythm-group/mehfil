@@ -23,7 +23,7 @@ test("schedule and pricing rules match what the server accepts", () => {
   assert.ok(validateSection({ ...filled, date: "2098-12-31" }, "schedule", "2099-01-01").date);
   assert.ok(validateSection({ ...filled, end: "08:00" }, "schedule", "2099-01-01").end);
   assert.ok(validateSection({ ...filled, price: "0" }, "guests", "2099-01-01").price);
-  assert.ok(validateSection({ ...filled, capacity: "21" }, "guests", "2099-01-01").capacity);
+  assert.ok(validateSection({ ...filled, capacity: "1" }, "guests", "2099-01-01").capacity);
   assert.ok(validateSection({ ...filled, questions: ["ok?", "  "] }, "eligibility", "2099-01-01").question1);
 });
 

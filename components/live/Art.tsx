@@ -107,9 +107,12 @@ export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: num
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;
 }
 
-/** One dot per place: taken ones filled. Says how full a small gathering is at a glance. */
+export const MOST_DOTS = 20;
+
+/** How full a gathering is at a glance: one dot per place, taken ones filled. Bigger groups get a bar. */
 export function SeatDots({ taken, total }: { taken: number; total: number }) {
+  if (total > MOST_DOTS) return <span className="seat-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (taken / total) * 100)}%` }} /></span>;
   return <span className="seat-dots" aria-hidden="true">
-    {Array.from({ length: Math.min(total, 20) }, (_, i) => <i key={i} data-taken={i < taken || undefined} />)}
+    {Array.from({ length: total }, (_, i) => <i key={i} data-taken={i < taken || undefined} />)}
   </span>;
 }

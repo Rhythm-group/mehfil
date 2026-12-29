@@ -4,7 +4,7 @@ Prepared 26 December 2026 for review by counsel before launch. It describes what
 
 ## 1. The product in brief
 
-Mehfil is a web app (installable on phones) for small in-person gatherings in Indian cities: board games, supper clubs, walks, reading circles and similar, typically 2–20 people including the host.
+Mehfil is a web app (installable on phones) for small in-person gatherings in Indian cities: board games, supper clubs, walks, reading circles and similar, usually small; the host sets the group size and Mehfil sets no upper limit.
 
 - Anyone with an Indian mobile number can sign up. Sign-in uses a one-time code sent by SMS; there are no passwords.
 - Guests browse gatherings, ask to join (the host approves, or places are confirmed automatically), get a QR entry pass, and talk to the group in a private chat room.

@@ -7,7 +7,7 @@ import { livePost, liveRequest } from "@/lib/api/live";
 import { eventHasStarted } from "@/lib/live-flow";
 import { dropUnfinished, keepUnfinished, readUnfinished } from "@/lib/hosting-setup";
 import { LIVE_CATEGORIES } from "@/lib/live-categories";
-import { Icon, SeatDots } from "@/components/live/Art";
+import { Icon, MOST_DOTS, SeatDots } from "@/components/live/Art";
 import CityField, { type CityOption } from "@/components/live/CityField";
 import HostStart from "@/components/live/HostStart";
 import { useLive } from "@/components/live/LiveContext";
@@ -363,7 +363,7 @@ export default function CreateView() {
   const when = form.date && form.time && form.end > form.time ? `${longDate(form.date)}, ${timeLabel(form.time)} to ${timeLabel(form.end)}` : "";
   const toldAbout = editing && original ? majorChanges(original, form) : [];
   const capacity = Number(form.capacity) || 0;
-  const resize = (by: number) => set("capacity", String(Math.min(20, Math.max(2, (capacity || 2) + by))));
+  const resize = (by: number) => set("capacity", String(Math.max(2, (capacity || 2) + by)));
 
   return <div className="mf cr">
     <div className="cr-top">
@@ -486,13 +486,15 @@ export default function CreateView() {
       </>}
 
       {section.key === "guests" && <>
-        <Field id="listing-capacity" label="Group size, including you" error={errors.capacity} hint={capacity >= 2 && capacity <= 20 ? `You and ${capacity - 1} ${capacity === 2 ? "guest" : "guests"}. Gatherings go up to 20.` : "From 2 to 20 people."}>
+        <Field id="listing-capacity" label="Group size, including you" error={errors.capacity} hint={capacity >= 2 ? `You and ${(capacity - 1).toLocaleString("en-IN")} ${capacity === 2 ? "guest" : "guests"}.` : "Pick a size or type any number."}>
           <div className="cr-size">
             <button type="button" className="ev-round" aria-label="One fewer" onClick={() => resize(-1)}><Icon name="minus" /></button>
-            <input {...describe("listing-capacity", true, errors.capacity)} type="number" inputMode="numeric" min={2} max={20} value={form.capacity} onChange={(e) => set("capacity", e.target.value)} />
+            <input {...describe("listing-capacity", true, errors.capacity)} type="number" inputMode="numeric" min={2} value={form.capacity} onChange={(e) => set("capacity", e.target.value)} />
             <button type="button" className="ev-round" aria-label="One more" onClick={() => resize(1)}><Icon name="plus" /></button>
           </div>
-          {capacity >= 2 && capacity <= 20 && <SeatDots taken={1} total={capacity} />}
+          <div className="mf-picks cr-sizes" role="group" aria-label="Common sizes">{[10, 20, 30, 40, 50, 100].map((size) =>
+            <button key={size} type="button" className="mf-chip" aria-pressed={capacity === size} onClick={() => set("capacity", String(size))}>{size}</button>)}</div>
+          {capacity >= 2 && capacity <= MOST_DOTS && <SeatDots taken={1} total={capacity} />}
         </Field>
         <fieldset className="mf-group cr-options">
           <legend className="mf-field">How people join</legend>

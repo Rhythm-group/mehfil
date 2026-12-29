@@ -30,9 +30,10 @@ test("required text, lengths and city are checked", () => {
   rejects({ city: "" }, /city/);
 });
 
-test("capacity stays between 2 and 20", () => {
+test("a gathering is for two people or more, with no small upper limit", () => {
   rejects({ capacity: 1 }, /Capacity/);
-  rejects({ capacity: 21 }, /Capacity/);
+  rejects({ capacity: 5_000_000 }, /Capacity/);
+  for (const capacity of [2, 21, 50, 500]) assert.doesNotThrow(() => validateEvent({ ...valid, capacity } as never));
   rejects({ capacity: 4.5 }, /Capacity/);
 });
 

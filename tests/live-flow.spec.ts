@@ -1024,7 +1024,7 @@ test("\"Signed out.\" is the same floating message on the landing page", async (
   for (const [width, height] of [[1440, 900], [320, 640], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => sessionStorage.setItem("mehfil-goodbye", "Signed out."));
-    await page.reload();
+    await page.reload({ waitUntil: "commit" }); // Not "load": on a busy computer the message could be gone by then.
     await expect(note).toContainText("Signed out.");
     await page.clock.runFor(1000);
     await expect(note).toHaveCSS("position", "fixed");
@@ -2553,6 +2553,48 @@ const supperGuests = [
   guest("f", "Meera Nair", { status: "waitlisted" }),
   guest("g", "Ishaan Bose", { status: "cancelled", payment: { status: "refund_due", amount: 300, method: "cash" } }),
 ];
+
+test("a gathering can be any size, with common sizes to pick from", async ({ page }) => {
+  await mockLiveBackend(page, true, true, { drafts: [{ id: "d1", data: wholePlan, updatedAt: "2026-12-20T10:00:00Z" }] });
+  await page.goto("/create?draft=d1");
+  await page.getByRole("button", { name: /Group and price/ }).click();
+  const size = page.getByLabel("Group size");
+  const sizes = page.getByRole("group", { name: "Common sizes" });
+  await expect(sizes.getByRole("button")).toHaveText(["10", "20", "30", "40", "50", "100"]);
+  await sizes.getByRole("button", { name: "50", exact: true }).click();
+  await expect(size).toHaveValue("50");
+  await expect(sizes.getByRole("button", { name: "50", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("You and 49 guests.")).toBeVisible();
+  await page.getByRole("button", { name: "One more" }).click();
+  await expect(size).toHaveValue("51");
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `at ${width}px`).toBe(true);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/size-${width}.png` });
+  }
+  await expectAccessible(page);
+  await size.fill("1");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Enter a whole number, 2 or more.")).toBeVisible();
+  await size.fill("500");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(size).toHaveCount(0);
+});
+
+test("a big gathering shows a bar of places taken, and its guest list can be searched", async ({ page }) => {
+  const crowd = Array.from({ length: 120 }, (_, i) => guest(`p${i}`, i === 77 ? "Zoya Ali" : `Guest Number${i}`, {}));
+  await mockLiveBackend(page, true, true, { extraEvents: [{ ...supper, capacity: 201 }], requests: crowd });
+  await page.goto("/host?event=mine-1");
+  await expect(page.getByText("120 of 200 places taken")).toBeVisible();
+  const [bar, fill] = [(await page.locator(".seat-bar").boundingBox())!, (await page.locator(".seat-bar i").boundingBox())!];
+  expect(fill.width / bar.width).toBeCloseTo(0.6, 1);
+  if (process.env.SHOTS) for (const width of [390, 1440]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: `${process.env.SHOTS}/list-${width}.png` }); }
+  await page.getByLabel("Find a guest").fill("zoya");
+  await expect(page.locator(".hm-people > li")).toHaveCount(1);
+  await page.getByLabel("Find a guest").fill("nobody");
+  await expect(page.getByText("Nobody called “nobody” has a place.")).toBeVisible();
+  await expectAccessible(page);
+});
 
 test("Host studio starts with what's waiting, and a host answers people one by one", async ({ page }) => {
   sent.decided = [];

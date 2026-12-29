@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { dbMessageToDomain } from "@/server/db/mappers";
 import type { Message, RoomMember } from "@/types/domain";
-import { adminDb, ApiFailure, dbResult, requireText } from "./config";
+import { adminDb, allRows, ApiFailure, dbResult, requireText } from "./config";
 import { fail, ok } from "./http";
 import { paymentOf } from "./payments";
 import { roomMember } from "./operations";
@@ -120,11 +120,10 @@ export async function roomInfo(req: NextRequest, id: string) {
   try {
     const { user, event } = await roomMember(req, id);
     const db = adminDb();
-    const [guestResult, hostResult] = await Promise.all([
-      db.from("requests").select("id,user_id,checked_in,status,companion_of,payment_status,payment_amount,payment_due_at,payment_ref,guest:users!user_id(name,avatar_url)").eq("event_id", id).eq("status", "approved").limit(100),
+    const [guests, hostResult] = await Promise.all([
+      allRows((from, to) => db.from("requests").select("id,user_id,checked_in,status,companion_of,payment_status,payment_amount,payment_due_at,payment_ref,guest:users!user_id(name,avatar_url)").eq("event_id", id).eq("status", "approved").order("id").range(from, to)),
       db.from("users").select("name,avatar_url").eq("id", event.host_id).maybeSingle(),
     ]);
-    const guests = rows(guestResult);
     const host = dbResult(hostResult);
     const isHost = event.host_id === user.id;
     const members: RoomMember[] = [
