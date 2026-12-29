@@ -5,8 +5,6 @@
 .land-header nav a { display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:10px; font-weight:600; text-decoration:none; }
 .land-header nav a:hover { background:var(--surface-sunken); }
 
-.mf .land-goodbye { padding-block:14px; background:var(--surface-sunken); font-weight:600; }
-
 .land-hero { padding-block:clamp(20px, 3.4vw, 48px) 0; }
 .land-say { display:grid; grid-template-columns:minmax(0, 1.9fr) minmax(0, 1fr); gap:20px 48px; align-items:end; margin-bottom:clamp(22px, 3vw, 40px); }
 .land-say h1 { font-size:clamp(44px, 6.4vw, 92px); }

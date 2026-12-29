@@ -51,7 +51,7 @@ Extra width becomes another column or a bigger photo. It never becomes longer li
 
 ## Short messages
 
-"Saved", "Welcome back" and problems use one floating message (`components/live/Notice.tsx`), sent with `setNotice` or `showError`.
+"Saved", "Welcome back" and problems use one floating message (`components/live/Notice.tsx`), sent with `setNotice` or `showError`. After signing out, the landing page shows it too (`Goodbye.tsx`).
 
 - It never pushes or covers a whole row: a small dark box at the bottom left, or under the logo on phones where the bottom has the menu.
 - It leaves by itself: about 5 seconds, longer for long text, 8 seconds or more for problems. It waits while pointed at, focused, or when the tab is hidden.

@@ -1015,6 +1015,31 @@ test("the profile asks to confirm the email address and saves which emails to ge
   await expectAccessible(page);
 });
 
+test("\"Signed out.\" is the same floating message on the landing page", async ({ page }) => {
+  await page.clock.install();
+  await mockLiveBackend(page, false, false);
+  await page.goto("/");
+  const note = page.locator(".live-notice");
+  await expect(note).toHaveCount(0);
+  for (const [width, height] of [[1440, 900], [320, 640], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => sessionStorage.setItem("mehfil-goodbye", "Signed out."));
+    await page.reload();
+    await expect(note).toContainText("Signed out.");
+    await page.clock.runFor(1000);
+    await expect(note).toHaveCSS("position", "fixed");
+    await note.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished))); // Once it has slid in.
+    const box = (await note.boundingBox())!;
+    if (width > 760) { expect(box.width).toBeLessThan(441); expect(box.y).toBeGreaterThan(height - 120); }
+    else expect(box.y).toBeGreaterThanOrEqual(68); // Under the header.
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
+    await expectAccessible(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/out-${width}.png` });
+    await page.clock.runFor(7000);
+    await expect(note).toHaveCount(0);
+  }
+});
+
 test("short messages float in a corner and leave by themselves", async ({ page }) => {
   await page.clock.install();
   await mockLiveBackend(page, true, true, { email: { verified: true } });
@@ -1180,7 +1205,14 @@ test("without a connection, the saved pass still opens and says it is a saved co
   await page.route("**/api/v1/**", (route) => route.abort("internetdisconnected"));
   await page.goto(`/events/#view=pass&event=${event.id}`);
   await page.reload();
-  await expect(page.getByText(/You're offline. Showing what's saved on this phone, updated/)).toBeVisible();
+  const offline = page.getByText(/You're offline. Showing what's saved on this phone, updated/);
+  await expect(offline).toBeVisible();
+  await expect(offline).toHaveCSS("font-size", "16px");
+  if (process.env.SHOTS) for (const theme of ["light", "dark"]) for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate((t) => document.querySelector(".live-shell")!.setAttribute("data-theme", t), theme);
+    await page.screenshot({ path: `${process.env.SHOTS}/offline-${theme}-${width}.png` });
+  }
   await expect(page.getByText("MF-123")).toBeVisible();
   await expect(page.getByRole("img", { name: /Entry QR code/ })).toBeVisible();
 });
@@ -2299,7 +2331,10 @@ test("disconnecting Razorpay asks first, says when it can't, and warns about gat
   await mockLiveBackend(page, true, true, { extraEvents: [mine] });
   await page.goto("/host/");
   // Opens by itself, because someone is about to be surprised.
-  await expect(page.getByText("Razorpay isn't connected, so new guests for Supper club pay you at the venue.")).toBeVisible();
+  const warning = page.getByText("Razorpay isn't connected, so new guests for Supper club pay you at the venue.");
+  await expect(warning).toBeVisible();
+  await expect(warning).toHaveCSS("color", "rgb(180, 35, 35)"); // A warning, not grey small print.
+  if (process.env.SHOTS) await page.locator("#online-payments").screenshot({ path: `${process.env.SHOTS}/gateway.png` });
 });
 
 for (const [name, signedIn, options, ready] of [
