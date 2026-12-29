@@ -122,6 +122,14 @@ a.mf-card:hover .mf-cover-photo { transform:scale(1.03); }
 .mf .mf-card-host { display:flex; align-items:center; gap:5px; font-size:15px; }
 .mf-spots { padding:0 8px; border-radius:6px; background:var(--action); color:var(--on-action); }
 
+/* Beside a mouse, cards are for scanning: about 230 to 290px wide, and more of them as the window grows */
+@media (min-width:1000px) {
+  .mf-grid { grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:32px 22px; }
+  .mf .mf-card :is(h2, h3) { font-size:19px; }
+  .mf-card .mf-date b { font-size:40px; }
+}
+@media (min-width:1500px) { .mf-grid { grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); } }
+
 /* A row of faces and names, for people who are in */
 .mf-faces { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-weight:600; }
 .mf-faces-row { display:flex; padding-left:3px; }

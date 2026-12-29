@@ -11,7 +11,7 @@ The colours and type cover the whole app. The landing page, Discover, the gather
 3. **No text on photos.** Title, price and places left sit below. The date block has its own solid background.
 4. **No filters on photos.** Faces, skin and food should look real.
 5. **Works from 360px.** No sideways scroll, and tap targets of at least 44px.
-6. **Uses the whole window.** Every page runs from the logo on the left to the menu on the right (`--gutter`), with no box in the middle.
+6. **Uses the whole window.** Every page runs from the logo on the left to the menu on the right (`--gutter`), with no box in the middle. Wider windows get more gathering cards, not bigger ones: about 230 to 290px each.
 7. **Say when content is an example.** Never show made-up gatherings as real.
 
 ## Where things are

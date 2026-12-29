@@ -221,9 +221,7 @@
   .disc[data-aside] .disc-chips > div { display:grid; gap:2px; padding:0; border:0; }
   .disc[data-aside] .disc-chips p { display:block; margin-bottom:6px; padding-left:12px; font-size:18px; font-weight:750; }
   .disc[data-aside] .disc-chips .mf-chip { display:flex; align-items:center; justify-content:flex-start; min-height:40px; padding:0 12px; border-color:transparent; border-radius:10px; }
-  .disc[data-aside] .mf-grid { grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 }
-@media (min-width:1500px) { .disc[data-aside] .mf-grid { grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); } }
 .disc-more { display:grid; margin-top:40px; }
 .disc-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .disc-empty { display:grid; gap:14px; justify-items:start; padding:24px 0 40px; }

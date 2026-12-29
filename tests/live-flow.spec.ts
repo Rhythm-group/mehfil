@@ -2740,6 +2740,23 @@ for (const [name, path, right] of [
   }
 });
 
+test("gathering cards stay small on large screens, and the landing page starts with full rows", async ({ page }) => {
+  const many = Array.from({ length: 24 }, (_, i) => ({ ...event, id: `m${i}`, title: `Evening ${i}` }));
+  await mockLiveBackend(page, false, false, { extraEvents: many });
+  for (const path of ["/", "/events"]) {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(path);
+    await expect(page.locator(".mf-card").first()).toBeVisible();
+    for (const width of [1200, 1366, 1536, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      const card = (await page.locator(".mf-card").first().boundingBox())!;
+      expect(card.width, `${path} card at ${width}px`).toBeGreaterThan(225);
+      expect(card.width, `${path} card at ${width}px`).toBeLessThan(310);
+      if (path === "/") await expect.poll(() => page.locator(".disc .mf-grid").evaluate((grid) => grid.children.length / getComputedStyle(grid).gridTemplateColumns.split(" ").length), `rows at ${width}px`).toBe(2);
+    }
+  }
+});
+
 test("on wide screens Discover's filters sit beside the gatherings, and stay in reach", async ({ page }) => {
   test.setTimeout(60_000);
   const many = Array.from({ length: 16 }, (_, i) => ({ ...event, id: `m${i}`, title: `Evening ${i}`, category: i % 2 ? "Food" : "Music" }));

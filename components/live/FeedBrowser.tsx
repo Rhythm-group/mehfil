@@ -14,7 +14,7 @@ type Props = {
   /** People whose gatherings don't appear (blocked by the viewer). */
   hiddenHosts?: string[];
   heading?: "h2" | "h3";
-  /** Show this many at first and per "Show more", e.g. on the landing page. Everything loaded by default. */
+  /** Show at least this many at first and per "Show more", e.g. on the landing page: two full rows on wide screens. Everything loaded by default. */
   step?: number;
   /** On wide screens, put the filters in a column beside the gatherings. */
   aside?: boolean;
@@ -23,8 +23,17 @@ type Props = {
 };
 
 /** Search, city and category filters over a grid of gatherings. */
-export default function FeedBrowser({ feed: f, gatheringLink, hostLink, hiddenHosts = [], heading = "h2", step = Infinity, aside, whenEmpty }: Props) {
+export default function FeedBrowser({ feed: f, gatheringLink, hostLink, hiddenHosts = [], heading = "h2", step: least = Infinity, aside, whenEmpty }: Props) {
   const Heading = heading;
+  const grid = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(least);
+  useEffect(() => {
+    if (least === Infinity) return;
+    const fit = () => { if (grid.current) setStep(Math.max(least, 2 * getComputedStyle(grid.current).gridTemplateColumns.split(" ").length)); };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [least]);
   const [visible, setVisible] = useState(step);
   useEffect(() => setVisible(step), [step, f.search, f.category, f.dateFilter, f.city]);
 
@@ -71,7 +80,7 @@ export default function FeedBrowser({ feed: f, gatheringLink, hostLink, hiddenHo
     <p className="disc-count" role="status">{loading ? "Finding gatherings…" : items.length ? count : ""}</p>
     {f.feedStatus === "error" && <div className="disc-empty" role="alert"><p>Gatherings couldn&apos;t be loaded. Check your connection and try again.</p><button type="button" className="mf-btn mf-btn--quiet" onClick={f.retryFeed}>Try again</button></div>}
 
-    <div className="mf-grid" aria-busy={loading || undefined} data-stale={loading || undefined}>
+    <div className="mf-grid" ref={grid} aria-busy={loading || undefined} data-stale={loading || undefined}>
       {items.slice(0, visible).map((item) => <GatheringCard key={item.id} event={item} heading={heading} {...gatheringLink(item.id)} />)}
     </div>
 
