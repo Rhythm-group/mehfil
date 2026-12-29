@@ -2860,12 +2860,47 @@ test("the hero photos take turns without moving the page, and can be paused or p
   await expect(sketch).toHaveAttribute("aria-pressed", "false");
 });
 
+test("a question opens and closes smoothly, also when tapped halfway", async ({ page }) => {
+  await mockLiveBackend(page, false, false);
+  await page.goto("/");
+  const one = page.locator(".ask details").nth(4), reply = one.locator(".ask-reply");
+  await one.scrollIntoViewIfNeeded();
+  // Heights of the reply on every frame after a tap, optionally with a second tap on the way.
+  const heights = (again = 0) => one.evaluate(async (box, again) => {
+    const seen: number[] = [], start = performance.now(), summary = box.querySelector("summary")!, reply = box.querySelector<HTMLElement>(".ask-reply")!;
+    summary.click();
+    while (performance.now() - start < 800) {
+      await new Promise(requestAnimationFrame);
+      seen.push(Math.round(reply.getBoundingClientRect().height));
+      if (again && performance.now() - start > again) { again = 0; summary.click(); }
+    }
+    return seen;
+  }, again);
+  const opening = await heights();
+  const full = opening.at(-1)!;
+  expect(full).toBeGreaterThan(60);
+  expect(new Set(opening).size, "steps while opening").toBeGreaterThan(5);
+  await expect(one).toHaveAttribute("open");
+  expect(new Set(await heights()).size, "steps while closing").toBeGreaterThan(5);
+  await expect(one).not.toHaveAttribute("open");
+  await heights(60);
+  await expect(one).not.toHaveAttribute("open");
+  await one.locator("summary").press("Enter");
+  await expect(reply).toHaveCSS("height", `${full}px`);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await one.locator("summary").click();
+  await expect(one).not.toHaveAttribute("open");
+});
+
 test("the common questions open, and fit every screen", async ({ page }) => {
   await mockLiveBackend(page, false, false);
   await page.goto("/");
   const all = page.locator(".land-faq details");
   await expect(all).toHaveCount(8);
-  for (const one of await all.all()) if (await one.getAttribute("open") === null) await one.locator("summary").click();
+  for (const one of await all.all()) {
+    await one.scrollIntoViewIfNeeded(); // Each one pops in when it's reached.
+    if (await one.getAttribute("open") === null) await one.locator("summary").click();
+  }
   await expect(page.getByText("but not the online payment fee")).toBeVisible();
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });

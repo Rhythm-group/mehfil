@@ -7,6 +7,7 @@ import Arrivals from "./Arrivals";
 import Browse from "./Browse";
 import Goodbye from "./Goodbye";
 import Hero from "./Hero";
+import Questions from "./Questions";
 import SkipWhenSignedIn from "./SkipWhenSignedIn";
 
 const WEEK = [
@@ -80,7 +81,7 @@ export default function Landing({ initialFeed, examples }: { initialFeed: FeedPa
 
       <section className="land-section land-sunk land-faq mf-wrap" aria-labelledby="land-questions">
         <h2 id="land-questions">Before you go</h2>
-        <div>{QUESTIONS.map(([question, answer], i) => <details key={question} open={i === 0}><summary><h3>{question}</h3></summary><p>{answer}</p></details>)}</div>
+        <Questions items={QUESTIONS} />
       </section>
     </main>
 

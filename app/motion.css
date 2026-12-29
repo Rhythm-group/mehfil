@@ -69,10 +69,22 @@
     @keyframes zoom-out { from { scale:1.25; } }
   }
 
-  /* Questions open smoothly where the browser can */
-  .land-faq { interpolate-size:allow-keywords; }
-  .land-faq details::details-content { height:0; overflow:clip; transition:height .3s var(--out), content-visibility .3s allow-discrete; }
-  .land-faq details[open]::details-content { height:auto; }
+  /* Questions: they take their seats one by one, and a reply springs out of its corner. The height is in Questions.tsx. */
+  .ask [data-arrive="wait"] summary { scale:0; }
+  .ask [data-arrive="in"] summary { transform-origin:0 100%; animation:pop .45s var(--settle) calc(var(--i) * 70ms) backwards; }
+  .ask summary { transform-origin:0 100%; transition:scale .2s var(--out); }
+  .ask summary:active { scale:.96; }
+  .ask summary::after { transition:background-size .3s var(--out), rotate .45s var(--settle); }
+  .ask details[open]:not([data-closing]) summary::after { rotate:180deg; }
+  @media (hover:hover) {
+    .ask summary:hover { scale:1.03; }
+    .ask details:not([open]) summary:hover::after { rotate:90deg; }
+  }
+  .ask-reply > div { transform-origin:100% 100%; }
+  .ask details[open] .ask-reply > div { animation:reply-in .5s var(--settle); }
+  .ask details[data-closing] .ask-reply > div { animation:reply-out .28s var(--out) forwards; }
+  @keyframes reply-in { from { scale:.5; } }
+  @keyframes reply-out { to { scale:.5; } }
 
   /* The ticket drops in folded, opens along the tear line, and the QR lands on it. Ready to scan in
      about a second, because someone may be waiting at the door. */
