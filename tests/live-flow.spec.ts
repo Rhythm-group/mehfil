@@ -490,6 +490,7 @@ test("live guest returns from profile setup to the gathering and receives a conf
   const calendar = new URL(await page.getByRole("link", { name: /Google Calendar/ }).getAttribute("href") || "");
   expect(calendar.searchParams.get("dates")).toBe("20990101T123000Z/20990101T143000Z"); // 18:00–20:00 IST
   await page.getByText("Report a safety concern").click();
+  await page.getByRole("button", { name: "Felt unsafe" }).click();
   await page.getByLabel("What happened?").fill("The venue information needs review.");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByText("Report sent. Our team reviews every report privately.")).toBeVisible();
@@ -723,7 +724,10 @@ test("guests can delete only their own messages, and a failed send can be retrie
     events: [event], requests: [{ id: "r1", eventId: event.id, user: "guest-1", note: "Hi", status: "approved", token: "pass-1", checkedIn: false, ticketCode: "MF-1" }], notifications: [] } }) }));
   await page.goto(`/events/#view=room&event=${event.id}`);
   await expect(page.getByRole("log").getByText("Welcome, everyone!")).toBeVisible();
-  await expect(page.getByLabel("Actions for message from Mira")).toHaveCount(0); // No actions on other people's messages.
+  // On other people's messages, a guest can only report.
+  await page.getByLabel("Actions for message from Mira").click();
+  await expect(page.locator(".rm-actions").getByRole("button")).toHaveText(["Report"]);
+  await page.keyboard.press("Escape");
 
   const composer = page.getByLabel(/^Message /);
   await composer.fill("Line one");
@@ -1250,12 +1254,13 @@ test("a guest opens the host's profile from a gathering, follows them, and can r
   await expect(page.getByText("You're following Mira K., and we'll tell you when they host something new.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("31 followers")).toBeVisible();
-  await page.getByText("More", { exact: true }).click();
+  await page.getByRole("button", { name: "Report or block" }).click();
   await page.getByRole("button", { name: "Report Mira K." }).click();
+  await page.getByRole("button", { name: "Asking for money" }).click();
   await page.getByLabel("What happened?").fill("Asked guests to pay in advance.");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByText("Report sent.")).toBeVisible();
-  expect(sent.personReport).toEqual({ personId: "host-1", reason: "Asked guests to pay in advance." });
+  expect(sent.personReport).toEqual({ personId: "host-1", category: "money", reason: "Asked guests to pay in advance." });
   await expectAccessible(page);
 });
 
@@ -1269,7 +1274,7 @@ test("blocking someone hides their messages in a room and is undone from the pro
   await page.goto(`/events/#view=room&event=${event.id}`);
   await expect(page.getByRole("log").getByText("Something unkind")).toBeVisible();
   await page.getByRole("log").getByRole("link", { name: "Kabir S." }).click();
-  await page.getByText("More", { exact: true }).click();
+  await page.getByRole("button", { name: "Report or block" }).click();
   await page.getByRole("button", { name: "Block Kabir S." }).click();
   await expect(page.getByText("They can't ask to join your gatherings, and you won't see their messages.")).toBeVisible();
   await page.getByRole("button", { name: "Block Kabir", exact: true }).click();
@@ -1283,6 +1288,36 @@ test("blocking someone hides their messages in a room and is undone from the pro
   await page.getByRole("button", { name: "Unblock Kabir S." }).click();
   await expect(page.getByText("You unblocked Kabir S.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "People you've blocked" })).toHaveCount(0);
+});
+
+test("a chat message can be reported in two taps, on any screen", async ({ page }) => {
+  await mockLiveBackend(page, true, true, {
+    people: { "guest-9": { name: "Kabir S." } },
+    members: [{ id: "host-1", name: "Mira", role: "host" }, { id: "guest-1", name: "Mira", role: "guest" }, { id: "guest-9", name: "Kabir S.", role: "guest" }],
+    messages: [{ id: "m1", eventId: event.id, user: "guest-9", senderName: "Kabir S.", text: "Send me 500 first and I'll save you a place", createdAt: new Date().toISOString() }],
+    requests: [confirmedPass],
+  });
+  sent.personReport = undefined;
+  await page.goto(`/events/#view=room&event=${event.id}`);
+  await page.getByLabel("Actions for message from Kabir S.").click();
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await expect(page.getByText("We'll see this message. We don't tell Kabir.")).toBeVisible();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => { document.querySelector(".live-shell")!.setAttribute("data-theme", t); }, theme);
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.locator(".pp-report").scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector(".rm-scroll")!.scrollWidth <= document.querySelector(".rm-scroll")!.clientWidth), `${width}px`).toBe(true);
+      expect(await page.locator(".pp-report button").evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).length), `small targets at ${width}px`).toBe(0);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-report-${theme}-${width}.png` });
+    }
+    await expectAccessible(page);
+  }
+  await page.getByRole("button", { name: "Asking for money" }).click();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.locator(".live-notice")).toContainText("Report sent. Only our team sees it.");
+  await expect(page.locator(".pp-report")).toHaveCount(0);
+  expect(sent.personReport).toEqual({ personId: "guest-9", category: "money", reason: "", messageId: "m1" });
 });
 
 test("the profile takes a photo, an about line and interests", async ({ page }) => {
@@ -2068,7 +2103,7 @@ test("a profile tells a failed load from a missing person, and shows people thei
   await expect(page.getByText("This is how others see your profile.")).toBeVisible();
   await expect(page.getByText("Your average rating shows here once you have 3 ratings.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Follow" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Report or block" })).toHaveCount(0);
   await expectAccessible(page);
 });
 
@@ -2077,12 +2112,16 @@ test("a report that fails to send keeps what was written, and following signed o
   let down = true;
   await page.route("**/api/v1/people/host-1/report/", (route) => down ? route.abort() : route.fallback());
   await page.goto("/u/host-1");
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Report or block" }).click();
   await page.getByRole("button", { name: "Report Mira K." }).click();
   const box = page.getByLabel("What happened?");
-  await expect(box).toBeFocused();
+  await expect(page.getByRole("button", { name: "Fake profile" })).toBeFocused();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Choose what's wrong first.")).toBeVisible();
+  await page.getByRole("button", { name: "Something else" }).click();
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByText("Tell us what happened first.")).toBeVisible();
+  await expect(box).toBeFocused();
   await box.fill("Asked for money on the side.");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByText("Your report didn't send.")).toBeVisible();
@@ -2097,7 +2136,7 @@ test("a report that fails to send keeps what was written, and following signed o
 test("signed out, a profile can be read and following leads to signing in", async ({ page }) => {
   await mockLiveBackend(page, false, false, { people: { "host-1": hostPerson } });
   await page.goto("/u/host-1");
-  await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Report or block" })).toHaveCount(0);
   await page.getByRole("button", { name: "Follow" }).click();
   await expect(page).toHaveURL(/\/signin\/?\?next=%2Fu%2Fhost-1/);
 });
@@ -2199,7 +2238,7 @@ for (const [name, path, ready, open] of [
     g2: { name: "Venkatanarasimharajuvaripeta K." }, g9: { name: "Kabir S.", bio: "New in Pune." } } });
   await page.goto(path);
   await expect(page.getByText(ready, { exact: true })).toBeVisible();
-  if (open === "More") await page.getByRole("button", { name: "More" }).click();
+  if (open === "More") await page.getByRole("button", { name: "Report or block" }).click();
   if (open === "star") { await page.getByRole("radio", { name: /^2 of 5/ }).first().click(); }
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.querySelector(".live-shell")!.setAttribute("data-theme", t); }, theme);

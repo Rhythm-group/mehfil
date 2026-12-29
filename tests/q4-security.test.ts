@@ -227,7 +227,7 @@ test("submitGrievance enforces origin, payload size, pre-parse IP limit, fallbac
       method: "POST",
       headers: { "x-real-ip": "203.0.113.13", "content-type": "application/json" },
       body: validBody,
-    }), okDb.db);
+    }), okDb.db, () => undefined);
     assert.equal(res.status, 201);
     const inserted = okDb.calls.find((c) => c.kind === "insert");
     assert.equal((inserted?.payload as any)?.complainant_email, "aanya@example.com");
@@ -338,6 +338,7 @@ test("submitReport validates event id format, checks quota before lookup, reject
     db: () => db,
     currentUser: async () => ({ id: "u1", phone: "+919000000001" }),
     takeAction: async () => { quotaCalls++; },
+    alertTeam: () => undefined,
   };
 
   // Malformed event ID returns 404 without burning quota or hitting DB.
@@ -378,7 +379,7 @@ test("submitReport validates event id format, checks quota before lookup, reject
   assert.equal(calls.filter((c) => c.kind === "insert").length, 2);
 });
 
-test("editEvent rejects unverified or revoked hosts before parsing or mutating", async () => {
+test("editEvent sends a valid edit to the database, which checks who hosts it", async () => {
   const { db, calls } = makeFakeQueryDb({
     select: () => ({
       data: {

@@ -86,11 +86,11 @@ export default function PersonView() {
         : person.blockedByMe ? <div className="pp-note"><p>{withStop(`You blocked ${person.name}`)} They can&apos;t ask to join your gatherings, and their messages are hidden from you.</p><button type="button" className="mf-btn mf-btn--quiet mf-btn--small" disabled={busy} onClick={() => void block(false)}>Unblock</button></div>
         : <div className="pp-actions">
           {person.host && <button type="button" className={`mf-btn${person.following ? " mf-btn--quiet" : ""}`} disabled={busy} aria-pressed={Boolean(person.following)} onClick={() => follow(!person.following)}>{person.following ? <><Icon name="check" />Following</> : "Follow"}</button>}
-          {userId && <button type="button" className="mf-btn mf-btn--quiet" aria-expanded={more} aria-controls="person-more" onClick={() => { setMore(!more); setReporting(false); }}>More</button>}
+          {userId && <button type="button" className="mf-btn mf-btn--quiet" aria-expanded={more} aria-controls="person-more" onClick={() => { setMore(!more); setReporting(false); }}>Report or block</button>}
         </div>}
       {more && !self && !person.blockedByMe && <div className="pp-more" id="person-more">
-        {reporting ? <ReportForm hint={`Only our team reads this. ${withStop(`We don't tell ${person.name}`)}`} onCancel={() => setReporting(false)} onSend={async (reason) => {
-          try { await livePost(`${path}/report`, { reason }); } catch { return false; }
+        {reporting ? <ReportForm about="person" hint={`Only our team reads this. ${withStop(`We don't tell ${person.name}`)}`} onCancel={() => setReporting(false)} onSend={async (report) => {
+          try { await livePost(`${path}/report`, report); } catch { return false; }
           setReporting(false); setMore(false);
           setNotice("Report sent. Our team reviews every report privately.");
           document.getElementById("main-content")?.focus();

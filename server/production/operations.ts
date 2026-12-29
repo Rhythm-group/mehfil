@@ -17,6 +17,7 @@ import { blockedBetween } from "./people";
 import { takeAction, takeKeyedAction } from "./limits";
 import { feedCities, HIDDEN_ADDRESS, indiaDate, indiaTime, publicFeed, withListingFacts } from "./feed";
 import { paymentOf } from "./payments";
+import { alertTeamSoon, readReport, reportText } from "./reports";
 import { hostCanTakePayments, paymentWorkSoon } from "./gateway";
 
 export type OpsDeps = {
@@ -31,6 +32,7 @@ export type OpsDeps = {
   sendVerificationEmail?: typeof sendVerificationEmail;
   emailEnabled?: typeof emailEnabled;
   hostCanTakePayments?: typeof hostCanTakePayments;
+  alertTeam?: typeof alertTeamSoon;
 };
 
 async function readJsonObject(req: NextRequest, optional = false): Promise<Record<string, any>> {
@@ -526,16 +528,19 @@ export async function submitReport(req: NextRequest, id: string, deps: OpsDeps =
     const user = await (deps.currentUser ?? currentUser)(req);
     if (!/^[\w-]{1,100}$/.test(id)) throw new ApiFailure("Event not found", 404);
     const body = await readJsonObject(req);
-    const reason = requireText(body.reason, "reason", 2000);
+    const report = readReport(body, "gathering");
+    const text = reportText(report);
     const db = (deps.db ?? adminDb)();
     await (deps.takeAction ?? takeAction)(user.id, "report", db);
     const event = dbResult(await db.from("events").select("id,status").eq("id", id).maybeSingle());
     if (!event || !["published", "cancelled"].includes(event.status)) throw new ApiFailure("Event not found", 404);
     const { data, error } = await db.from("reports")
-      .insert({ event_id: id, user_id: user.id, reason })
+      .insert({ event_id: id, user_id: user.id, reason: text })
       .select("id,status,created_at").single();
     if (error?.code === "23503") throw new ApiFailure("Event not found", 404);
-    return ok(dbResult({ data, error }), 201);
+    const saved = dbResult({ data, error });
+    (deps.alertTeam ?? alertTeamSoon)({ id: saved.id, label: report.label, text, reporterId: user.id, eventId: id });
+    return ok(saved, 201);
   } catch (error) { return fail(error); }
 }
 

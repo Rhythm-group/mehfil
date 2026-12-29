@@ -26,7 +26,7 @@ Mehfil is a web app (installable on phones) for small in-person gatherings in In
 | Attendance (check-in) | Hosts at the door | Entry; feedback is limited to people who attended | The host; "attended N gatherings" is shown on profiles | Until account deletion |
 | Ratings and feedback | Hosts and checked-in guests | Trust signals | Individual ratings: never shown. An average appears on a host's listings only from three ratings, counting a rating only once both sides have rated or a week has passed | Until account deletion |
 | Follows, blocks | Everyone | Hear about hosts' new gatherings; keep away unwanted contact | Follows: the follower (hosts see a count only). Blocks: only the person who blocked | Until undone or account deletion |
-| Safety reports (about a gathering or a person) | Everyone | Moderation | Our team only; the reported person is not told | Kept after either account is deleted, without the deleted account, with a short note of what it concerned |
+| Safety reports (about a gathering or a person) | Everyone | Moderation | Our team only, including by email to the team's inbox, with the text of a reported chat message; the reported person is not told | Kept after either account is deleted, without the deleted account, with a short note of what it concerned |
 | Grievances (public form, no account needed) | Anyone | Statutory grievance handling | Our team only | Not yet defined (question 9) |
 | Notifications and email/phone delivery details | Everyone | Tell people about decisions, waitlist changes, cancellations, reminders | Only the person | Notification records: 120 days. Phone delivery addresses: until notifications are turned off or the person signs out |
 | Payment record: amount owed, deadline, Razorpay payment-link, payment and refund IDs, when a host marked a venue payment | Guests and hosts of priced gatherings | Take and verify payments, release unpaid places, send refunds | The guest and that gathering's host only | Until account deletion (the guest's or the host's) |
@@ -77,7 +77,7 @@ Mehfil does not collect, hold or pass on money. For a priced gathering, the host
 
 ## 8. Safety features relevant to liability
 
-Exact addresses are hidden until the day and only shown to confirmed guests; hosts' past gatherings and ratings shown on their profile (their identity is not checked); private reports with a review queue; blocking; host removal of messages and guests; "women only" and "students only" gatherings rely on the guest's own declaration, which the host rules say Mehfil cannot verify. Reports and grievances are currently reviewed manually; there is no on-call process or alerting yet.
+Exact addresses are hidden until the day and only shown to confirmed guests; hosts' past gatherings and ratings shown on their profile (their identity is not checked); private reports with a review queue; blocking; host removal of messages and guests; "women only" and "students only" gatherings rely on the guest's own declaration, which the host rules say Mehfil cannot verify. Reports and grievances are currently reviewed manually; the team is emailed each new one, but there is no on-call process yet.
 
 ## 9. Questions for counsel
 

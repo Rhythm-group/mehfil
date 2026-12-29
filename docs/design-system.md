@@ -108,7 +108,8 @@ One idea: things arrive and take their seat. It lives in `app/motion.css`, with 
 
 - Two columns on larger screens: who they are and what you can do on the left, what they do on the right.
 - Their track record is a sentence (`hostingFacts`), not a row of numbers. It says only what is known: no rating until there are 3.
-- Follow is the orange button. Report and block sit under "More"; blocking says what happens first.
+- Follow is the orange button. Report and block sit under a visible "Report or block" button; blocking says what happens first.
+- Reporting starts with tapping a reason (`lib/report-reasons.ts`). Words are optional, except for "Something else". Any message from someone else in a chat can be reported from its three dots, even a deleted one.
 - Only the server can say someone doesn't exist. Any other failure offers "Try again".
 
 ## Feedback

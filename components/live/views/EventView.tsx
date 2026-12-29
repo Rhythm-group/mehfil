@@ -160,8 +160,8 @@ export default function EventView() {
 
       {profile && <details className="ev-report"><summary>Report a safety concern</summary>
         {reported ? <p className="ev-status" role="status">Report sent. Our team reviews every report privately.</p>
-          : <ReportForm hint="Only our team reads this." onSend={async (reason) => {
-            try { await livePost(`/events/${event.id}/reports`, { reason }); } catch { return false; }
+          : <ReportForm about="gathering" hint="Only our team reads this." onSend={async (report) => {
+            try { await livePost(`/events/${event.id}/reports`, report); } catch { return false; }
             setReported(true);
             return true;
           }} />}

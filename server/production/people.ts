@@ -1,12 +1,13 @@
 import type { NextRequest } from "next/server";
 import { socialsOf } from "@/lib/socials";
 import type { Person } from "@/types/domain";
-import { adminDb, ApiFailure, dbResult, requireText } from "./config";
+import { adminDb, ApiFailure, dbResult } from "./config";
 import { currentUser, ensureProfile, optionalUser, publicProfile } from "./auth";
 import { fail, ok } from "./http";
 import { imageType } from "./hosting";
 import { indiaDate, publicEvent, publicName, withListingFacts } from "./feed";
 import { takeAction } from "./limits";
+import { alertTeamSoon, readReport, reportedMessage, reportText } from "./reports";
 
 const AVATAR_BUCKET = "avatars";
 const MAX_AVATAR_BYTES = 1024 * 1024;
@@ -114,19 +115,26 @@ export async function setBlock(req: NextRequest, rawId: string, block: boolean) 
   } catch (error) { return fail(error); }
 }
 
-/** POST /people/:id/report — a concern about a person, into the private review queue. */
-export async function reportPerson(req: NextRequest, rawId: string) {
+type ReportDeps = { db?: () => any; currentUser?: typeof currentUser; takeAction?: typeof takeAction; alertTeam?: typeof alertTeamSoon };
+
+/** POST /people/:id/report { category, reason, messageId? } — a concern about a person, or one of their messages, into the private review queue. */
+export async function reportPerson(req: NextRequest, rawId: string, deps: ReportDeps = {}) {
   try {
-    const user = await currentUser(req);
+    const user = await (deps.currentUser ?? currentUser)(req);
     const id = validId(rawId);
     if (id === user.id) throw new ApiFailure("You can't report yourself", 400);
     const body = await req.json();
-    const reason = requireText(body?.reason, "reason", 2000);
-    await takeAction(user.id, "report");
-    const exists = dbResult(await adminDb().from("users").select("id").eq("id", id).maybeSingle());
+    const report = readReport(body, "person");
+    const db = (deps.db ?? adminDb)();
+    await (deps.takeAction ?? takeAction)(user.id, "report", db);
+    const exists = dbResult(await db.from("users").select("id").eq("id", id).maybeSingle());
     if (!exists) throw new ApiFailure("Person not found", 404);
-    const report = dbResult(await adminDb().from("reports").insert({ user_id: user.id, target_user_id: id, reason }).select("id,status,created_at").single());
-    return ok(report, 201);
+    const message = body.messageId ? await reportedMessage(db, String(body.messageId), user.id, id) : null;
+    const text = reportText(report, message?.text);
+    // Naming the gathering also keeps its chat from being deleted while the report is open.
+    const saved = dbResult(await db.from("reports").insert({ user_id: user.id, target_user_id: id, ...(message ? { event_id: message.eventId } : {}), reason: text }).select("id,status,created_at").single()) as any;
+    (deps.alertTeam ?? alertTeamSoon)({ id: saved.id, label: report.label, text, reporterId: user.id, personId: id, eventId: message?.eventId });
+    return ok(saved, 201);
   } catch (error) { return fail(error); }
 }
 

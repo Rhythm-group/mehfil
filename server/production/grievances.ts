@@ -2,8 +2,9 @@ import type { NextRequest } from "next/server";
 import { adminDb, ApiFailure, dbResult, requireText } from "./config";
 import { fail, ok } from "./http";
 import { takeKeyedAction, trustedClientIp } from "./limits";
+import { alertTeamSoon } from "./reports";
 
-const kinds = new Set(["safety", "content", "privacy", "urgent_privacy", "removal", "other"]);
+const KINDS: Record<string, string> = { safety: "Safety", content: "Content", privacy: "Privacy", urgent_privacy: "Urgent privacy", removal: "Removal request", other: "Something else" };
 const MAX_BODY_BYTES = 16_384;
 const IP_HOURLY_MAX = 10;
 const IP_DAILY_MAX = 20;
@@ -50,7 +51,7 @@ async function readBoundedJson(req: NextRequest): Promise<Record<string, unknown
 }
 
 /** POST /api/v1/grievances — anonymous concern/removal form with IP and atomic email limits. */
-export async function submitGrievance(req: NextRequest, db?: any) {
+export async function submitGrievance(req: NextRequest, db?: any, alertTeam: typeof alertTeamSoon = alertTeamSoon) {
   try {
     const origin = req.headers.get("origin");
     if (origin && origin !== req.nextUrl.origin) throw new ApiFailure("Invalid origin", 403);
@@ -88,7 +89,7 @@ export async function submitGrievance(req: NextRequest, db?: any) {
     const source = typeof body.source === "string" ? body.source.trim() : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiFailure("Enter a valid email", 400);
     if (details.length < 30) throw new ApiFailure("Describe the concern in at least 30 characters", 400);
-    if (typeof body.kind !== "string" || !kinds.has(body.kind)) throw new ApiFailure("Choose a concern type", 400);
+    if (typeof body.kind !== "string" || !Object.hasOwn(KINDS, body.kind)) throw new ApiFailure("Choose a concern type", 400);
     if (source && (source.length > 500 || !/^https?:\/\//.test(source))) throw new ApiFailure("Enter a valid page link", 400);
 
     await takeKeyedAction(
@@ -108,6 +109,7 @@ export async function submitGrievance(req: NextRequest, db?: any) {
       details,
     }).select("id").single();
     const row = dbResult(result);
+    alertTeam({ id: row.id, label: KINDS[body.kind], text: [details, source && `Page: ${source}`].filter(Boolean).join("\n\n") });
     return ok({ id: row.id, received: true }, 201);
   } catch (error) { return fail(error); }
 }

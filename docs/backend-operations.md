@@ -24,7 +24,11 @@ Free and priced gatherings are both supported. Priced ones are paid at the venue
 
 ## Safety reports
 
-Authenticated users can submit event reports through `/api/v1/events/:id/reports`. Reports are private database rows. An operator must monitor `public.reports` and record resolution. There is no automated alert or moderation dashboard yet; do not claim active monitoring until an operational responder and alert path are in place.
+People can report a gathering (`/api/v1/events/:id/reports`), a person, or one of that person's chat messages (`/api/v1/people/:id/report`, with `messageId`). Each has a reason from `lib/report-reasons.ts`. The public concern form saves to `public.grievances`. Reports are private rows in `public.reports`; a report about a message includes its text and names the gathering, which keeps that chat from being deleted while the report is `pending`.
+
+Every report and concern is also emailed to `MEHFIL_REPORTS_EMAIL` (`server/production/reports.ts`). Set it in the server environment; without it, or without email configured, the report is still saved and the server logs that nobody was told. The email has public names only, never phone numbers. It is tried three times, and a failure goes to Sentry, so look at the tables now and then too.
+
+Record the outcome by setting `status` to `resolved` or `dismissed`. There is no moderation dashboard yet.
 
 ## Listings, prices and photos
 

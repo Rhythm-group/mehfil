@@ -5,6 +5,7 @@ import { Icon } from "@/components/live/Art";
 import Cover, { DateBlock } from "@/components/ui/Cover";
 import Faces from "@/components/live/Faces";
 import CantMakeIt from "@/components/live/CantMakeIt";
+import ReportForm from "@/components/live/ReportForm";
 import AddToCalendar from "@/components/live/AddToCalendar";
 import VenueMap from "@/components/live/VenueMap";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { PaymentNudge } from "@/components/live/Payments";
 import { eventHasStarted } from "@/lib/live-flow";
 import { isNetworkError } from "@/lib/offline";
 import { linkParts, roomClosedReason } from "@/lib/room";
+import type { Report } from "@/lib/report-reasons";
 
 const MEMBER_PAYMENT: Partial<Record<Payment["status"], string>> = {
   due: "Not paid yet", received: "Paid", "pay-at-venue": "Pays at the venue", refund_due: "Refund owed", refund_failed: "Refund failed",
@@ -46,7 +48,7 @@ const GUEST_QUICK = ["Running late, about 15 min", "I'm here", "Can't find the p
 const HOST_QUICK = ["We're starting soon", "Come in, we're inside"];
 
 export default function RoomView() {
-  const { event, eventLoading, hasRoom, mine, isHost, userId, profile, signedIn, go, linkTo, goThroughProfile, today, nowTime, state } = useLive();
+  const { event, eventLoading, hasRoom, mine, isHost, userId, profile, signedIn, go, linkTo, goThroughProfile, today, nowTime, state, setNotice } = useLive();
   const eventId = event?.id;
   const [messages, setMessages] = useState<Message[]>([]);
   const [pinned, setPinned] = useState<Message | null>(null);
@@ -281,6 +283,12 @@ export default function RoomView() {
     } catch (error) { setActionError(isNetworkError(error) ? "That didn't work because you're offline. Try again when you're back." : (error as Error).message); }
   };
 
+  const report = async (message: Message, details: Report) => {
+    try { await livePost(`/people/${encodeURIComponent(message.user)}/report`, { ...details, messageId: message.id }); } catch { return false; }
+    setNotice("Report sent. Only our team sees it. You can also block them from their profile.");
+    return true;
+  };
+
   // Grow the composer with its content, up to about five lines.
   useLayoutEffect(() => {
     const box = composerRef.current;
@@ -402,7 +410,7 @@ export default function RoomView() {
               {rows.map((row) => row.kind === "day"
                 ? <li key={row.key} className="rm-day">{row.label}</li>
                 : <MessageRow key={row.key} message={row.message} first={row.first} last={row.last} own={row.message.user === userId}
-                    fromHost={row.message.user === event.host} canModerate={isHost && !shut} onAction={moderate} person={linkTo("person", row.message.user)}
+                    fromHost={row.message.user === event.host} canModerate={isHost && !shut} onAction={moderate} onReport={report} person={linkTo("person", row.message.user)}
                     avatar={avatars.get(row.message.user)} hidden={blockedIds.has(row.message.user)} />)}
               {pending.map((p) => <li key={p.clientId} className="rm-msg" data-own data-first data-last data-status={p.status}>
                 <div className="rm-msg-body">
@@ -472,7 +480,7 @@ export default function RoomView() {
           {isHost && members.length <= 1 && <p className="mf-hint">Guests appear here once you confirm them.</p>}
         </section>
         <section>
-          <p className="mf-hint">Someone making you uncomfortable? Open their profile to block or report them.</p>
+          <p className="mf-hint">Someone making you uncomfortable? Press the three dots next to their message to report it, or open their profile to block them.</p>
           {mine?.status === "approved" && !mine.checkedIn && !eventHasStarted(event.date, event.time, today, nowTime) && <CantMakeIt event={event} />}
         </section>
       </aside>
@@ -509,16 +517,17 @@ function LinkedText({ text }: { text: string }) {
     : part.text)}</>;
 }
 
-function MessageRow({ message, first, last, own, fromHost, canModerate, onAction, person, avatar, hidden }: {
+function MessageRow({ message, first, last, own, fromHost, canModerate, onAction, onReport, person, avatar, hidden }: {
   message: Message; first: boolean; last: boolean; own: boolean; fromHost: boolean; canModerate: boolean;
   onAction: (message: Message, action: "pin" | "unpin" | "delete") => void;
+  onReport: (message: Message, details: Report) => Promise<boolean>;
   /** The sender's profile, where they can be followed, blocked or reported. */
   person: { href: string; onClick: (e: React.MouseEvent) => void };
   avatar?: string;
   /** From someone the reader blocked: the text isn't shown. */
   hidden: boolean;
 }) {
-  const [step, setStep] = useState<"closed" | "actions" | "confirm">("closed");
+  const [step, setStep] = useState<"closed" | "actions" | "confirm" | "report">("closed");
   const menu = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -529,6 +538,8 @@ function MessageRow({ message, first, last, own, fromHost, canModerate, onAction
   const name = own ? "You" : message.senderName || (fromHost ? "Host" : "Guest");
   const canDelete = !message.deleted && (own || canModerate);
   const canPin = !message.deleted && canModerate;
+  const canReport = !own; // Deleted ones too: someone can take back what they wrote, but not hide it from us.
+  const canAct = canDelete || canPin || canReport;
   const close = () => { setStep("closed"); menu.current?.focus(); };
   const act = (action: "pin" | "unpin" | "delete") => { close(); onAction(message, action); };
   const small = "mf-btn mf-btn--quiet mf-btn--small";
@@ -546,15 +557,17 @@ function MessageRow({ message, first, last, own, fromHost, canModerate, onAction
         <div className="rm-bubble" data-gone={message.deleted || hidden || undefined} title={first ? undefined : fullTime(message.createdAt)}>
           {message.deleted ? (message.removedByHost ? "Removed by the host" : "Message deleted") : hidden ? "Hidden: you blocked this person" : <LinkedText text={message.text} />}
         </div>
-        {(canDelete || canPin) && <button ref={menu} type="button" className="rm-menu" aria-label={`Actions for message from ${name}`} aria-expanded={step !== "closed"} onClick={() => setStep((s) => s === "closed" ? "actions" : "closed")}>
+        {canAct && <button ref={menu} type="button" className="rm-menu" aria-label={`Actions for message from ${name}`} aria-expanded={step !== "closed"} onClick={() => setStep((s) => s === "closed" ? "actions" : "closed")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
         </button>}
       </div>
-      {step !== "closed" && (canDelete || canPin) && <div ref={actions} className="rm-actions" role="group" aria-label={step === "confirm" ? "Delete for everyone?" : "Actions"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
+      {step !== "closed" && canAct && <div ref={actions} className="rm-actions" role="group" aria-label={step === "confirm" ? "Delete for everyone?" : step === "report" ? "Report this message" : "Actions"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
         {step === "actions" ? <>
           {canPin && <button type="button" className={small} onClick={() => act(message.pinnedAt ? "unpin" : "pin")}>{message.pinnedAt ? "Unpin" : "Pin to top"}</button>}
           {canDelete && <button type="button" className={`${small} ca-open`} onClick={() => setStep("confirm")}>{own ? "Delete" : "Remove"}</button>}
-        </> : <>
+          {canReport && <button type="button" className={small} onClick={() => setStep("report")}>Report</button>}
+        </> : step === "report" ? <ReportForm about="person" hint={`We'll see this message. We don't tell ${name.split(" ")[0]}.`} onCancel={close}
+          onSend={async (details) => { const sent = await onReport(message, details); if (sent) close(); return sent; }} /> : <>
           <p>{own ? "Delete this for everyone?" : `Remove ${name.split(" ")[0]}'s message for everyone?`}</p>
           <button type="button" className="mf-btn mf-btn--danger mf-btn--small" onClick={() => act("delete")}>{own ? "Yes, delete it" : "Yes, remove it"}</button>
           <button type="button" className={small} onClick={close}>Keep it</button>

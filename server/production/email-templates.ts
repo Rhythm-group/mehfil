@@ -9,7 +9,9 @@ type Layout = {
   cta: { label: string; url: string };
   /** Why the person is getting this email. */
   reason: string;
-  settingsUrl: string;
+  /** Left out of emails to our own team, which have no settings; `logoUrl` then says where the logo is. */
+  settingsUrl?: string;
+  logoUrl?: string;
   unsubscribe?: { url: string; category: EmailCategory };
 };
 
@@ -18,10 +20,10 @@ type Layout = {
  * button. Inline styles and tables, because many email apps ignore stylesheets.
  */
 export function renderEmail(layout: Layout) {
-  const { title, body, details, cta, reason, settingsUrl, unsubscribe } = layout;
+  const { title, body, details, cta, reason, settingsUrl, logoUrl, unsubscribe } = layout;
   const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;";
   // A PNG, because many email apps don't show SVGs. Until pictures load, the alt text shows in the same style.
-  const logo = new URL("/icons/logo-email.png", settingsUrl).href;
+  const logo = new URL("/icons/logo-email.png", settingsUrl || logoUrl).href;
   const unsubscribeHtml = unsubscribe
     ? `<br><a href="${escape(unsubscribe.url)}" style="color:#625c55;">Stop ${escape(CATEGORY_LABELS[unsubscribe.category])}</a>` : "";
   // The hidden line is what inboxes show next to the subject. Text on the orange button is dark: white is too faint on it.
@@ -35,19 +37,19 @@ export function renderEmail(layout: Layout) {
 <tr><td style="padding:28px 28px 32px;${font}color:#141210;">
 <h1 style="margin:0 0 14px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.5px;word-break:break-word;">${escape(title)}</h1>
 <p style="margin:0 0 20px;font-size:17px;line-height:1.5;word-break:break-word;">${escape(body)}</p>
-${details ? `<p style="margin:0 0 24px;padding:16px 18px;background:#f3f1ee;border-radius:14px;font-size:17px;line-height:1.4;font-weight:700;word-break:break-word;">${escape(details)}</p>` : ""}
+${details ? `<p style="margin:0 0 24px;padding:16px 18px;background:#f3f1ee;border-radius:14px;font-size:17px;line-height:1.4;font-weight:700;word-break:break-word;white-space:pre-line;">${escape(details)}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:14px;background:#ff5c22;">
 <a href="${escape(cta.url)}" style="display:inline-block;padding:15px 26px;font-size:17px;line-height:1.3;font-weight:700;color:#141210;text-decoration:none;border-radius:14px;">${escape(cta.label)}</a>
 </td></tr></table>
 </td></tr>
 <tr><td style="padding:20px 28px 26px;border-top:1px solid #e4dfd9;${font}font-size:14px;line-height:1.6;color:#625c55;">
-${escape(reason)}<br><a href="${escape(settingsUrl)}" style="color:#625c55;">Email settings</a>${unsubscribeHtml}
+${escape(reason)}${settingsUrl ? `<br><a href="${escape(settingsUrl)}" style="color:#625c55;">Email settings</a>` : ""}${unsubscribeHtml}
 </td></tr>
 </table></td></tr></table>
 </body></html>`;
   const text = [
     title, "", body, details ? `\n${details}` : "", "", `${cta.label}: ${cta.url}`, "", "—",
-    reason, `Email settings: ${settingsUrl}`, unsubscribe ? `Stop ${CATEGORY_LABELS[unsubscribe.category]}: ${unsubscribe.url}` : "",
+    reason, settingsUrl ? `Email settings: ${settingsUrl}` : "", unsubscribe ? `Stop ${CATEGORY_LABELS[unsubscribe.category]}: ${unsubscribe.url}` : "",
   ].filter((line, i, all) => line !== "" || all[i - 1] !== "").join("\n").trim() + "\n";
   return { subject: title, html, text };
 }
