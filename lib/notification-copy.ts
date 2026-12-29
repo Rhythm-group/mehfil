@@ -49,13 +49,16 @@ type NoticeCopy = {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const rupees = (n?: number) => `₹${(n || 0).toLocaleString("en-IN")}`;
 
+/** A deposit's other half. */
+const restLine = (data: NoticeData) => data.deposit && data.restAtVenue
+  ? ` The other ${rupees(data.restAtVenue)} is paid to ${data.hostName || "the host"} at the venue.` : "";
+
 /** What a newly confirmed guest owes, added to "you're in". */
 function payLine(data: NoticeData) {
   if (!data.amount) return "";
   const host = data.hostName || "the host";
   if (data.payAtVenue) return ` Pay ${rupees(data.amount)} to ${host} at the venue.`;
-  const rest = data.deposit && data.restAtVenue ? ` The other ${rupees(data.restAtVenue)} is paid to ${host} at the venue.` : "";
-  return ` Next, pay ${rupees(data.amount)} online${data.dueAt ? ` by ${momentLabel(data.dueAt)} IST` : ""}, or your place goes to the next person.${rest}`;
+  return ` Next, pay ${rupees(data.amount)} online${data.dueAt ? ` by ${momentLabel(data.dueAt)} IST` : ""}, or your place goes to the next person.${restLine(data)}`;
 }
 const refundLine = (data: NoticeData) => data.refundDue && data.amount
   ? ` Your payment of ${rupees(data.amount)} comes back to you.` : "";
@@ -117,7 +120,7 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
     case "companion_cancelled":
       return { ...base, view: "discover", cta: "Find another gathering", title: `Your +1 place at ${t} has ended`, body: `${data.inviterName || "The friend who invited you"} can no longer go, so your place went with theirs. You can ask for a place yourself if there's room.` };
     case "payment_reminder":
-      return { ...base, cta: "Pay now", title: `Pay for ${t} by ${data.dueAt ? momentLabel(data.dueAt) : "the deadline"}`, body: `Your place isn't paid yet. Pay ${rupees(data.amount)} online, or the place is released for the next person.` };
+      return { ...base, cta: "Pay now", title: `Pay for ${t} by ${data.dueAt ? momentLabel(data.dueAt) : "the deadline"}`, body: `Your place isn't paid yet. Pay ${rupees(data.amount)} online, or the place is released for the next person.${restLine(data)}` };
     case "payment_expired":
       return { ...base, showDetails: false, title: `Your place at ${t} was released`, body: "Payment wasn't made by the deadline, so the place went to the next person. You can ask again if there's room." };
     case "payment_received":
@@ -135,7 +138,7 @@ export function noticeCopy(kind: string, data: NoticeData): NoticeCopy {
     case "host_price_lowered":
       return { ...base, view: "host", cta: "Open Host studio", category: "hostAlerts", showDetails: false, title: `Refunds owed after lowering the price of ${t}`, body: `${plural(data.count || 1, "guest", "guests")} had already paid the old price, ${rupees(data.amount)} more in total. Send each of them the difference by UPI. Guests who hadn't paid yet now owe the new price.` };
     case "late_payment_kept":
-      return { ...base, title: `You're back in: ${t}`, body: `Your payment came in just after the deadline, and your place was still free, so it's yours again with a new entry pass. ${data.hostName || "The host"} will confirm the payment once they see it.` };
+      return { ...base, title: `You're back in: ${t}`, body: `Your payment came in just after the deadline, and your place was still free, so it's yours again with a new entry pass. Razorpay has confirmed your payment, so there's nothing more to pay online.` };
     case "late_payment_refund":
       return { ...base, showDetails: false, title: `Your payment for ${t} is being refunded`, body: `Your payment came in after the deadline and your place had already gone to someone else, so it's being refunded in full to the account you paid from.` };
     case "host_payment_sent":

@@ -151,6 +151,12 @@ BEGIN
   PERFORM public.mehfil_gateway_paid('plink_c9', 'pay_c9', charge, 'acc_mira');
   UPDATE public.events SET price_inr = 400 WHERE id = 'pay-cut';
   PERFORM pg_temp.expect('unpaid +1 deposit re-priced', (pg_temp.req('pay-cut', 'pay-a')).payment_online::text, '400');
+  -- The reminder asks for the online half, not the full price.
+  UPDATE public.requests SET payment_due_at = now() + interval '3 hours', payment_requested_at = now() - interval '21 hours'
+    WHERE event_id = 'pay-cut' AND user_id = 'pay-a';
+  PERFORM public.mehfil_payment_deadlines();
+  PERFORM pg_temp.expect('deposit reminder', (SELECT (data->>'amount') || '/' || (data->>'deposit') || '/' || (data->>'restAtVenue')
+    FROM public.notifications WHERE user_id = 'pay-a' AND event_id = 'pay-cut' AND kind = 'payment_reminder'), '400/true/400');
   PERFORM pg_temp.expect('host told the difference', (SELECT data->>'amount' FROM public.notifications WHERE user_id = 'pay-host' AND event_id = 'pay-cut' AND kind = 'host_price_lowered'), '100');
 
   -- Everything stays out of reach of signed-in users.

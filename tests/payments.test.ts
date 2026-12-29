@@ -102,6 +102,9 @@ test("Payments: notices say what to pay online and what at the venue", () => {
   const approved = noticeCopy("approved", facts);
   assert.equal(approved.cta, "Pay now");
   assert.match(approved.body, /pay ₹300 online by Sat, 2 Jan, 6 pm IST.*The other ₹300 is paid to Mira at the venue/);
+  assert.match(noticeCopy("payment_reminder", facts).body, /Pay ₹300 online.*The other ₹300 is paid to Mira at the venue/);
+  assert.doesNotMatch(noticeCopy("payment_reminder", { ...facts, deposit: false, restAtVenue: 0 }).body, /venue/);
+  assert.match(noticeCopy("late_payment_kept", facts).body, /Razorpay has confirmed your payment/);
   assert.match(noticeCopy("approved", { ...facts, payAtVenue: true }).body, /at the venue/);
   assert.doesNotMatch(noticeCopy("approved", { eventTitle: "Book swap" }).body, /₹/);
   assert.match(noticeCopy("host_payment_received", { ...facts, guestName: "Aanya" }).body, /paid online through Razorpay into your account/);
